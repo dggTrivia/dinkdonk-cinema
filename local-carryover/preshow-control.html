@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pre-show media</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; color: #e9ebf0; }
+    body { margin: 0; padding: 1px 2px; }
+    h1 { margin: 0 0 8px; font-size: 15px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+    button, select { border: 1px solid #3a3f4d; border-radius: 7px; background: #262a35; color: inherit; padding: 7px 10px; font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #59aeea; outline-offset: 1px; }
+    button[aria-pressed="true"] { background: #59aeea; color: #06131e; }
+    select { max-width: min(100%, 32rem); background: #10121a; }
+    p { margin: 0; color: #aab0be; }
+    section { margin-top: 13px; border-top: 1px solid #35394a; padding-top: 12px; }
+    .primary { background: #59aeea; color: #06131e; font-weight: 650; }
+    .queue-summary { margin-bottom: 8px; }
+    #cues { margin: 0 0 8px; padding: 0; list-style: none; max-height: 130px; overflow: auto; }
+    #cues li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+      column-gap: 8px; padding: 2px 4px 2px 0; }
+    #cues li span { overflow-wrap: anywhere; }
+    #cues button { padding: 2px 7px; margin-inline-start: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Pre-show media</h1>
+  <div class="row"><button id="firefox" type="button" aria-pressed="false">Play Firefox</button><button id="mpv" type="button" aria-pressed="false">Play mpv</button></div>
+  <div class="row">
+    <button id="shuffle" type="button" aria-pressed="false" disabled>Shuffle commercials</button>
+    <button id="stop" type="button" disabled>Stop screen</button>
+  </div>
+  <div class="row">
+    <label for="trailers">Trailer</label>
+    <select id="trailers" disabled><option value="">Choose a trailer</option></select>
+    <button id="play" type="button" disabled>Play now</button>
+    <button id="add-trailer" type="button" disabled>Add to queue</button>
+  </div>
+  <p id="status" role="status">Checking the media library…</p>
+  <section aria-labelledby="queue-title">
+    <h1 id="queue-title">Pre-show cue queue</h1>
+    <p class="queue-summary" id="queue-summary" role="status"></p>
+    <div class="row">
+      <select id="break-count" aria-label="Commercial clips in break">
+        <option value="1">1 commercial</option><option value="2" selected>2 commercials</option>
+        <option value="3">3 commercials</option><option value="4">4 commercials</option><option value="5">5 commercials</option>
+      </select>
+      <button id="add-break" type="button" disabled>Add commercial break</button>
+      <button id="add-psa" type="button" disabled>Add phone PSA</button>
+    </div>
+    <ol id="cues" aria-label="Upcoming pre-show cues"></ol>
+    <div class="row">
+      <button id="play-next" class="primary" type="button" disabled>Play next</button>
+      <button id="hold-queue" type="button" aria-pressed="false" disabled>Hold after cue</button>
+      <button id="skip-cue" type="button" disabled>Skip</button>
+      <button id="clear-cues" type="button" disabled>Clear upcoming</button>
+    </div>
+  </section>
+  <script>
+    const $ = id => document.getElementById(id);
+    const trailers = $('trailers');
+    function label(name) {
+      const title = name.replace(/\.[^.]+$/, '');
+      const duration = library.trailerDurations[name];
+      if (!Number.isFinite(duration)) return title;
+      const seconds = Math.round(duration);
+      return title + ' (' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ')';
+    }
+    let state;
+    let library = { commercialCount: 0, trailers: [], trailerDurations: {} };
+    let statusRequest = 0;
+    let busy = false;
+    let error = '';
+    let listKey = '';
+    let queueKey = '';
+
+    function cueLabel(cue) {
+      if (cue.kind === 'trailer') return label(cue.name);
+      if (cue.kind === 'break') return cue.count === 1 ? '1 commercial' : cue.count + ' commercials';
+      return 'Please silence your phones';
+    }
+
+    function putText(id, text) {
+      const el = $(id);
+      if (el.textContent !== text) el.textContent = text;
+    }
+
+    function renderQueue() {
+      const queue = state?.queue;
+      const pending = queue?.pending || [];
+      const locked = busy || !state?.configured || !queue;
+      const canPlay = !locked && state.ready;
+      $('add-trailer').disabled = locked || !trailers.value;
+      $('add-break').disabled = locked || !library.commercialCount;
+      $('add-psa').disabled = locked;
+      $('play-next').disabled = !canPlay || !!queue?.active || !pending.length;
+      $('hold-queue').disabled = locked || !queue.active;
+      $('skip-cue').disabled = locked || !queue.active;
+      $('clear-cues').disabled = locked || !pending.length;
+      $('hold-queue').setAttribute('aria-pressed', String(!!queue?.held));
+      putText('hold-queue', queue?.active && queue.held ? 'Resume after cue' : 'Hold after cue');
+      const summary = [];
+      if (queue?.active) summary.push('Playing: ' + cueLabel(queue.active));
+      if (pending[0]) summary.push('Next: ' + cueLabel(pending[0]));
+      if (queue?.held && (queue.active || pending.length)) summary.push('Queue held');
+      if (queue?.readyForMovie) summary.push('Ready for movie');
+      if (queue?.note) summary.push(queue.note);
+      putText('queue-summary', summary.join(' · ') || 'Add trailers, a commercial break, or a phone PSA.');
+      const key = JSON.stringify([locked, pending.map(cue => [cue.id, cueLabel(cue)])]);
+      if (key === queueKey) return;
+      queueKey = key;
+      $('cues').replaceChildren(...pending.map((cue, index) => {
+        const item = document.createElement('li');
+        const title = document.createElement('span');
+        title.textContent = (index + 1) + '. ' + cueLabel(cue);
+        const actions = document.createElement('div');
+        for (const [action, icon, description, unavailable] of [
+          ['up', '↑', 'Move up', index === 0], ['down', '↓', 'Move down', index === pending.length - 1],
+          ['remove', '×', 'Remove', false],
+        ]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = icon;
+          button.title = description;
+          button.setAttribute('aria-label', description + ' ' + cueLabel(cue));
+          button.disabled = locked || unavailable;
+          button.onclick = () => queueCommand({ action, id: cue.id });
+          actions.append(button);
+        }
+        item.append(title, actions);
+        return item;
+      }));
+    }
+
+    function render() {
+      const locked = busy || !state?.ready || !state.configured;
+      for (const [id,name] of [['firefox','firefoxBrowserCinema'],['mpv','mpvCinema']]) {
+        $(id).disabled=busy || !state?.ready;
+        $(id).setAttribute('aria-pressed',String(state?.selectedSource===name));
+      }
+      $('shuffle').disabled = locked || !library.commercialCount;
+      $('stop').disabled = locked || !state.selectedSource;
+      trailers.disabled = locked || !library.trailers.length;
+      $('play').disabled = trailers.disabled || !trailers.value;
+      $('shuffle').setAttribute('aria-pressed', String(state?.mode === 'shuffle'));
+      const status = error || (!state ? 'Could not reach the cinema bridge.'
+        : !state.configured ? 'Set the local pre-show library to enable playback.'
+        : !state.ready ? 'Waiting for Retro Commercials in OBS.'
+        : state.mode === 'shuffle' ? 'Shuffling ' + library.commercialCount + ' commercials.'
+        : state.mode === 'trailer' ? 'Trailer selected: ' + label(state.name)
+        : state.selectedSource ? 'Selected: '+state.selectedSource
+        : state.notice || 'Drop MP4 or WebM files in the trailers folder to add them here.');
+      putText('status', status);
+      renderQueue();
+    }
+
+    async function refresh() {
+      const request = ++statusRequest;
+      try {
+        const response = await fetch('status', { cache: 'no-store', signal: AbortSignal.timeout(1800) });
+        if (!response.ok) throw new Error('Bridge unavailable');
+        const next = await response.json();
+        if (request === statusRequest) state = next;
+      } catch {
+        if (request === statusRequest) state = undefined;
+      }
+      render();
+    }
+
+    async function refreshLibrary() {
+      try {
+        const response = await fetch('library', { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+        if (!response.ok) throw new Error('Library unavailable');
+        library = await response.json();
+        const key = JSON.stringify(library.trailers.map(name => [name, label(name)]));
+        if (key !== listKey) {
+          const selected = trailers.value;
+          trailers.replaceChildren(new Option('Choose a trailer', ''),
+            ...library.trailers.map(name => new Option(label(name), name)));
+          if (library.trailers.includes(selected)) trailers.value = selected;
+          listKey = key;
+        }
+      } catch { /* Keep the last successful inventory during a reload. */ }
+      render();
+      setTimeout(refreshLibrary, 20_000);
+    }
+
+    async function choose(mode, name) {
+      if (busy) return;
+      busy = true;
+      error = '';
+      render();
+      try {
+        const response = await fetch('state', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, name }), signal: AbortSignal.timeout(3500) });
+        const next = await response.json();
+        if (!response.ok) error = next.error;
+      } catch {
+        error = 'Could not reach the cinema bridge.';
+      } finally {
+        busy = false;
+        await refresh();
+      }
+    }
+
+    async function playSource(source) {
+      if(busy)return;busy=true;error='';render();
+      try {
+        const r=await fetch('source',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source}),signal:AbortSignal.timeout(5000)});
+        const data=await r.json();if(!r.ok)error=data.error;
+      }catch{error='Could not select the movie source.';}
+      finally{busy=false;await refresh();}
+    }
+    async function queueCommand(command) {
+      if (busy) return;
+      busy = true;
+      statusRequest++;
+      error = '';
+      render();
+      try {
+        const response = await fetch('queue', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(command), signal: AbortSignal.timeout(5500) });
+        const next = await response.json();
+        if (response.ok) state = next;
+        else error = next.error;
+      } catch {
+        error = 'Could not update the pre-show queue.';
+      } finally {
+        busy = false;
+        render();
+        await refresh();
+      }
+    }
+
+    $('add-trailer').onclick = () => queueCommand({ action: 'add', kind: 'trailer', name: trailers.value });
+    $('add-break').onclick = () => queueCommand({ action: 'add', kind: 'break', count: Number($('break-count').value) });
+    $('add-psa').onclick = () => queueCommand({ action: 'add', kind: 'psa' });
+    $('play-next').onclick = () => queueCommand({ action: 'play' });
+    $('hold-queue').onclick = () => queueCommand({ action: 'hold', on: !state?.queue?.held });
+    $('skip-cue').onclick = () => queueCommand({ action: 'skip' });
+    $('clear-cues').onclick = () => queueCommand({ action: 'clear' });
+    $('firefox').onclick=()=>playSource('firefoxBrowserCinema');
+    $('mpv').onclick=()=>playSource('mpvCinema');
+    $('shuffle').onclick = () => choose('shuffle');
+    $('stop').onclick = () => playSource('none');
+    $('play').onclick = () => choose('trailer', trailers.value);
+    trailers.onchange = render;
+    refresh();
+    refreshLibrary();
+    setInterval(() => { if (!busy) refresh(); }, 2000);
+  </script>
+</body>
+</html>

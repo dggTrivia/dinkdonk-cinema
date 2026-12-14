@@ -1,0 +1,56 @@
+# Cinema Christmas setup for Windows
+
+This is the `dggTrivia` local Christmas build of [DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema). It runs the DGG lobby and auditorium in OBS and puts browser captures, mpv, trailers, and the pre-show queue on the angled theater screen.
+
+## 1. Download and start
+
+1. Install [Node.js](https://nodejs.org/en/download) 22 or later, [Python](https://www.python.org/downloads/windows/) 3.11 or later, and [OBS Studio](https://obsproject.com/download). Install a compatible Windows build of [obs-shaderfilter](https://github.com/exeldro/obs-shaderfilter/releases) for the projector. Restart OBS after installing it. [FFmpeg](https://ffmpeg.org/download.html), with `ffprobe` on PATH, is optional for trailer lengths in the menu.
+2. Download the source ZIP and `Cinema-Christmas-Trailers.zip` from the [Cinema Christmas release](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/cinema-christmas-2026). Extract the source ZIP to a writable folder. Alternatively, clone the exact release with `git clone --depth 1 --branch cinema-christmas-2026 https://github.com/dggTrivia/dinkdonk-cinema.git`.
+3. Extract the trailer ZIP into `local-carryover/media/Commercials/` inside the project. Its top-level `trailers/` folder will go beside `player.html`. There should be 28 clips beneath `local-carryover/media/Commercials/trailers/`. Put any commercial clips you want to use in the neighboring `videos/` folder.
+4. Double-click **Start-Cinema.bat**. It creates a local Python environment on the first run, starts the read-only DGG chat relay, cinema server and OBS bridge, then opens the host panel in your default browser. Open OBS yourself. On a fresh start chatters can sign up and arrivals stay held until you release the queue.
+
+| Service | Local address |
+| --- | --- |
+| Host panel | [127.0.0.1:19070/control.html](http://127.0.0.1:19070/control.html) |
+| Lobby | [127.0.0.1:19070/lobby.html?everyone=1](http://127.0.0.1:19070/lobby.html?everyone=1) |
+| Auditorium | [127.0.0.1:19070/auditorium.html?everyone=1](http://127.0.0.1:19070/auditorium.html?everyone=1) |
+| Pre-show player | [127.0.0.1:19090/preshow/player](http://127.0.0.1:19090/preshow/player) |
+| OBS bridge status | [127.0.0.1:19090](http://127.0.0.1:19090/) |
+| DGG relay status | [127.0.0.1:18865/healthz](http://127.0.0.1:18865/healthz) |
+| OBS WebSocket | `ws://127.0.0.1:4455` |
+
+The launcher reuses services from the same checkout. It reports a conflict if the cinema or bridge port belongs to another copy. Logs are in `cache/windows-launch/`. The DGG relay connects to public chat without signing in or sending messages.
+
+## 2. Import and configure OBS
+
+1. In OBS, open **Scene Collection → Import** and choose [obs/DGG Cinema Christmas.json](obs/DGG%20Cinema%20Christmas.json). Switch to **DGG Cinema Christmas**. Keep an export of any pre-existing collection with that name. Set the base canvas to **1920×1080** for this template.
+2. Open **Tools → WebSocket Server Settings**, enable the server, and keep port **4455**. The bridge reads the local OBS WebSocket configuration automatically. For a portable OBS install, set `OBS_PASSWORD` only in the local PowerShell environment before launching if the bridge cannot read that install's settings. A custom connection can use `OBS_WS`, for example `ws://127.0.0.1:4456`. Keep these values out of saved project files.
+3. Open **Film screen (src)**. In **Fresh Cinema mpv** and **Fresh Cinema Firefox**, choose the actual mpv.net and Firefox windows in Properties. Both are Window Capture sources. Capture audio only once per app. In **Movie**, the template reuses **Fresh Cinema mpv** as a fullscreen item, so the projector's corner pin affects only the nested projector scene. You can build your own film playback layout inside **Movie**.
+4. Verify the bridge reports **OBS ready**. It creates **Corner pin (live)** on **Film screen (src)** and handles projector source switching and alignment. Use the standard shaderfilter Windows install path. For a different location, set `OBS_CINEMA_SHADER` in the launching PowerShell session to the full path to the plugin's `examples/corner-pin.shader`.
+5. With OBS idle, use **Show Lobby** and **Show Auditorium** on the host panel. Release a few **real** DGG chatters and confirm they move from the lobby to seats while Lobby is on Program. Then try a trailer in **Auditorium projector**. It should appear within the angled screen and disappear from Program when you switch to Lobby.
+
+## 3. Build the same OBS layout by hand
+
+Use these exact names so the bridge can find and wire the sources.
+
+| Scene / source | Setup |
+| --- | --- |
+| Collection `DGG Cinema Christmas` | Contains all four scenes below. |
+| Scene `DinkDonk Lobby` | Add Browser Source `Christmas Cinema Lobby Browser` at `0,0` using the Lobby URL. |
+| Scene `DinkDonk Cinema` | Add Browser Source `Christmas Cinema Auditorium Browser` at `0,0` using the Auditorium URL. Add existing scene `Film screen (src)` below the browser in the Sources list. Add **Color Key** to the auditorium browser, key color green, similarity and smoothness both 1. |
+| Scene `Film screen (src)` | Add Window Capture sources `Fresh Cinema mpv` and `Fresh Cinema Firefox`. Add Browser Source `Fresh Cinema Commercials` using the Pre-show player URL. Enable **Control audio via OBS** on the commercials browser if you want it in the OBS mixer. Fit each source to the canvas. The bridge controls their visibility. |
+| Scene `Movie` | Add your fullscreen movie capture. The template reuses `Fresh Cinema mpv` here. |
+
+Set all three Browser Sources to **1920×1080**. Leave **Shutdown source when not visible** and **Refresh browser when scene becomes active** unchecked. The bridge keeps one off-canvas reference to each room loaded in the opposite scene at **base canvas width + 800, 0**. The template already includes these references at `2720,0`. Seeing both room eyes on is expected. [OBS Browser Source properties](https://obsproject.com/kb/browser-source)
+
+## 4. Run movie night
+
+- In **Lobby arrivals**, set the pickup rules under **Room setup**, toggle **Show join overlay**, and use **Release queue** or **Release with Fast fill**.
+- In **Auditorium projector**, select Firefox or mpv, play a trailer now, or add cues. **Play next** starts the pre-show queue. It advances through trailers, short commercial breaks, and the phone PSA, then shows **Ready for movie** for a manual start.
+- Use **Show Lobby** and **Show Auditorium** for room switches. The optional rendered lobby-to-auditorium fly-through pack is absent from this checkout. The separate auditorium T1, T2, and T3 shot assets are included.
+- If OBS already had the pages loaded from an older version, reopen OBS or refresh the Lobby, Auditorium, and Commercials browsers once after starting the new services.
+- If the bridge cannot find a source, compare the collection and source names above. If chat is quiet, check whether the relay reports `connected: true`. To relaunch with a changed Node or Python version, close the bridge console and stop only the previously launched cinema processes shown by the localhost port owner. Closing the host tab alone leaves the services running.
+
+## Handoff prompt for Codex
+
+> Set up this exact Cinema Christmas release on my Windows PC. Read SETUP.md first. Verify Node 22+, Python 3.11+, OBS, and the compatible obs-shaderfilter plugin. Extract the release's trailer folder where the guide specifies. Use Start-Cinema.bat and verify the local server, relay, and bridge endpoints. Import the supplied OBS collection as a separate collection and preserve my other scenes. Let me choose the mpv and Firefox windows if the choices are ambiguous. Use an idle OBS test with real DGG chat, verify the lobby-to-seat handoff and a pinned trailer, and tell me which checks passed. Keep all OBS credentials local.

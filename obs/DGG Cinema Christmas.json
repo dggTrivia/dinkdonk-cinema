@@ -1,0 +1,643 @@
+{
+  "name": "DGG Cinema Christmas",
+  "sources": [
+    {
+      "name": "Christmas Cinema Lobby Browser",
+      "uuid": "a3b035ec-c1e1-4229-b4c3-e2b5ce51d4a5",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "http://127.0.0.1:19070/lobby.html?everyone=1",
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "shutdown": false,
+        "restart_when_active": false
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "Christmas Cinema Auditorium Browser",
+      "uuid": "4d86b64a-859b-47b8-8e1a-f54c511b1b90",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "http://127.0.0.1:19070/auditorium.html?everyone=1",
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "shutdown": false,
+        "restart_when_active": false
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {},
+      "filters": [
+        {
+          "name": "Cinema projector key",
+          "uuid": "fc4e11ec-521a-4a28-bb90-dae425dad25b",
+          "id": "color_key_filter",
+          "versioned_id": "color_key_filter_v2",
+          "settings": {
+            "opacity": 1,
+            "key_color": 65280,
+            "key_color_type": "green",
+            "similarity": 1,
+            "smoothness": 1
+          },
+          "mixers": 1,
+          "volume": 1,
+          "balance": 0.5,
+          "enabled": true,
+          "muted": false,
+          "hotkeys": {},
+          "private_settings": {}
+        }
+      ]
+    },
+    {
+      "name": "Fresh Cinema mpv",
+      "uuid": "1cbfc8bd-2a81-4194-8992-929db3dace8a",
+      "id": "window_capture",
+      "versioned_id": "window_capture",
+      "settings": {
+        "cursor": false,
+        "capture_audio": true
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "Fresh Cinema Firefox",
+      "uuid": "6265de9a-b13a-4850-a15f-c142af02c848",
+      "id": "window_capture",
+      "versioned_id": "window_capture",
+      "settings": {
+        "cursor": false,
+        "capture_audio": true
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "Fresh Cinema Commercials",
+      "uuid": "96b870b3-08e7-4ba7-ad5e-f7b5067a8740",
+      "id": "browser_source",
+      "versioned_id": "browser_source",
+      "settings": {
+        "is_local_file": false,
+        "url": "http://127.0.0.1:19090/preshow/player",
+        "width": 1920,
+        "height": 1080,
+        "fps": 30,
+        "shutdown": false,
+        "restart_when_active": false,
+        "reroute_audio": true
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "Film screen (src)",
+      "uuid": "414d80fd-1527-40ef-91ad-07fecaaa4a71",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "id_counter": 3,
+        "custom_size": false,
+        "items": [
+          {
+            "name": "Fresh Cinema mpv",
+            "source_uuid": "1cbfc8bd-2a81-4194-8992-929db3dace8a",
+            "id": 1,
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Fresh Cinema Firefox",
+            "source_uuid": "6265de9a-b13a-4850-a15f-c142af02c848",
+            "id": 2,
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Fresh Cinema Commercials",
+            "source_uuid": "96b870b3-08e7-4ba7-ad5e-f7b5067a8740",
+            "id": 3,
+            "visible": false,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          }
+        ]
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "DinkDonk Lobby",
+      "uuid": "222e1e9a-21cd-4fa5-9e05-2b1802e737cf",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "id_counter": 2,
+        "custom_size": false,
+        "items": [
+          {
+            "name": "Christmas Cinema Lobby Browser",
+            "source_uuid": "a3b035ec-c1e1-4229-b4c3-e2b5ce51d4a5",
+            "id": 1,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Christmas Cinema Auditorium Browser",
+            "source_uuid": "4d86b64a-859b-47b8-8e1a-f54c511b1b90",
+            "id": 2,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 2720,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": 3.259259259259259,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 0,
+              "y": 0
+            },
+            "bounds_rel": {
+              "x": 0,
+              "y": 0
+            },
+            "private_settings": {}
+          }
+        ]
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "DinkDonk Cinema",
+      "uuid": "58cf198c-e8dc-4a16-952d-422ebbc70317",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "id_counter": 3,
+        "custom_size": false,
+        "items": [
+          {
+            "name": "Film screen (src)",
+            "source_uuid": "414d80fd-1527-40ef-91ad-07fecaaa4a71",
+            "id": 1,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Christmas Cinema Auditorium Browser",
+            "source_uuid": "4d86b64a-859b-47b8-8e1a-f54c511b1b90",
+            "id": 2,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          },
+          {
+            "name": "Christmas Cinema Lobby Browser",
+            "source_uuid": "a3b035ec-c1e1-4229-b4c3-e2b5ce51d4a5",
+            "id": 3,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 0,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 2720,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": 3.259259259259259,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 0,
+              "y": 0
+            },
+            "bounds_rel": {
+              "x": 0,
+              "y": 0
+            },
+            "private_settings": {}
+          }
+        ]
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    },
+    {
+      "name": "Movie",
+      "uuid": "a432ce86-e29f-47cf-8208-4b9c6a29e522",
+      "id": "scene",
+      "versioned_id": "scene",
+      "settings": {
+        "id_counter": 1,
+        "custom_size": false,
+        "items": [
+          {
+            "name": "Fresh Cinema mpv",
+            "source_uuid": "1cbfc8bd-2a81-4194-8992-929db3dace8a",
+            "id": 1,
+            "visible": true,
+            "locked": false,
+            "rot": 0,
+            "align": 5,
+            "bounds_type": 1,
+            "bounds_align": 0,
+            "bounds_crop": false,
+            "crop_left": 0,
+            "crop_top": 0,
+            "crop_right": 0,
+            "crop_bottom": 0,
+            "scale_ref": {
+              "x": 1920,
+              "y": 1080
+            },
+            "pos": {
+              "x": 0,
+              "y": 0
+            },
+            "pos_rel": {
+              "x": -1.7777777777777777,
+              "y": -1
+            },
+            "scale": {
+              "x": 1,
+              "y": 1
+            },
+            "scale_rel": {
+              "x": 1,
+              "y": 1
+            },
+            "bounds": {
+              "x": 1920,
+              "y": 1080
+            },
+            "bounds_rel": {
+              "x": 3.5555555555555554,
+              "y": 2
+            },
+            "private_settings": {}
+          }
+        ]
+      },
+      "mixers": 1,
+      "volume": 1,
+      "balance": 0.5,
+      "enabled": true,
+      "muted": false,
+      "hotkeys": {},
+      "private_settings": {}
+    }
+  ],
+  "groups": [],
+  "scene_order": [
+    {
+      "name": "DinkDonk Lobby"
+    },
+    {
+      "name": "DinkDonk Cinema"
+    },
+    {
+      "name": "Movie"
+    },
+    {
+      "name": "Film screen (src)"
+    }
+  ],
+  "current_scene": "DinkDonk Lobby",
+  "current_program_scene": "DinkDonk Lobby",
+  "canvases": [],
+  "current_transition": "Fade",
+  "transition_duration": 300,
+  "transitions": [],
+  "quick_transitions": [],
+  "saved_projectors": [],
+  "preview_locked": false,
+  "modules": {},
+  "resolution": {
+    "x": 1920,
+    "y": 1080
+  },
+  "migration_resolution": {
+    "x": 1920,
+    "y": 1080
+  },
+  "version": 2
+}

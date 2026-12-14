@@ -584,12 +584,14 @@
   setInterval(tick, 1000);
 })();
 </script>
-<script>window.DD_ROOM_CAPS = 'peek,vote,timedstall';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
+<script>window.DD_ROOM_CAPS = 'peek,vote,timedstall,handoff,avatarpreload';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
 <script>window.DD_ROOM_PAGE = 'lobby';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
 <script src="shared/obs-look-director.js"></script>
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
+<script src="shared/join-overlay.js"></script>
+<script src="shared/room-render.js"></script>
 <script src="shared/poll-screen.js"></script>
 <script src="shared/lobby-items.js"></script>
 <script src="shared/live.js"></script>
@@ -1571,6 +1573,21 @@
     }
     return emoteChecks.get(src);
   }
+  function preloadArrivalAvatars(names) {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+    document.body.append(probe);
+    try {
+      for (const name of new Set(names)) {
+        const box = SB.emoteEl(name);
+        probe.append(box);
+        const src = box.firstElementChild && getComputedStyle(box.firstElementChild).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+        if (src) emoteLoads(src);
+      }
+    } finally {
+      probe.remove();
+    }
+  }
   function checkEmote(box, tries = 0, sprite = box.firstElementChild,
     src = sprite && getComputedStyle(sprite).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1]) {
     if (!src) return;   // no emote CSS: core already shows the name as text
@@ -1750,8 +1767,9 @@
   }
   function giveCarry(w) {
     if (w.carry) return;
-    // (Christmas: the snowy pack's cocoa cup instead of the soda)
-    w.carry = itemEl(roll(w, 'soda') < 0.3 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn', 'carry', HELD.carry);
+    const item = roll(w, 'soda') < 0.3 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn';
+    w.carry = itemEl(item, 'carry', HELD.carry);
+    w.carry.dataset.item = item;
     w.bod.append(w.carry);
     placeItem(w, w.carry, 'carry');
   }
@@ -1857,7 +1875,7 @@
     }
     doorGlow(w.doorRoom);
     chaseUntil[w.doorRoom + 1] = performance.now() + 4000;   // the poster's bulbs chase as they go in
-    leftRoom(w);
+    leftRoom(w, true);
     removeWalker(w);
   }
 
@@ -2168,6 +2186,7 @@
     const w = makeFigure(wi.nick, GOLD_TEST && SB.hashHue(wi.nick) % 5 === 0 ? GOLD_TEST_EM : wi.emote, wi.color, false);
     if (wi.rainbow) { w.nm.textContent = ''; w.nm.append(h('span', 'rbt', wi.nick)); }   // tier 5: rainbow name, as in DGG chat
     w.key = key;
+    w.roomSeed = wi.room ? wi.seed : undefined;
     if (pairedDoubles.has(key)) w.el.classList.add('paired-original');
     figures.add(w);
     w.room = wi.roomIndex;
@@ -2187,6 +2206,7 @@
     if (PROPS.on && wi.tokens?.some((t) => t.t === 'text' && /^breaking\b/i.test(t.v))) breakingNews();   // "BREAKING ..." in chat: the lobby TV
     const key = wi.nick.toLowerCase();
     const old = walkers.get(key);
+    if (old?.entering && wi.again && Cinema.room.handoff) return;
     if (old && !old.entering && !old.removing) {
       if (!old.reeducating) setEmote(old, old.reeducated && PEPE_OF[wi.emote] ? PEPE_OF[wi.emote] : wi.emote);   // reeducated stays reeducated
       if (!inRoom()) voteArrival(old, wi);   // (in the room the server sends a follow for it)
@@ -2235,7 +2255,7 @@
         { to: [door[0], lane] },
         { call: () => { veh.riders.delete(w); w.ride = null; } },
         ...walkIn];
-      if (goldBus && director.on) startFollow(w);
+      if (goldBus && director.on && !lobbyEvents?.protectsCamera()) startFollow(w);
     };
     if (ride) board(ride);
     else if (goldBus) {
@@ -3392,7 +3412,9 @@
 
   // Walking pace: a stroll at 75% (owner, 05 Nov) while the lobby has room, back up to full speed as the crowd nears
   // the cap (70% -> 85% of CAP), so a busy night still clears; eased so nobody visibly changes gear mid-step.
-  let pace = 0.75;
+  let pace = 0.75, fastFill = false;
+  const guestWalkRate = w => fastFill && !w.staff && !w.jan && !w.npc && !w.quitting &&
+    !w.ambientTrip && !w.fighting && !w.el.dataset.eventWalk && !w.el.dataset.infinityWalk ? 1.35 : 1;
   function stepPace(dt) {
     const target = 0.75 + 0.25 * clamp((liveCount() / CAP - 0.7) / 0.15, 0, 1);
     pace += (target - pace) * Math.min(1, dt * 0.5);
@@ -3415,7 +3437,7 @@
           break;
         }
         w.holdT = 0;
-        const sp = (w.hurry ? 3.0 : (s.slow ? 0.9 : 2.0) * pace * (w.gait?.speed || 1)) * dt;
+        const sp = (w.hurry ? 3.0 : (s.slow ? 0.9 : 2.0) * pace * (w.gait?.speed || 1)) * dt * guestWalkRate(w);
         if (d <= sp) { w.u = tu; w.v = tv; w.plan.shift(); moving = d > 0.001; } else { w.u += (du / d) * sp; w.v += (dv / d) * sp; moving = true; }
         if (moving) SB.faceEmote(w.em, w.emName, du - dv);   // looks the way it walks (screen x = u - v)
         break;
@@ -3470,7 +3492,7 @@
       bouncing = true;
     } else if (moving) {
       // one lazy hop every ~0.8 s (0.55 s hurrying), waddling along the floor in between
-      w.phase += dt * (w.hurry ? 5.7 : 3.9 * pace);
+      w.phase += dt * (w.hurry ? 5.7 : 3.9 * pace) * guestWalkRate(w);
       const c = (w.phase / Math.PI) % 1;
       s = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
       lift = s * 13;
@@ -4053,7 +4075,7 @@
     }
     for (const [k, t] of leaderSaid) if (now - t > LEADER_EACH) leaderSaid.delete(k);
   }
-  setInterval(stepLeaderShouts, 250);
+  setInterval(() => { if (!CinemaRoomRender.sleeping) stepLeaderShouts(); }, 250);
   window.__leader = { last: () => leaderLast, spot: LEADER_SPOT };   // test read-out
   // L44 and L51: two posters on the frames at the corridor's left end (over the render's filler posters "Night Ferry"
   // and "The Blue Hour"). The left one hangs half behind the poll projector, so its text sits in the lower half.
@@ -6442,7 +6464,7 @@ void main() {
     const name = names.find((n) => (r -= PEEK_W[n]) <= 0) || names[0];
     if (name && startPeek(name)) director.next = now + PEEK_LEN + director.every * 1000 * rand(0.4, 0.7);
   }
-  setInterval(stepPeek, 200);
+  setInterval(() => { if (!CinemaRoomRender.sleeping) stepPeek(); }, 200);
 
   // ---------- stall gag (queue 57) ----------
   // Two chatters hanging out in the lobby walk into the restroom together and squeeze into the same stall; hearts float
@@ -6641,7 +6663,7 @@ void main() {
       else if (Math.random() < 0.7) heartPuff(g.stall);
     }
   }
-  setInterval(stepGag, 250);
+  setInterval(() => { if (!CinemaRoomRender.sleeping) stepGag(); }, 250);
 
   // ---------- Yee vs Pepe (owner, 12 Nov 2026) ----------
   // "every once in a while, one yee emote and one pepe emote will get into a fight, the director will always zoom in
@@ -6968,7 +6990,7 @@ void main() {
     if (f.lose && tr >= 3000 && f.lose.el.classList.contains('ko')) { f.lose.el.classList.remove('ko'); f.lose.bounce = 0.6; floatAt(f.lose, '😳', '#ffb3c8'); }
     if (tr > 5500) endFight(f, true);
   }
-  setInterval(stepFight, 100);
+  setInterval(() => { if (!CinemaRoomRender.sleeping) stepFight(); }, 100);
   window.__fight = {
     start(any) {
       if (!FIGHT_ON || !timedEventsEnabled || lobbyEvents?.status().event) return 'busy';
@@ -7064,8 +7086,7 @@ void main() {
   // (in the room the server's director picks the arrival, the same one on every screen: wi.follow; no local timer)
   function directorArrival(w, wi) {
     if (director.follow || director.spot) return;   // (looking at the poll screen: no automatic follows)
-    // the two big shows hold the camera; following an arrival would cut them off (owner, 28 Nov 2026)
-    if (['black-hole', 'mirrorball'].includes(lobbyEvents?.status().event)) return;
+    if (lobbyEvents?.protectsCamera()) return;
     if (inRoom()) { if (wi?.follow) startFollow(w); return; }
     if (w.hurry) return;
     if (director.wantNext || (director.on && performance.now() >= director.next)) startFollow(w);
@@ -7488,10 +7509,23 @@ void main() {
   // reload doesn't bring them back and the room's head count (its crowd rule) stays the lobby's. The first screen to
   // see it counts (with only the leading one telling, people a screen sent in before it led stayed in the room); the others walk
   // them out on their own. 'left' is room-only (shared/room.js): the servers don't forward it to /ctl/events.
-  function leftRoom(w) {
-    if (!inRoom() || w.jan || w.staff || walkers.get(w.key) !== w) return;   // (a newer walker of theirs: still here)
-    fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick }), signal: AbortSignal.timeout(3500) }).catch(() => {});
+  async function leftRoom(w, entered = false) {
+    if ((!inRoom() && w.roomSeed === undefined) || w.jan || w.staff || walkers.get(w.key) !== w) return;
+    const body = JSON.stringify({ cmd: 'left', page: 'lobby', nick: w.nick, entered, seed: w.roomSeed,
+      emote: w.emName, carried: w.carry?.dataset.item, screen: Cinema.room.id });
+    const attempts = entered && Cinema.room.handoff ? 6 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const response = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body, signal: AbortSignal.timeout(3500) });
+        if (response.ok) {
+          if (!Cinema.room.handoff) return;
+          const { handoff } = await response.json();
+          if (handoff === 'accepted' || handoff === 'stale') return;
+        }
+      } catch { /* The server checks the original visit seed on each retry. */ }
+      if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, Math.min(8000, 1000 * 2 ** attempt)));
+    }
   }
   // someone already in the room, put straight at their place (the leading screen's last status for them)
   function placeChatter(wi, key) {
@@ -7500,7 +7534,13 @@ void main() {
     const spot = HANGOUTS[pick.at < 0.5 ? 0 : 1];
     const inLobby = () => { [w.u, w.v] = [spot[0] + pick.dx[0], spot[1] + pick.dx[1] / 2]; };
     const place = wi.place || '';
-    if (place === 'street' || place === 'on the bus' || place === 'in a taxi') {
+    if (place === 'going in' && wi.room) {
+      // A reload near the threshold resumes the last part of the visit.
+      lockDoor(w);
+      const door = DOORS[w.doorRoom];
+      [w.u, w.v] = door.wall === 'u' ? [0.55, door.at] : [door.at, J[1]];
+      w.plan = doorSteps(w);
+    } else if (place === 'street' || place === 'on the bus' || place === 'in a taxi') {
       // on the sidewalk in front of the cinema, then in as usual
       giveUmbrella(w, pick.umb);
       [w.u, w.v] = [5 + 9 * pick.at, pick.lane];
@@ -7570,7 +7610,7 @@ void main() {
     for (const w of [...walkers.values()]) if (!w.jan && !w.entering && !w.removing && !w.quitting && !want.has(w.key)) fadeAway(w);
     for (const [key, wi] of want) {
       // (someone the leading screen last saw going through their door is gone)
-      if (walkers.has(key) || wi.place === 'going in' || wi.features?.includes('moderator')) continue;
+      if (walkers.has(key) || (!ev.lobbyHandoff && wi.place === 'going in') || wi.features?.includes('moderator')) continue;
       placeChatter(wi, key);
       keepOutOfTree(walkers.get(key));   // (Christmas revision 09: a place from an older layout)
     }
@@ -7579,10 +7619,12 @@ void main() {
   Cinema.onRoom((ev) => {
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
-      case 'snapshot': applySnapshot(ev); break;
-      case 'follow': if (!director.spot && !director.follow?.reedu) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
+      case 'snapshot': fastFill = ev.fastFill === true; applySnapshot(ev); break;
+      case 'fillPace': fastFill = ev.fastFill === true; break;
+      case 'arrivalPreview': preloadArrivalAvatars(ev.guests); break;
+      case 'follow': if (!director.spot && !director.follow?.reedu && (ev.manual || !lobbyEvents?.protectsCamera())) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
       case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null); break;   // the panel's Reeducate, on every screen
-      case 'peek': startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s
+      case 'peek': if (ev.manual || !lobbyEvents?.protectsCamera()) startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s
       case 'gag':
         if (ev.kind === 'stall' && (!ev.from || ev.from !== Cinema.room.id)) {
           if (lobbyEvents) void lobbyEvents.play('restroom-gag', ev).catch(console.error);
@@ -7608,23 +7650,23 @@ void main() {
       if (!alive || statePending) return;
       const f = director.follow;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
-      const body = { id: pageId, page: 'lobby', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+      const body = { id: pageId, page: 'lobby', fastFill, roomReady: lobbyReady && Cinema.room.live && (!art || $('bgimg').naturalWidth > 0), renderSleeping: CinemaRoomRender.sleeping, ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
         timedShow: lobbyEvents && { event: lobbyEvents.status().event, cue: lobbyEvents.status().cue },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
           following: f && !f.w.gone ? f.w.nick : null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
-        chatters: [...figures].filter((w) => !w.gone).map((w) => ({ nick: w.nick, emote: w.pairedRole?.avatar ?? w.emName, status: statusOf(w), followed: f?.w === w })) };
+        chatters: [...figures].filter((w) => !w.gone).map((w) => ({ nick: w.nick, seed: w.roomSeed, emote: w.pairedRole?.avatar ?? w.emName, status: statusOf(w), followed: f?.w === w })) };
       statePending = true;
       fetch('/ctl/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3500) })
         .then((r) => { if (r.status === 404) { alive = false; es.close(); } })   // an older server without the panel
         .catch(() => {}).finally(() => { statePending = false; });
     };
     setInterval(postState, 1500);
+    CinemaRoomRender.onChange(postState);
   }
 
   // ---------- main loop ----------
   let last = performance.now();
-  let lastFrame = 0;
   // perf QA 07 Nov: all layout reads of new bubbles/names happen here, before any style write of the frame
   // (they used to be read mid-frame after writes, forcing a synchronous layout per new bubble)
   function measurePending() {
@@ -7634,11 +7676,10 @@ void main() {
     }
     for (const k in staff) { const w = staff[k]; if (w.bub && !w.bubW) { w.bubW = w.bub.offsetWidth || 160; w.bubH = w.bub.offsetHeight || 50; } }
   }
-  function frame(t) {
-    measurePending();
+  function frame(t, effects) {
+    if (effects) measurePending();
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
-    lastFrame = performance.now();
     lobbyEvents?.step(t);
     stepCamera(dt);
     serveQueue(dt);
@@ -7647,9 +7688,8 @@ void main() {
     stepGroups(dt);
     steerXmasTraffic(dt);
     stepTraffic(dt, t);
-    stepXmasActors(dt, t);
-    stepPropLoops(t);
-    stepLeds(t);
+    if (effects) stepXmasActors(dt, t);
+    if (effects) { stepPropLoops(t); stepLeds(t); }
     stepShots(dt);
     stepCat(dt);
     stepJanitor(dt);
@@ -7661,7 +7701,7 @@ void main() {
       if (w.reFreeze) { [w.u, w.v] = w.reFreeze; w.moving = false; }   // Reeducate: stands still for the whole show
       if (w.thru && !w.reFreeze) stepThru(w);   // walking through a door (15 Nov 2026)
       drawFigure(w, dt, t);
-      stepLight(w, dt);
+      if (effects) stepLight(w, dt);
       if (w.pending && onScreen(w)) say(w, w.pending);
       if (w.goldSay && w.alpha > 0.9 && onScreen(w)) { w.goldSay = false; floatAt(w, w.rare === 'purple' ? '✨ PURPLE CABGE' : `✨ GOLDEN ${w.emName === 'glorp' ? 'GLORP' : 'WEOW'}`, w.rare === 'purple' ? '#d9a8ff' : '#ffd75a'); }
       else soloSpeech(w, dt);
@@ -7669,8 +7709,7 @@ void main() {
     }
     stepPairedDoubles(dt, t);
     for (const w of Object.values(staff)) { w.moving = false; drawFigure(w, dt, t); placeBubble(w, dt); }
-    showNames();
-    layoutBubbles(dt);
+    if (effects) { showNames(); layoutBubbles(dt); }
     // door sign flash when someone goes in (driven here, not by CSS animations: they stall in throttled sources)
     for (const s of signs) {
       if (!s.pulse) continue;
@@ -7683,6 +7722,7 @@ void main() {
     stepStreet2(dt);
     stepLobbyLife(dt);
     stepProps(dt, t);
+    if (!effects) return;
     if (rainOn) drawRain(dt);
     if (mist && MIST) drawGL(mist, t, 1000);
     if (rain2) {
@@ -7708,15 +7748,15 @@ void main() {
     }
   }
   // an exception in one subsystem must never stop the screen: the next frame is always scheduled
-  function loop(t) {
-    try { frame(t); } catch (error) { console.error('[lobby] frame', error); }
-    requestAnimationFrame(loop);
+  function advanceLobby(t, effects) {
+    // Chromium can give a hidden source only one tick per second. Carry the walk forward
+    // in the normal 100 ms steps and draw the expensive weather only on the final step.
+    if (Cinema.room.handoff && t - last > 150) {
+      last = Math.max(last, t - 1000);
+      for (let step = last + 100; step < t; step += 100) frame(step, false);
+    }
+    frame(t, effects);
   }
-  // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
-  setInterval(() => {
-    if (performance.now() - lastFrame <= 150) return;
-    try { frame(performance.now()); } catch (error) { console.error('[lobby] frame', error); }
-  }, 40);
 
   // ---------- art: pre-rendered layers from roxy3d/out (Blender), flat canvas art as fallback ----------
   let art = null;
@@ -8130,12 +8170,21 @@ void main() {
   // A pre-rendered video loop: first frame within 6 s or it's dropped; a stall while visible is nudged to
   // play again, and still stuck after three nudges (~18 s) it's dropped too. onOk/onDead run at most once.
   // Returns kill(): drop it now (a dropped video is detached, so no hidden decoder keeps running).
+  const lobbyLoops = new Set();
+  CinemaRoomRender.onChange(mode => {
+    for (const video of lobbyLoops) {
+      if (mode === 'full') video.play().catch(() => {});
+      else video.pause();
+    }
+  });
   function playLoop(video, file, onOk, onDead) {
+    lobbyLoops.add(video);
     let state = 'starting';
     const timers = [];
     const dead = () => {
       if (state === 'dead') return;
       state = 'dead';
+      lobbyLoops.delete(video);
       timers.forEach(clearTimeout);
       clearInterval(timer);
       video.onplaying = video.onerror = null;
@@ -8149,13 +8198,18 @@ void main() {
     video.onerror = dead;
     video.style.display = 'block';
     video.src = ART + file;
-    video.play().catch(() => timers.push(setTimeout(() => { if (state !== 'dead') video.play().catch(dead); }, 1000)));
-    timers.push(setTimeout(() => { if (state === 'starting') dead(); }, 6000));
+    if (CinemaRoomRender.full) video.play().catch(() => timers.push(setTimeout(() => {
+      if (state !== 'dead' && CinemaRoomRender.full) video.play().catch(dead);
+    }, 1000)));
+    let startChecks = 0;
     let lastT = -1;
     let stuck = 0;
     const timer = setInterval(() => {
-      if (state === 'dead') return;
-      if (state !== 'ok' || document.hidden) return;
+      if (state === 'dead' || !CinemaRoomRender.full || document.hidden) { stuck = 0; return; }
+      if (state === 'starting') {
+        if (++startChecks >= 3) dead();
+        return;
+      }
       if (video.currentTime === lastT) {
         if (++stuck % 3 === 0) video.play().catch(() => {});
         if (stuck >= 9) dead();
@@ -8208,7 +8262,7 @@ void main() {
         if (want === loopTwo || !baseOk) return;
         loopTwo = want;
         loop.src = ART + (want ? m.light_loop_2x : m.light_loop);
-        loop.play().catch(() => {});
+        if (CinemaRoomRender.full) loop.play().catch(() => {});
       };
       const dry = q.get('mqdry') !== '0' && !WINTER ? buildMarqueeDry(m.base || m.bg) : null;   // (winter: no rain rings to cover)   // no rain rings under the marquee's roof
       playLoop(loop, two ? m.light_loop_2x : m.light_loop, () => { baseOk = true; if (dry) dry.style.display = 'block'; sync(); }, () => {
@@ -9237,7 +9291,7 @@ void main() {
     });
     SB.mountStage($('stage'), { cover: FIT_COVER });
     if (!art) document.fonts?.ready.then(() => { redrawBg(); redrawProps(); });
-    requestAnimationFrame(loop);
+    CinemaRoomRender.start(advanceLobby, now => { last = now; });
     SB.start();
   })();
 

@@ -39,10 +39,12 @@ const PORT = Number(process.env.OBS_BRIDGE_PORT || 18790);
 const OBS_URL = process.env.OBS_WS || 'ws://127.0.0.1:4455';
 const SCENE = 'DinkDonk Cinema';
 const LOBBY_SCENE = process.env.OBS_LOBBY_SCENE || 'DinkDonk Lobby';
+const CHRISTMAS_COLLECTION = 'DGG Cinema Christmas';
 const FILM = 'Film screen (src)';
 const FILM_SCENE = process.env.OBS_FILM_SCENE || 'Film fullscreen';   // Brief 102: the fullscreen film scene
 const FILTER = 'Corner pin (live)';
-const SHADER = 'C:/Program Files/obs-studio/data/obs-plugins/obs-shaderfilter/examples/corner-pin.shader';
+const SHADER = (process.env.OBS_CINEMA_SHADER || path.join(process.env.ProgramFiles || 'C:/Program Files',
+  'obs-studio', 'data', 'obs-plugins', 'obs-shaderfilter', 'examples', 'corner-pin.shader')).replace(/\\/g, '/');
 const OBS_CONFIG = path.join(process.env.APPDATA || '', 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json');
 const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 
@@ -81,7 +83,7 @@ function obsConnect() {
     try { m = JSON.parse(ev.data); } catch { log('OBS sent a message that is not JSON: ignored'); return; }   // (audit 15 Nov 2026, F13)
     if (m.op === 0) {   // Hello
       const a = m.d.authentication;
-      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 32 };   // Config: scene collection switches
+      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 4 | 16 | 32 | 128 | (media ? 1 << 10 : 0) }; // UI events cover Studio Mode
       if (a) identify.authentication = sha256b64(sha256b64(obsPassword() + a.salt) + a.challenge);
       ws.send(JSON.stringify({ op: 1, d: identify }));
     } else if (m.op === 2) {   // Identified
@@ -89,13 +91,44 @@ function obsConnect() {
       setup();
       cleanLegacyLooks(ws);
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanging') {
+      christmasRoomItems.clear();
+      resetRenderPreview();
       forgetWarm();
       lookGeneration++;
+      resetProjectorTransition();
+      publishRoomRendering(null);
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanged') {
       setReady(false);
       lookGeneration++;
       setup();
       cleanLegacyLooks(ws);
+    } else if (m.op === 5 && m.d.eventType === 'CurrentProgramSceneChanged') {
+      programChanged(m.d.eventData.sceneName);
+    } else if (media && m.op === 5 && m.d.eventType === 'StudioModeStateChanged') {
+      updateRenderPreview(m.d.eventData.studioModeEnabled);
+    } else if (media && m.op === 5 && m.d.eventType === 'CurrentPreviewSceneChanged') {
+      previewRevision++;
+      roomPreview = m.d.eventData.sceneName;
+      publishRoomRendering(roomRenderState);
+    } else if (media && m.op === 5 && m.d.eventType === 'SceneTransitionStarted') {
+      roomTransitioning = true;
+      publishRoomRendering(roomRenderState);
+    } else if (m.op === 5 && m.d.eventType === 'SceneTransitionEnded') {
+      roomTransitioning = false;
+      publishRoomRendering(roomRenderState);
+      refreshRoomRendering();
+    } else if (m.op === 5 && m.d.eventType === 'SceneItemEnableStateChanged') {
+      const event = m.d.eventData;
+      const keepLoaded = christmasRoomItems.get(event.sceneName) === event.sceneItemId;
+      if (keepLoaded && !event.sceneItemEnabled) {
+        request('SetSceneItemEnabled', { sceneName: event.sceneName, sceneItemId: event.sceneItemId, sceneItemEnabled: true })
+          .catch(error => log('Keep room loaded:', error.message));
+      }
+      if (media && obs.ready && event.sceneName === FILM) {
+        queueMediaWrite(() => syncProjectorEyes(event)).catch(error => log('Projector visibility:', error.message));
+      }
+      if (eyeLinks.size && EYE_ROOMS.includes(event.sceneName)) queueEyeWork(() => mirrorEye(event))
+        .catch(error => log('Linked visibility:', error.message));
     } else if (m.op === 5 && obs.ready && ['SourceFilterEnableStateChanged', 'SourceFilterCreated', 'SourceFilterRemoved'].includes(m.d.eventType)) {
       refreshLayer();
     } else if (m.op === 7 || m.op === 9) {   // RequestResponse or RequestBatchResponse
@@ -112,8 +145,10 @@ function obsConnect() {
     // 4009 = wrong password: say so instead of retrying silently forever
     log(ev.code === 4009 ? 'OBS refused the password (Tools > WebSocket Server Settings)' : `OBS not reachable at ${OBS_URL}, retrying`);
     obs.ws = null;
+    resetRenderPreview();
     forgetWarm();
     lookGeneration++;
+    resetProjectorTransition();
     setReady(false);
     for (const p of obs.pending.values()) p.reject(new Error('OBS closed'));
     obs.pending.clear();
@@ -145,12 +180,18 @@ function sendRequest(op, data, label) {
 async function setup() {
   obs.setupAt = Date.now();
   try {
+    if (media && (await request('GetSceneCollectionList')).currentSceneCollectionName !== CHRISTMAS_COLLECTION) return;
     const { sceneItemId } = await request('GetSceneItemId', { sceneName: SCENE, sourceName: FILM });
     const { filters } = await request('GetSourceFilterList', { sourceName: FILM });
-    if (!filters.some((f) => f.filterName === FILTER)) {
+    const pin = filters.find(f => f.filterName === FILTER);
+    if (!pin) {
       await request('CreateSourceFilter', { sourceName: FILM, filterName: FILTER, filterKind: 'shader_filter',
         filterSettings: { from_file: true, shader_file_name: SHADER, Antialias_Edges: true } });
       log(`created filter "${FILTER}" on "${FILM}"`);
+    }
+    if (pin && (!pin.filterSettings.from_file || pin.filterSettings.shader_file_name !== SHADER)) {
+      await request('SetSourceFilterSettings', { sourceName: FILM, filterName: FILTER,
+        filterSettings: { from_file: true, shader_file_name: SHADER, Antialias_Edges: true }, overlay: true });
     }
     for (const f of filters) {
       if (f.filterName !== FILTER && f.filterEnabled && /corner pin/i.test(f.filterName)) {
@@ -161,10 +202,37 @@ async function setup() {
     obs.itemId = sceneItemId;
     obs.keyed = await keyedSetup().catch(() => false);
     await recoverWarm();
+    if (media) {
+      const revision = programRevision;
+      const [program, { sceneItems }] = await Promise.all([
+        request('GetCurrentProgramScene'), request('GetSceneItemList', { sceneName: FILM }),
+      ]);
+      if (revision === programRevision) programScene = program.currentProgramSceneName;
+      const enabled = projectorSceneItems(sceneItems).filter(item => item.sceneItemEnabled);
+      const preferred = enabled.find(item => item.sourceName === projectorInputs[selectedProjector]) ?? enabled.at(-1);
+      const key = projectorKey(preferred);
+      const capture = key === 'mpvCinema' || key === 'firefoxBrowserCinema';
+      const available = !capture || await playerWindow(preferred, key)
+        .then(({ configured, available }) => available.includes(configured), () => false);
+      await setProjectorItems(projectorSceneItems(sceneItems), available ? preferred : null);
+      if (selectedProjector === 'commercials' && preshow.mode() === 'stop') preshow.syncSelection(true);
+      if (selectedProjector !== 'commercials') preshow.syncSelection(false);
+    }
+    if (media) {
+      const { inputNames } = await request('GetInputList').then(({ inputs }) => ({
+        inputNames: new Set(inputs.filter(input => input.inputKind === 'browser_source').map(input => input.inputName)),
+      }));
+      for (const [page, label] of Object.entries(roomBrowserLabels)) {
+        const name = ['Christmas Cinema', 'Fresh Cinema'].map(prefix => prefix + ' ' + label + ' Browser')
+          .find(candidate => inputNames.has(candidate));
+        if (!name) throw new Error('Missing ' + label + ' browser source');
+        roomRenderInputs[page] = name;
+      }
+      await keepChristmasRoomsLoaded();
+    }
     sent.quad = null;
     sent.film = null;
     setReady(true);
-    for (const c of pages) wsSend(c, { obs: true, keyed: obs.keyed });
     log(`ready: "${FILM}" is item ${sceneItemId} in "${SCENE}"${obs.keyed ? ' (film under the keyed auditorium)' : ''}`);
     pump();
   } catch (e) {
@@ -175,7 +243,11 @@ async function setup() {
 function setReady(on) {
   if (obs.ready === on) return;
   obs.ready = on;
-  for (const c of pages) wsSend(c, { obs: on, keyed: on && obs.keyed });
+  if (on) {
+    if (media) updateRenderPreview();
+    refreshRoomRendering();
+  } else publishRoomRendering(null);
+  publishBridgeStatus();
 }
 // Brief 102: the auditorium's browser source in SCENE has an enabled colour key, and the film item is in SCENE too
 async function keyedSetup() {
@@ -193,7 +265,7 @@ async function keyedSetup() {
   if (!aud) return false;
   const { filters } = await request('GetSourceFilterList', { sourceName: aud.sourceName });
   const keyed = filters.some(f => f.filterEnabled && /color_key|chroma_key/.test(f.filterKind));
-  if (keyed && film.sceneItemIndex > aud.sceneItemIndex) {
+  if ((keyed && film.sceneItemIndex > aud.sceneItemIndex) || (!keyed && film.sceneItemIndex < aud.sceneItemIndex)) {
     await request('SetSceneItemIndex', { sceneName: SCENE, sceneItemId: film.sceneItemId, sceneItemIndex: aud.sceneItemIndex });
   }
   return keyed;
@@ -205,7 +277,7 @@ function refreshLayer() {
     const keyed = await keyedSetup();
     if (!obs.ready || obs.keyed === keyed) return;
     obs.keyed = keyed;
-    for (const c of pages) wsSend(c, { obs: true, keyed });
+    publishBridgeStatus();
   }).catch(e => log('film layer check failed:', e.message));
 }
 // One hard cut to a scene: the transition is a Cut for this one switch and is put back 1.5 s later. A second cut inside
@@ -245,6 +317,9 @@ async function onShot(socket, m) {
   const reply = (o) => wsSend(socket, { rid: String(m.rid || ''), ...o });
   if (!obs.ready) return reply({ ok: false, error: 'OBS not ready' });
   try {
+    if (media && !m.dry && m.shot === 'cut-film' && programScene !== SCENE) {
+      return reply({ ok: false, error: 'Show the auditorium in OBS before running T1.' });
+    }
     const r = m.shot === 'cut-film' ? await cutToFilm(!!m.dry) : m.shot === 'warm' ? await warmCinema() : m.shot === 'cut-cinema' ? await cutToCinema(!!m.dry) : null;
     if (!r) return reply({ ok: false, error: `unknown shot request ${m.shot}` });
     log(`shot ${m.shot}: ${JSON.stringify(r)}`);
@@ -434,7 +509,68 @@ async function cleanupLeftovers() {
     }
   }
 }
-const LOCAL_PAGE = /^http:\/\/(127\.0\.0\.1|localhost):187\d\d$/;   // the standby screens (18770 live, 18771 test)
+const LOCAL_PAGE = { test: origin => /^http:\/\/(127\.0\.0\.1|localhost):187\d\d$/.test(origin)
+  || origin === `http://127.0.0.1:${cinemaPort}` || origin === `http://localhost:${cinemaPort}` };
+const EYE_ROOMS = ['DinkDonk Lobby', SCENE];
+const eyeLinksFile = path.join(__dirname, 'cache', 'eye-links-' + PORT + '.json');
+let eyeLinks = new Set();
+try {
+  const saved = JSON.parse(fs.readFileSync(eyeLinksFile, 'utf8'));
+  if (Array.isArray(saved)) eyeLinks = new Set(saved.filter(id => typeof id === 'string'));
+} catch { /* first run */ }
+let eyeWork = Promise.resolve();
+function queueEyeWork(work) {
+  const result = eyeWork.then(work);
+  eyeWork = result.catch(() => {});
+  return result;
+}
+async function eyePairs() {
+  if (obs.ws?.readyState !== WebSocket.OPEN) throw new Error('Open OBS to configure linked eyes.');
+  const { currentSceneCollectionName } = await request('GetSceneCollectionList');
+  if (currentSceneCollectionName !== CHRISTMAS_COLLECTION) throw new Error('Select DGG Cinema Christmas in OBS.');
+  const [{sceneItems:lobby}, {sceneItems:auditorium}] = await Promise.all(
+    EYE_ROOMS.map(sceneName => request('GetSceneItemList', {sceneName})));
+  const pairs = [];
+  for (const item of lobby) {
+    if (!/^(browser_source|ffmpeg_source|vlc_source|text_gdiplus(?:_v\d+)?|text_ft2_source(?:_v\d+)?)$/.test(item.inputKind || '') || !item.sourceUuid) continue;
+    if (/^(?:Fresh|Christmas) Cinema (?:Lobby|Auditorium) Browser$/.test(item.sourceName)) continue;
+    const peers = auditorium.filter(peer => peer.sourceUuid === item.sourceUuid);
+    if (peers.length !== 1 || lobby.filter(peer => peer.sourceUuid === item.sourceUuid).length !== 1) continue;
+    pairs.push({id:item.sourceUuid,name:item.sourceName,items:[item,peers[0]]});
+  }
+  return pairs;
+}
+async function writeEye(index, item, enabled) {
+  if (item.sceneItemEnabled !== enabled) await request('SetSceneItemEnabled', {
+    sceneName:EYE_ROOMS[index], sceneItemId:item.sceneItemId, sceneItemEnabled:enabled,
+  });
+}
+async function mirrorEye(event) {
+  const index = EYE_ROOMS.indexOf(event.sceneName);
+  const pairs = await eyePairs();
+  const pair = pairs.find(p => p.items[index].sceneItemId === event.sceneItemId && eyeLinks.has(p.id));
+  if (!pair || pair.items[index].sceneItemEnabled !== event.sceneItemEnabled) return;
+  await writeEye(1-index, pair.items[1-index], event.sceneItemEnabled);
+}
+async function configureEyes(command) {
+  const pairs = await eyePairs();
+  if ('id' in command) {
+    const pair = pairs.find(p => p.id === command.id);
+    if (!pair || typeof command.linked !== 'boolean') throw new Error('Choose a shared browser, text, or media source from the list.');
+    const next = new Set(eyeLinks);
+    if (command.linked) {
+      const {currentProgramSceneName} = await request('GetCurrentProgramScene');
+      const current = currentProgramSceneName === SCENE ? 1 : 0;
+      await writeEye(1-current, pair.items[1-current], pair.items[current].sceneItemEnabled);
+      next.add(pair.id);
+    } else next.delete(pair.id);
+    fs.mkdirSync(path.dirname(eyeLinksFile), {recursive:true});
+    fs.writeFileSync(eyeLinksFile + '.tmp', JSON.stringify([...next]));
+    fs.renameSync(eyeLinksFile + '.tmp', eyeLinksFile);
+    eyeLinks = next;
+  }
+  return {sources:pairs.map(({id,name}) => ({id,name,linked:eyeLinks.has(id)}))};
+}
 function cutRoute(req, res, what = 'cut') {
   const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const origin = req.headers.origin || '';
@@ -449,6 +585,34 @@ function cutRoute(req, res, what = 'cut') {
   req.on('end', async () => {
     let b = {};
     try { b = body ? JSON.parse(body) : {}; } catch { /* empty */ }
+    if (what === 'eyes') {
+      if (!['127.0.0.1','::1'].includes(from) || (origin && ![`http://127.0.0.1:${cinemaPort}`, `http://localhost:${cinemaPort}`].includes(origin))) {
+        return reply(403, {error:'Local cinema controls only.'});
+      }
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return reply(400,{error:'Invalid visibility command.'});
+      try { return reply(200, await queueEyeWork(() => configureEyes(b))); }
+      catch (error) { return reply(409, {error:error.message}); }
+    }
+    if (what === 'view') {
+      const sceneName = b.view === 'lobby' ? 'DinkDonk Lobby' : b.view === 'auditorium' ? SCENE : null;
+      if (!sceneName) return reply(400, { error: 'Choose lobby or auditorium.' });
+      if (obs.ws?.readyState !== WebSocket.OPEN) return reply(503, { error: 'OBS is not connected.' });
+      try {
+        const { currentSceneCollectionName } = await request('GetSceneCollectionList');
+        if (currentSceneCollectionName !== CHRISTMAS_COLLECTION) return reply(409, { error: 'Select the DGG Cinema Christmas collection in OBS.' });
+        if (!b.dry) {
+          if (programScene !== sceneName && Object.values(freshRoomScenes).includes(programScene)) {
+            const screens = await freshScreenReports();
+            if (!isFreshRoomReady(b.view, screens)) {
+              return reply(409, { error: 'The ' + b.view + ' is still loading. Try again in a moment.' });
+            }
+          }
+          await request('SetCurrentProgramScene', { sceneName });
+        }
+        log('Panel requested ' + sceneName);
+        return reply(200, { scene: sceneName });
+      } catch (error) { return reply(502, { error: error.message }); }
+    }
     if (!obs.ready) return reply(503, { error: 'OBS not ready' });
     if (what === 'film') {
       try {
@@ -481,7 +645,147 @@ function cutRoute(req, res, what = 'cut') {
   });
 }
 
+// Route all projector inputs through the upstream corner pin on Film screen (src).
+const projectorInputs = {
+  mpvCinema: 'Fresh Cinema mpv',
+  firefoxBrowserCinema: 'Fresh Cinema Firefox',
+  commercials: 'Fresh Cinema Commercials',
+};
+const media = process.env.CINEMA_PRESHOW_ROOT ? require('./local-carryover/preshow-media') : null;
+let selectedProjector = null;
+let programScene = null, programRevision = 0;
+function resetProjectorTransition() {
+  programScene = null;
+  programRevision++;
+}
+
+function programChanged(scene) {
+  if (!media) return;
+  programScene = scene;
+  programRevision++;
+  roomEffectsHoldUntil = Date.now() + 1200;
+  publishRoomRendering(roomRenderState);
+  refreshRoomRendering();
+  pump();
+}
+
+const projectorKey = item => Object.keys(projectorInputs).find(key => item?.sourceName === projectorInputs[key]);
+const projectorSceneItems = items => items.filter(projectorKey);
+
+function bridgeStatus() {
+  return { obs: obs.ready, keyed: obs.ready && obs.keyed, ...(media ? { projector: obs.ready && !!selectedProjector } : {}) };
+}
+
+function publishBridgeStatus() {
+  for (const page of pages) wsSend(page, bridgeStatus());
+}
+
+async function setProjectorItems(items, target) {
+  for (const item of items) {
+    if (item !== target && item.sceneItemEnabled) {
+      await request('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: item.sceneItemId, sceneItemEnabled: false });
+    }
+  }
+  if (target && !target.sceneItemEnabled) {
+    await request('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: target.sceneItemId, sceneItemEnabled: true });
+  }
+  selectedProjector = projectorKey(target) ?? null;
+}
+
+async function playerWindow(input, key) {
+  const exe = key === 'mpvCinema' ? /:(mpvnet|mpv)\.exe$/i : /:firefox\.exe$/i;
+  const inputName = input.sourceName;
+  const [{ propertyItems }, { inputSettings }] = await Promise.all([
+    request('GetInputPropertiesListPropertyItems', { inputName, propertyName: 'window' }),
+    request('GetInputSettings', { inputName }),
+  ]);
+  const available = propertyItems.filter(item => item.itemEnabled && exe.test(item.itemValue));
+  return { configured: inputSettings.window, available: available.map(item => item.itemValue) };
+}
+
+async function chooseProjector(key) {
+  if (!obs.ready) return false;
+  const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+  const inputs = projectorSceneItems(sceneItems);
+  const target = inputs.find(item => projectorKey(item) === key);
+  if (key !== 'none' && !target) return false;
+  if (key === 'mpvCinema' || key === 'firefoxBrowserCinema') {
+    const label = key === 'mpvCinema' ? 'mpv.net' : 'Firefox';
+    const { configured, available } = await playerWindow(target, key);
+    if (!available.length) throw new Error('Open a visible ' + label + ' window before selecting it.');
+    if (!available.includes(configured)) {
+      if (available.length > 1) throw new Error('Select the ' + label + ' window in OBS properties for ' + target.sourceName + '.');
+      await request('SetInputSettings', { inputName: target.sourceName, inputSettings: { window: available[0] }, overlay: true });
+    }
+  }
+  await setProjectorItems(inputs, target);
+  publishBridgeStatus();
+  pump();
+  return true;
+}
+
+async function syncProjectorEyes(event) {
+  if (!obs.ready) return;
+  const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+  const inputs = projectorSceneItems(sceneItems);
+  const changed = inputs.find(item => item.sceneItemId === event.sceneItemId);
+  if (!changed || changed.sceneItemEnabled !== event.sceneItemEnabled) return;
+  const selected = inputs.find(item => item.sceneItemEnabled && projectorKey(item) === selectedProjector);
+  const target = changed.sceneItemEnabled ? changed : selected ?? inputs.find(item => item.sceneItemEnabled);
+  if (projectorKey(target) === (selectedProjector ?? undefined) && inputs.filter(item => item.sceneItemEnabled).length <= 1) return;
+  await setProjectorItems(inputs, target);
+  preshow.syncSelection(selectedProjector === 'commercials');
+  publishBridgeStatus();
+  pump();
+}
+
+const preshow = media?.createPreshowMedia({
+  port: PORT, isReady: () => obs.ready,
+  selectedSource: () => selectedProjector,
+  async selectSource(key) {
+    if (!await chooseProjector(key)) return false;
+    preshow.syncSelection(false);
+    return true;
+  },
+  select: on => on || selectedProjector === 'commercials' ? chooseProjector(on ? 'commercials' : 'none') : true,
+});
+let mediaWrite = Promise.resolve();
+function queueMediaWrite(work) {
+  const result = mediaWrite.then(work);
+  mediaWrite = result.catch(() => {});
+  return result;
+}
 const server = http.createServer((req, res) => {
+  if (preshow && req.url.startsWith('/preshow/')) {
+    const route = () => preshow.route(req, res).catch(error => {
+      log('Pre-show media:', error.message);
+      if (res.headersSent) return res.destroy();
+      res.writeHead(500, {'Content-Type':'application/json'}).end(JSON.stringify({error:'Pre-show media unavailable.'}));
+    });
+    if (req.method === 'POST') queueMediaWrite(route);
+    else route();
+    return;
+  }
+  if (media && req.method === 'GET' && req.url === '/room-render/capability') {
+    const origin = req.headers.origin;
+    const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    if (!roomRenderClient(from, origin)) { res.writeHead(403).end(); return; }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': origin });
+    res.end('{"roomRender":true}');
+    return;
+  }
+  if (media && req.method === 'GET' && req.url === '/program-scene') {
+    const origin = req.headers.origin;
+    const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    if (!roomRenderClient(from, origin)) { res.writeHead(403).end(); return; }
+    res.writeHead(obs.ready && programScene ? 200 : 503, {
+      'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': origin,
+    });
+    res.end(JSON.stringify({ scene: obs.ready ? programScene : null }));
+    return;
+  }
+  if (req.method === 'POST' && req.url === '/linked-eyes') { cutRoute(req, res, 'eyes'); return; }
+  if (req.method === 'POST' && req.url === '/show-room') { cutRoute(req, res, 'view'); return; }
   if (req.method === 'POST' && req.url === '/cut-to-cinema') { cutRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/warm-cinema') { cutRoute(req, res, 'warm'); return; }
   if (req.method === 'POST' && req.url === '/warm-lobby') { cutRoute(req, res, 'warm-lobby'); return; }
@@ -491,6 +795,132 @@ const server = http.createServer((req, res) => {
   res.end(`obs-bridge: OBS ${obs.ready ? 'ready' : 'not ready'}, ${pages.size} page(s), film ${want.film ? 'on' : 'off'}\n`);
 });
 
+function roomRenderClient(from, origin) {
+  return ['127.0.0.1', '::1'].includes(from)
+    && [`http://127.0.0.1:${cinemaPort}`, `http://localhost:${cinemaPort}`].includes(origin);
+}
+
+const roomBrowserLabels = { lobby: 'Lobby', auditorium: 'Auditorium' };
+const roomRenderInputs = {};
+const freshRoomScenes = { lobby: 'DinkDonk Lobby', auditorium: SCENE };
+const roomRenderObservers = new Map();
+const christmasRoomItems = new Map();
+let roomRenderState = null;
+let roomRenderRequest = false;
+let roomPreview, previewRevision = 0;
+let roomTransitioning = false, roomEffectsHoldUntil = 0;
+
+function resetRenderPreview() {
+  previewRevision++;
+  roomPreview = undefined;
+  roomTransitioning = false;
+  roomEffectsHoldUntil = 0;
+}
+
+async function updateRenderPreview(studioMode) {
+  const revision = ++previewRevision;
+  roomPreview = undefined;
+  publishRoomRendering(roomRenderState);
+  try {
+    const enabled = studioMode ?? (await request('GetStudioModeEnabled')).studioModeEnabled;
+    const preview = enabled ? (await request('GetCurrentPreviewScene')).currentPreviewSceneName : null;
+    if (revision !== previewRevision) return;
+    roomPreview = preview;
+    publishRoomRendering(roomRenderState);
+  } catch { /* With unknown Preview state, keep cosmetic effects running. */ }
+}
+
+function publishRoomRendering(state) {
+  roomRenderState = state;
+  const eitherVisible = Object.values(state?.inputs || {}).some(room => room.videoActive || room.videoShowing);
+  for (const [socket, observer] of roomRenderObservers) {
+    const own = state?.inputs[observer.page];
+    const needsMovement = state?.house?.full !== true
+      || (observer.page === 'auditorium' && state.house.arrivalsSettled !== true);
+    const presented = state?.inputs && Object.values(freshRoomScenes).includes(programScene)
+      ? programScene === freshRoomScenes[observer.page] : null;
+    const hideEffects = own && presented === false && roomPreview !== undefined
+      && (roomPreview === null || Object.values(freshRoomScenes).includes(roomPreview))
+      && roomPreview !== freshRoomScenes[observer.page]
+      && !roomTransitioning && Date.now() >= roomEffectsHoldUntil;
+    // Off-canvas sources retain their usual movement cadence. Only cosmetic drawing is skipped.
+    const renderMode = hideEffects ? 'background' : !own || eitherVisible ? 'full' : needsMovement ? 'reduced' : 'sleep';
+    const movementPulse = !!own && (hideEffects || (!own.videoActive && !own.videoShowing)) && renderMode !== 'sleep';
+    if (observer.last === renderMode && observer.presented === presented && !movementPulse) continue;
+    observer.last = renderMode;
+    observer.presented = presented;
+    wsSend(socket, { renderMode, presented, ...(movementPulse ? { movementPulse } : {}) });
+  }
+}
+
+async function refreshRoomRendering() {
+  if (!obs.ready || !roomRenderObservers.size || roomRenderRequest) return;
+  roomRenderRequest = true;
+  const ws = obs.ws;
+  const revision = programRevision;
+  try {
+    const [states, room] = await Promise.all([
+      Promise.all(Object.entries(roomRenderInputs).map(async ([page, sourceName]) => {
+        const { videoActive, videoShowing } = await request('GetSourceActive', { sourceName });
+        return [page, { videoActive, videoShowing }];
+      })),
+      fetch(`http://127.0.0.1:${cinemaPort}/ctl/room-state`, { signal: AbortSignal.timeout(1500) })
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => null),
+    ]);
+    if (obs.ws === ws && obs.ready && revision === programRevision) {
+      publishRoomRendering({ inputs: Object.fromEntries(states), house: room?.auditorium });
+    }
+  } catch {
+    if (obs.ws === ws && revision === programRevision) publishRoomRendering(null);
+  } finally {
+    roomRenderRequest = false;
+  }
+}
+setInterval(refreshRoomRendering, 700).unref();
+
+async function freshScreenReports() {
+  const res = await fetch(`http://127.0.0.1:${cinemaPort}/ctl/state`, { signal: AbortSignal.timeout(1500) });
+  if (!res.ok) throw new Error('Cannot read cinema screen status');
+  return (await res.json()).screens.filter(screen => screen.obs && Date.now() - screen.ts < 10000)
+    .sort((a, b) => b.ts - a.ts);
+}
+function isFreshRoomReady(page, screens) {
+  return screens.find(screen => screen.page === page)?.roomReady === true;
+}
+
+// Keep one off-canvas reference to each browser in the opposite cinema scene.
+// CEF can suspend the hidden room as soon as a temporary warm-up item is removed.
+async function keepChristmasRoomsLoaded() {
+  const { baseWidth } = await request('GetVideoSettings');
+  const positionX = baseWidth + 800;
+  for (const [page, sourceName] of Object.entries(roomRenderInputs)) {
+    const sceneName = page === 'lobby' ? SCENE : freshRoomScenes.lobby;
+    const { sceneItems } = await request('GetSceneItemList', { sceneName });
+    const item = sceneItems.find(i => i.sourceName === sourceName &&
+      i.sceneItemTransform?.positionX === positionX && i.sceneItemTransform?.positionY === 0);
+    if (item) {
+      christmasRoomItems.set(sceneName, item.sceneItemId);
+      if (item.sceneItemEnabled) continue;
+      await request('SetSceneItemEnabled', { sceneName, sceneItemId: item.sceneItemId, sceneItemEnabled: true });
+      continue;
+    }
+    const inputVariables = { sceneItemId: 'sceneItemId' };
+    const results = await sendRequest(8, { executionType: 0, haltOnFailure: true, requests: [
+      { requestType: 'CreateSceneItem', requestData: { sceneName, sourceName, sceneItemEnabled: false }, outputVariables: inputVariables },
+      { requestType: 'SetSceneItemTransform', inputVariables, requestData: { sceneName, sceneItemTransform: { positionX, positionY: 0 } } },
+      { requestType: 'SetSceneItemEnabled', inputVariables, requestData: { sceneName, sceneItemEnabled: true } }
+    ] }, 'keep room loaded');
+    const sceneItemId = results?.[0]?.responseData?.sceneItemId;
+    if (Number.isInteger(sceneItemId) && results?.length === 3 && results.every(result => result.requestStatus.result)) {
+      christmasRoomItems.set(sceneName, sceneItemId);
+      continue;
+    }
+    if (Number.isInteger(sceneItemId)) await request('RemoveSceneItem', { sceneName, sceneItemId }).catch(() => {});
+    throw new Error(`Could not keep ${page} loaded`);
+  }
+}
+
 server.on('upgrade', (req, socket) => {
   // only pages on this PC (OBS's own browser source): a phone on the LAN must not switch the film on and off
   const from = (socket.remoteAddress || '').replace(/^::ffff:/, '');
@@ -499,15 +929,28 @@ server.on('upgrade', (req, socket) => {
   // stream's scene (audit 15 Nov 2026, F4). Browsers always send Origin; the same rule as the HTTP routes (cutRoute).
   const origin = req.headers.origin || '';
   if (!ownAddresses().has(from) || !key || (origin && !LOCAL_PAGE.test(origin))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+  const url = new URL(req.url, 'http://localhost');
+  const observing = url.pathname === '/room-render';
+  const room = url.searchParams.get('page');
+  if (observing && (!media || !roomRenderClient(from, origin) || !Object.hasOwn(roomBrowserLabels, room))) {
+    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    return;
+  }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   socket.setNoDelay(true);
-  pages.add(socket);
-  driver = socket;
-  wsSend(socket, { obs: obs.ready, keyed: obs.ready && obs.keyed });
-  // (Brief 102) the scene may have been rearranged since setup: look again whenever a page connects
-  if (obs.ready) refreshLayer();
-  log(`page connected (${pages.size} open)`);
+  if (observing) {
+    roomRenderObservers.set(socket, { page: room });
+    publishRoomRendering(roomRenderState);
+    refreshRoomRendering();
+  } else {
+    pages.add(socket);
+    driver = socket;
+    wsSend(socket, bridgeStatus());
+    // (Brief 102) the scene may have been rearranged since setup: look again whenever a page connects
+    if (obs.ready) refreshLayer();
+    log(`page connected (${pages.size} open)`);
+  }
   let buf = Buffer.alloc(0);
   socket.on('data', (chunk) => {
     buf = Buffer.concat([buf, chunk]);
@@ -521,6 +964,10 @@ server.on('upgrade', (req, socket) => {
     }
   });
   const gone = () => {
+    if (roomRenderObservers.delete(socket)) {
+      if (!roomRenderObservers.size) roomRenderState = null;
+      return;
+    }
     if (!pages.delete(socket)) return;
     log(`page closed (${pages.size} open)`);
     if (socket !== driver) return;
@@ -577,13 +1024,13 @@ function onPage(text, socket) {
 async function pump() {
   if (busy || !obs.ready) return;
   const quadKey = want.quad && JSON.stringify(want.quad);
-  const film = want.film && !!want.quad;
+  const film = want.film && !!want.quad && (!media || (!!selectedProjector && programScene === SCENE));
   if (quadKey === sent.quad && film === sent.film) return;
   busy = true;
   try {
     // corners before the item shows, so the film never flashes at the previous shot's corners
     if (quadKey && quadKey !== sent.quad) {
-      await request('SetSourceFilterSettings', { sourceName: FILM, filterName: FILTER, filterSettings: want.quad, overlay: true });
+      await request('SetSourceFilterSettings', { sourceName: FILM, filterName: FILTER, filterSettings: JSON.parse(quadKey), overlay: true });
       sent.quad = quadKey;
     }
     if (film !== sent.film) {
@@ -646,6 +1093,8 @@ function averageColour({ w, h, bpp, px }) {
 }
 async function sampleGlow() {
   if (!obs.ready || !sent.film || !pages.size) return;
+  const auditorium = roomRenderState?.inputs.auditorium;
+  if (auditorium && !auditorium.videoActive && !auditorium.videoShowing) return;
   const { imageData } = await request('GetSourceScreenshot', { sourceName: FILM, imageFormat: 'png', imageWidth: 96, imageHeight: 54 });
   const rgb = averageColour(pngPixels(Buffer.from(String(imageData).replace(/^data:[^,]*,/, ''), 'base64')));
   if (!rgb) return;
@@ -660,5 +1109,5 @@ let glowFails = 0;
     .finally(() => setTimeout(glowLoop, glowFails > 3 ? 5000 : GLOW_MS));
 })();
 
-server.listen(PORT, '0.0.0.0', () => log(`obs-bridge on :${PORT} (pages on this PC only), OBS at ${OBS_URL}`));
+server.listen(PORT, process.env.OBS_BRIDGE_HOST || '0.0.0.0', () => log(`obs-bridge on :${PORT} (pages on this PC only), OBS at ${OBS_URL}`));
 obsConnect();

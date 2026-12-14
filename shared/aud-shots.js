@@ -94,7 +94,7 @@
   // let the old step fade the room out, lock the camera or cut OBS seconds later (Codex audit 15 Nov 2026, C1).
   let gen = 0;
   const isCurrent = (my) => my === gen;
-  let lastQuadKey = '', cutSent = false;
+  let lastQuadKey = '', filmCut = null;
 
   // ---------- GL ----------
   // key green: inside the screen quad, a pixel that is mostly green becomes exact #00ff00; the rest, and a rim of 8 px
@@ -925,7 +925,7 @@
       const g = videoFrame(s, m.mediaTime);
       showVideoFrame(s, g);
       if (canvas.style.display === 'none') canvas.style.display = 'block';
-      if (s === 'T1' && g >= meta.T1.frames && !cutSent) { cutSent = true; cutToFilm(); }
+      if (s === 'T1' && g >= meta.T1.frames) filmCut ??= bridgeAsk('cut-film');
       videos[s].requestVideoFrameCallback(onFrame(s));
     };
   }
@@ -950,21 +950,26 @@
       await v.play();
     }
   }
-  function cutToFilm() {
-    bridgeAsk('cut-film').then((r) => console.log('[shots] cut to the fullscreen film:', JSON.stringify(r)));
-  }
-  function onEnded(s) {
+  async function onEnded(s) {
     if (cur !== s) return;
     const v = videos[s];
     showVideoFrame(s, meta[s].frames);
     if (s === 'T1') {
-      if (!cutSent) { cutSent = true; cutToFilm(); }
+      const my = gen;
+      note = 'T1: waiting for OBS to switch to Movie';
+      const result = await (filmCut ??= bridgeAsk('cut-film'));
+      if (!isCurrent(my) || cur !== 'T1') return;
+      if (result.ok === false) {
+        finishShots();
+        note = 'T1 failed to switch OBS: ' + result.error;
+        return;
+      }
       state = 'film'; note = 'the film is full screen (OBS: fullscreen film scene); T2 brings the room back';
       cur = null;
       page()?.camHidden(true);
       // keep the last frame (all green) on the canvas while OBS shows the film full screen
       clearInterval(filmTimer);
-      filmTimer = setInterval(() => { if (state === 'film') render({ kind: 'video', video: v, cam: meta.T1.cam[meta.T1.frames - 1], quad: corners.T1[meta.T1.frames - 1] }); }, 1000);
+      filmTimer = setInterval(() => { if (state === 'film' && window.CinemaRoomRender?.full !== false) render({ kind: 'video', video: v, cam: meta.T1.cam[meta.T1.frames - 1], quad: corners.T1[meta.T1.frames - 1] }); }, 1000);
     } else if (s === 'T2') {
       cur = null;
       state = 'hold'; note = 'holding over the heads (live); T3 goes back to the room';
@@ -990,7 +995,7 @@
     };
     stepHold();
     // rAF stalls in a hidden tab / source: a slow timer keeps the picture current
-    holdTimer = setInterval(() => { if (state !== 'hold') clearInterval(holdTimer); else if (performance.now() - holdAt > 200) draw(); }, 100);
+    holdTimer = setInterval(() => { if (state !== 'hold') clearInterval(holdTimer); else if (!window.CinemaRoomRender?.sleeping && performance.now() - holdAt > 200) draw(); }, 100);
   }
   function finishShots(wide = false) {
     gen++;   // whatever step is still waiting stops there (C1)
@@ -1033,14 +1038,14 @@
       await P.camera('film');          // eases onto the Film framing if it is not there, then holds it exactly
       await new Promise((r) => setTimeout(r, Math.max(0, fadeEnd - performance.now())));
       if (!isCurrent(my) || state !== 'prep') return;
-      cutSent = false;
+      filmCut = null;
       state = 't1'; note = 'T1: into the film';
       await play('T1', my);
     } catch (e) {
       if (!isCurrent(my)) return;   // (a step a Stop already ended: a later Stop/T1 must not be undone by it)
       console.error('[shots] T1', e);
-      note = `T1 failed: ${e.message || e}`;
       finishShots();
+      note = 'T1 failed: ' + (e.message || e);
     }
   }
   async function startT2() {
@@ -1068,7 +1073,7 @@
         if (!isCurrent(my)) return;
         showVideoFrame('T2', 1);
         const c = await bridgeAsk('cut-cinema');
-        console.log('[shots] cut back to the auditorium:', JSON.stringify(c));
+        if (!c.ok) throw new Error(c.error || 'OBS could not switch back to Auditorium');
         await new Promise((r) => setTimeout(r, 120));
       }
       if (!isCurrent(my) || state !== 't2wait') return;
@@ -1077,8 +1082,8 @@
     } catch (e) {
       if (!isCurrent(my)) return;
       console.error('[shots] T2', e);
-      note = `T2 failed: ${e.message || e}`;
       finishShots();
+      note = 'T2 failed: ' + (e.message || e);
     }
   }
   async function startT3() {
@@ -1094,8 +1099,8 @@
     } catch (e) {
       if (!isCurrent(my)) return;
       console.error('[shots] T3', e);
-      note = `T3 failed: ${e.message || e}`;
       finishShots();
+      note = 'T3 failed: ' + (e.message || e);
     }
   }
   function command(v) {
@@ -1145,7 +1150,7 @@
   setInterval(prepTick, 3000);
   function prepTick() {
     const P = page();
-    if (state !== 'idle' || !P?.filmReady) return;
+    if (window.CinemaRoomRender?.full === false || state !== 'idle' || !P?.filmReady) return;
     const film = P.filmReady() === true;
     if (!film && (!earlyPrep || document.hidden || !document.querySelector('.w.sit'))) return;
     prepare().then(() => {

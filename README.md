@@ -1,5 +1,9 @@
 # DinkDonk Cinema
 
+**Cinema Christmas Windows build** · [Setup guide for you or Codex](SETUP.md) · [Release and trailer download](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/cinema-christmas-2026)
+
+Start this build with [Start-Cinema.bat](Start-Cinema.bat). The guide includes the standalone OBS scene collection and projector setup. The rest of this README documents the upstream project.
+
 OBS standby screens for DinkDonk movie nights: a rainy late-90s isometric cinema where Destiny.gg chatters walk
 into the **lobby** (`lobby.html`) and take their seats in the **auditorium** (`auditorium.html`).
 

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Commercial Break</title>
+  <style>
+    body { margin: 0; background: black; color: white; font: 18px system-ui; }
+    video { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+    button, #status { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    button { padding: 0.65rem 1rem; font: inherit; }
+    #phone-psa { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center;
+      gap: 4vh; text-align: center; background: #100e18; color: #fff2d4; box-shadow: inset 0 0 0 1.4vmin #9b6046; }
+    #phone-psa[hidden] { display: none; }
+    #phone-psa strong { font: 700 10vw/1.03 Georgia, serif; max-width: 90%; }
+    #phone-psa span { font: 600 3vw/1.15 system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <video aria-label="Retro commercials" playsinline></video>
+  <button type="button" hidden>Play commercials</button>
+  <p id="status" role="status" hidden></p>
+  <div id="phone-psa" hidden><strong>Please silence your phones</strong><span>Enjoy the movie.</span></div>
+  <script src="playlist.js"></script>
+  <script>
+    const video = document.querySelector('video');
+    const playButton = document.querySelector('button');
+    const status = document.querySelector('#status');
+    const phonePsa = document.querySelector('#phone-psa');
+    const clips = window.commercialFiles ?? [];
+    const controlled = location.pathname === '/preshow/player';
+    const storageKey = 'commercial-break:' + location.pathname;
+    const library = JSON.stringify(clips);
+    // With a small library, shorten the gap so a round can always finish.
+    const gap = Math.min(10, Math.floor(clips.length / 2));
+
+    let remaining = [];
+    let recent = [];
+    let current;
+    let failed = 0;
+    let playback = { mode: 'stop', revision: -1 };
+    let bridgeFailureSince = null;
+    let breakRemaining = 0;
+    let psaTimer;
+    let completion;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved) {
+        recent = saved.recent.filter(clip => clips.includes(clip)).slice(0, gap);
+        if (saved.library === library) remaining = saved.remaining;
+      }
+    } catch {
+      // Playback also works when the browser disallows local storage.
+    }
+
+    function shuffle(items) {
+      const shuffled = [...items];
+      for (let index = shuffled.length - 1; index > 0; index--) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+      }
+      return shuffled;
+    }
+
+    function showStatus(message) {
+      status.textContent = message;
+      status.hidden = false;
+      playButton.hidden = true;
+    }
+
+    function startVideo() {
+      video.play().catch(error => {
+        if (error.name === 'NotAllowedError') playButton.hidden = false;
+      });
+    }
+
+    function playNext() {
+      if (remaining.length === 0) remaining = shuffle(clips);
+      const index = remaining.findIndex(clip => !recent.includes(clip));
+      [current] = remaining.splice(index < 0 ? 0 : index, 1);
+      video.src = 'videos/' + encodeURIComponent(current);
+      startVideo();
+    }
+
+    function applyPlayback(next) {
+      if (next.revision === playback.revision && next.session === playback.session) return;
+      const previous = playback.mode;
+      playback = next;
+      clearTimeout(psaTimer);
+      completion = null;
+      if (previous === 'shuffle' && next.mode === 'shuffle') return;
+      video.pause();
+      playButton.hidden = true;
+      status.hidden = true;
+      phonePsa.hidden = next.mode !== 'psa';
+      failed = 0;
+      if (next.mode === 'shuffle' || next.mode === 'break') {
+        breakRemaining = next.count;
+        if (clips.length) playNext();
+        else if (next.mode === 'break') finishPlayback(true);
+        else showStatus('No commercials found in the videos folder.');
+      } else if (next.mode === 'trailer') {
+        video.src = 'trailers/' + encodeURIComponent(next.name);
+        startVideo();
+      } else {
+        if (video.hasAttribute('src')) {
+          video.removeAttribute('src');
+          video.load();
+        }
+        if (next.mode === 'psa') psaTimer = setTimeout(() => finishPlayback(false), 7500);
+      }
+    }
+
+    async function syncPlayback() {
+      try {
+        const response = await fetch('state', { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+        if (!response.ok) throw new Error('Bridge unavailable');
+        applyPlayback(await response.json());
+        bridgeFailureSince = null;
+      } catch {
+        bridgeFailureSince ??= performance.now();
+        // Keep decoding the current clip through brief stalls in the control connection.
+        if (performance.now() - bridgeFailureSince >= 7500 && playback.mode !== 'stop') {
+          applyPlayback({ mode: 'stop', revision: -1 });
+        }
+      }
+      setTimeout(syncPlayback, 350);
+    }
+
+    function finishPlayback(failed) {
+      if (completion) return;
+      const event = { revision: playback.revision, session: playback.session, failed };
+      completion = event;
+      async function report() {
+        if (completion !== event) return;
+        try {
+          const response = await fetch('finished', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(event), signal: AbortSignal.timeout(3500) });
+          if (!response.ok) throw new Error('Completion unavailable');
+        } catch {
+          if (completion === event) setTimeout(report, 1000);
+        }
+      }
+      void report();
+    }
+
+    video.addEventListener('playing', () => {
+      failed = 0;
+      playButton.hidden = true;
+      if (playback.mode !== 'shuffle' && playback.mode !== 'break') return;
+      recent = [current, ...recent.filter(clip => clip !== current)].slice(0, gap);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ library, recent, remaining }));
+      } catch {
+        // Keep shuffling for this session even when storage is unavailable.
+      }
+    });
+    video.addEventListener('ended', () => {
+      if (playback.mode === 'shuffle') playNext();
+      else if (playback.mode === 'break' && --breakRemaining > 0) playNext();
+      else if (playback.mode === 'trailer' || playback.mode === 'break') finishPlayback(false);
+    });
+    video.addEventListener('error', () => {
+      if (playback.mode === 'trailer') { finishPlayback(true); return; }
+      if (playback.mode !== 'shuffle' && playback.mode !== 'break') return;
+      failed++;
+      if (failed < clips.length) playNext();
+      else if (playback.mode === 'break') finishPlayback(true);
+      else showStatus('Could not play any commercials. Refresh the library and reload the source.');
+    });
+    playButton.addEventListener('click', startVideo);
+
+    if (controlled) syncPlayback();
+    else if (clips.length) applyPlayback({ mode: 'shuffle', revision: 0 });
+    else showStatus('No commercials found. Run Refresh library.cmd and reload the source.');
+  </script>
+</body>
+</html>

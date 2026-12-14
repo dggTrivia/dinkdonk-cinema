@@ -51,14 +51,26 @@
   let data = null;
   const roomFns = [];
   const walkFns = [];
+  const avatarPolicy = ['lobby', 'auditorium'].includes(window.DD_ROOM_PAGE) && location.protocol.startsWith('http')
+    ? fetch('/dgg/avatar-policy.json', { signal: AbortSignal.timeout(2000) })
+      .then(response => response.ok ? response.json() : null)
+      .then(list => Array.isArray(list) ? list : null)
+      .catch(() => null)
+    : Promise.resolve(null);
 
   SB.on('emotes', () => {
     const have = DEFAULT_POOL.filter((e) => SB.emotes.names.has(e));
     pool = have.length >= 4 ? have : [...SB.emotes.names].filter((e) => !YEE_LOOKS.has(e)).slice(0, 24);
     if (!pool.length) pool = DEFAULT_POOL;
-    if (SB.emotes.css) boxyCheck = findBoxyEmotes();
+    boxyCheck = avatarPolicy.then(async list => {
+      if (list) for (const name of list) boxy.add(name);
+      else if (SB.emotes.css) await (legacyBoxyCheck ??= findBoxyEmotes());
+      const eligible = pool.filter(okAvatar);
+      if (eligible.length >= 4) pool = eligible;
+    });
   });
-  let boxyCheck = null;   // the running square-emote check (the shared room waits for it, see below)
+  let boxyCheck = null;   // the shared room waits for avatar eligibility before subscribing
+  let legacyBoxyCheck = null;
   // remember a bounded number of chatters (oldest forgotten first)
   function remember(map, key, value) {
     map.delete(key);
@@ -101,7 +113,6 @@
       img.src = `/dgg/emote-img?u=${encodeURIComponent(url)}`;
     });
     for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(check));
-    pool = pool.filter(okAvatar).length >= 4 ? pool.filter(okAvatar) : pool;
     console.info(`[cinema] ${boxy.size} square emotes kept off chatters:`, [...boxy].sort().join(' '));
   }
 
@@ -155,19 +166,22 @@
   // reached (an old server, the server down) the page decides walk-ins itself, as before.
   const ROOM_PAGE = ['lobby', 'auditorium'].includes(window.DD_ROOM_PAGE) && q.get('room') !== '0' &&
     location.protocol.startsWith('http') ? window.DD_ROOM_PAGE : null;
-  const room = { page: ROOM_PAGE, id: Math.random().toString(36).slice(2, 10), live: false, lead: false };
+  const room = { page: ROOM_PAGE, id: Math.random().toString(36).slice(2, 10), live: false, lead: false, handoff: false };
   const roomEvFns = [];
   let localWalkIns = !ROOM_PAGE;
 
   // a room entry (shared/room.js) as the walk-in object pages already take from onWalkIn
+  function roomAvatar(e) {
+    return [e.emote, ...(e.alt || []).filter(a => !YEE_LOOKS.has(a))].find(name => name && okAvatar(name)) || defaultEmote(e.nick);
+  }
   function fromEntry(e, ev = {}) {
     const m = SB.parseMessage(e.d || { nick: e.nick, data: '' });
     // (F6) the room's own emote first; their other emotes only if not Yee, since the room seats by e.emote alone
-    const emote = [e.emote, ...(e.alt || []).filter((a) => !YEE_LOOKS.has(a))].filter(Boolean).find(okAvatar) || defaultEmote(e.nick);
+    const emote = roomAvatar(e);
     return { nick: e.nick, emote, tokens: m.tokens, text: m.text, color: m.color, rainbow: m.rainbow, sub: m.sub,
       ts: e.last || Date.now(), roomIndex: e.roomIndex ?? 0, detour: e.detour ?? null, features: m.features,
       seed: e.seed >>> 0, seat: e.seat ?? null, steppedOut: e.steppedOut === true, place: e.place ?? null, at: e.at, follow: !!ev.follow,
-      again: !!ev.again, say: !!ev.say, room: true };
+      carried: e.carried, again: !!ev.again, say: !!ev.say, room: true };
   }
   function roomEvent(ev) {
     if (ev.page !== ROOM_PAGE) return;
@@ -177,7 +191,11 @@
       for (const fn of walkFns) { try { fn(w); } catch (error) { console.error('[cinema] walk-in handler', error); } }
       return;
     }
-    if (ev.t === 'snapshot') ev = { ...ev, roster: ev.roster.map((e) => fromEntry(e)) };
+    if (ev.t === 'snapshot') {
+      room.handoff = ev.lobbyHandoff === true;
+      ev = { ...ev, roster: ev.roster.map((e) => fromEntry(e)) };
+    }
+    if (ev.t === 'arrivalPreview') ev = { ...ev, guests: ev.guests.map(e => roomAvatar(e)) };
     for (const fn of roomEvFns) { try { fn(ev); } catch (error) { console.error('[cinema] room handler', error); } }
   }
   function roomConnect() {
@@ -186,7 +204,7 @@
     const p = new URLSearchParams({ page: ROOM_PAGE, id: room.id, obs: window.obsstudio ? '1' : '0', who: TAG || '', caps: window.DD_ROOM_CAPS || '' });
     const es = new EventSource(`/ctl/room?${p}`);
     let fellBack = false;
-    let fallback = setTimeout(() => { if (!room.live) { localWalkIns = fellBack = true; console.warn('[cinema] room unreachable: walk-ins decided here'); } }, 10000);
+    let fallback = setTimeout(() => { if (!room.live && !room.handoff) { localWalkIns = fellBack = true; console.warn('[cinema] room unreachable: walk-ins decided here'); } }, 10000);
     // the room counts as live once its snapshot arrived, not when the stream opens: a proxy that holds the stream back
     // (compression, 7 Nov) opened it and then delivered nothing, and the page sat empty instead of falling back
     es.onmessage = (e) => {
@@ -204,10 +222,10 @@
       if (room.live) {
         room.live = false;
         clearTimeout(fallback);
-        fallback = setTimeout(() => { if (!room.live) { localWalkIns = fellBack = true; console.warn('[cinema] room lost: walk-ins decided here'); } }, 10000);
+        fallback = setTimeout(() => { if (!room.live && !room.handoff) { localWalkIns = fellBack = true; console.warn('[cinema] room lost: walk-ins decided here'); } }, 10000);
       }
       // an answer other than 200 (an old server without /ctl/room) closes the stream for good: try again later
-      if (es.readyState === EventSource.CLOSED) { clearTimeout(fallback); localWalkIns = true; setTimeout(roomConnect, 15000); }
+      if (es.readyState === EventSource.CLOSED) { clearTimeout(fallback); localWalkIns = !room.handoff; setTimeout(roomConnect, 15000); }
     };
   }
   // After the emote list loaded and the square-emote check finished: emotes are resolved with both (a chatter's own
@@ -226,7 +244,7 @@
   SB.on('msg', (m) => {
     const own = m.emotes.find(okAvatar);   // their first emote that works as a body
     if (own) remember(lastEmote, m.nick, own);
-    if (!localWalkIns || !walksIn(m)) return;
+    if (!localWalkIns || room.handoff || !walksIn(m)) return;
     const last = lastEmote.get(m.nick);
     const emote = own || (okAvatar(last) ? last : null) || defaultEmote(m.nick);
     // Regulars mostly go back to the same room, sometimes they switch.

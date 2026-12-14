@@ -177,6 +177,7 @@ function sendVideo(req, res, file, type) {
 // so the room keeps filling while no screen is open, and saves to cache/ (a test server on another port keeps its
 // own file). STANDBY_ROOM=0 turns it off.
 const ROOM_ON = process.env.STANDBY_ROOM !== '0';
+const CINEMA_LOBBY_QUEUE = process.env.CINEMA_LOBBY_QUEUE === '1';
 const RELAY = process.env.DGG_RELAY || '127.0.0.1:18765';
 let emoteNameSet = new Set();
 async function refreshEmoteNames() {
@@ -192,6 +193,7 @@ const settings = createSettings({
   log: (m) => console.log(m),
 });
 const room = ROOM_ON ? createRoom({
+  lobbyQueue: CINEMA_LOBBY_QUEUE,
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'room-state.json' : `room-state-${PORT}.json`),
   // Resolve the newest available production layout for seat assignment.
   layoutFile: ['15', '14', '13'].map((d) => path.join(ROOT, 'roxy3d', 'qa11', `cinema_layout_${d}.json`)).find((f) => fs.existsSync(f)) || null,
@@ -293,6 +295,21 @@ async function controlRoute(req, res, pathname) {
       send(res,error ? 409 : 200,TYPES['.json'],JSON.stringify(error ? {error} : {ok:true}));
       return true;
     }
+    if (['lobbyQueue', 'resetCinema', 'kickSleepers'].includes(cmd.cmd)) {
+      const result = room?.command(cmd) || { error: 'Cinema guest controls unavailable.' };
+      send(res, result.error ? 400 : 200, TYPES['.json'], JSON.stringify(result));
+      return true;
+    }
+    if (cmd.cmd === 'left' && page === 'lobby' && room && CINEMA_LOBBY_QUEUE) {
+      try {
+        const handoff = room.command(cmd);
+        send(res, handoff === 'retry' ? 409 : 200, TYPES['.json'], JSON.stringify({ handoff }));
+      } catch (error) {
+        console.error('Room:', error);
+        send(res, 500, TYPES['.json'], '{"handoff":"retry"}');
+      }
+      return true;
+    }
     try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
     // the lobby's roll-up poll screen: remembered here, so a reload or a second viewer sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on);
@@ -344,8 +361,10 @@ async function controlRoute(req, res, pathname) {
     return true;
   }
   if (pathname === '/ctl/room-state' && req.method === 'GET') {
-    const questions=new URL(req.url,'http://localhost').searchParams.get('questions')==='1';
-    send(res, room ? 200 : 404, TYPES['.json'], JSON.stringify(room ? room.summary(questions) : { error: 'room off' }));
+    const params = new URL(req.url, 'http://localhost').searchParams;
+    const questions = params.get('questions') === '1';
+    const sleepers = questions || params.get('sleepers') === '1';
+    send(res, room ? 200 : 404, TYPES['.json'], JSON.stringify(room ? room.summary(questions, sleepers) : { error: 'room off' }));
     return true;
   }
   if (pathname === '/ctl/state' && req.method === 'GET') {
@@ -446,6 +465,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === '/dgg/avatar-policy.json') {
+      const body = CINEMA_LOBBY_QUEUE ? JSON.stringify(require('./shared/avatar-blocklist.json')) : 'null';
+      send(res, 200, TYPES['.json'], body);
+      return;
+    }
     if (url.pathname === '/dgg/emote-img') {
       const u = url.searchParams.get('u') || '';
       if (!EMOTE_IMG.test(u)) { send(res, 400, 'text/plain', 'Not an emote image'); return; }

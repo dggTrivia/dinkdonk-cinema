@@ -19,7 +19,7 @@
   const q = new URLSearchParams(location.search);
   const demo = q.has('demo') && q.get('demo') !== '0';
   const cfg = {
-    relay: q.get('relay') || '127.0.0.1:18765',
+    relay: q.get('relay') || (location.port === '19070' ? '127.0.0.1:18865' : '127.0.0.1:18765'),
     f: q.get('f') || '4',
     demo,
     chat: q.get('chat') || (demo ? 'native' : 'dsa'),

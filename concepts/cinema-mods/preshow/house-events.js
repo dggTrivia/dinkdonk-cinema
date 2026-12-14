@@ -162,7 +162,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   let cue=null, expires=0, retry=0;
   const recent=new Set();
   const automaticKinds=['laser-choir','aisle-vendor','popcorn-run',...Object.keys(guestEvents)].filter(kind=>allowed.includes(kind));
-  const visible=()=>!document.hidden&&sourceVisible&&sourceActive;
+  const visible=()=>!document.hidden&&sourceVisible&&sourceActive&&window.CinemaRoomRender?.presented!==false;
   const next=()=>performance.now()+180000+Math.random()*180000;
   let due=pending?performance.now()+2200:next();
   function stop(why='stopped') {
@@ -261,6 +261,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
       }
       return;
     }
+    if (!visible()) { stop('interrupted'); return; }
     checkPhase();if(!live)return;
     const s=live;
     if(s.native){

@@ -1215,7 +1215,7 @@
   let cutMode = false, cutSent = false, wideSent = false, cutOk = null;
   // ?flybridge=<host:port>: obs-bridge.js somewhere else (default this PC's :18790). Not ?bridge=, which is the street
   // board in the lobby (audit 15 Nov 2026, F9); the hosted edition's shim answers the default address.
-  const FLYBRIDGE = /^[\w.-]+:\d{2,5}$/.test(q.get('flybridge') || '') ? q.get('flybridge') : '127.0.0.1:18790';
+  const FLYBRIDGE = /^[\w.-]+:\d{2,5}$/.test(q.get('flybridge') || '') ? q.get('flybridge') : (location.port === '19070' ? '127.0.0.1:19090' : '127.0.0.1:18790');
   const BRIDGE = `http://${FLYBRIDGE}/cut-to-cinema`;
   const WARM = `http://${FLYBRIDGE}/warm-cinema`;   // queue 55: OBS loads the auditorium during the flight
   const inObs = () => !!window.obsstudio || q.get('flycut') === '1';

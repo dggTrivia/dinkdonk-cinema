@@ -417,6 +417,8 @@
 <script src="shared/page-look.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/cinema.js"></script>
+<script src="shared/join-overlay.js"></script>
+<script src="shared/room-render.js"></script>
 <script src="shared/auditorium-items.js"></script>
 <script src="shared/live.js"></script>
 <script src="shared/aud-shots.js"></script>
@@ -446,6 +448,7 @@
   // value with what the old step would have written and count mismatches; DD_WALK.stats() = the walker loop's time.
   const WALK_REF = q.get('walk') === 'ref', WALKCHECK = q.get('walkcheck') === '1';
   if (!WALK_REF) document.getElementById('stage')?.classList.add('emote-pause');
+  let fastFill = false;
   let walkNow = 0;   // performance.now() once per frame for every chatter's step
   const walkT = { n: 0, ms: 0, max: 0, checked: 0, bad: 0, firstBad: null };
   window.DD_WALK = { mode: WALK_REF ? 'ref' : 'fast', stats: () => ({ ...walkT }),
@@ -565,7 +568,8 @@
   let ballot = null, lastProjectorPhase = '';
   show.intermissionUntil = 0;
   let roomHasBreakClock = false;
-  const filmOnScreen = () => !show.intermissionUntil && (show.screen === 'film' || (show.screen === 'auto' && show.phase === 'film'));
+  let projectorSelected = false;
+  const filmOnScreen = () => !show.intermissionUntil && (projectorSelected || show.screen === 'film' || (show.screen === 'auto' && show.phase === 'film'));
   function breakSeconds() {
     return show.intermissionUntil ? Math.max(0, Math.ceil((show.intermissionUntil - Date.now()) / 1000)) : null;
   }
@@ -601,7 +605,6 @@
   // applause; perf 11 Nov 2026, res/run_audup_11nov.txt). ?clapwait=0: 1.8 s into the fade, as it was.
   const CLAP_WAIT = q.get('clapwait') === '0' ? 1800 : 6200;
   function applyPhase() {
-    preshowEvents?.checkPhase();
     // lightsOn: the house lights come up while the film keeps playing (credits); the next phase brings them back
     const down = show.house ? show.house === 'down' : (show.phase === 'dim' || show.phase === 'film') && !show.lightsOn;
     houseDark = down;
@@ -647,6 +650,7 @@
     $('screenq').style.display = screenPoly && green ? 'block' : 'none';
     $('preshow').style.display = screenPoly && !green ? 'block' : 'none';
     $('stage').dataset.phase = show.phase;
+    preshowEvents?.checkPhase();
     screenFill();
     sendScreen();
   }
@@ -944,7 +948,7 @@
   }
   function holdSlide() { const i = SLIDES.indexOf(show.screen); if (i >= 0) showSlide(i); }
   setInterval(() => {
-    if (show.intermissionUntil || show.screen !== 'auto' || alwaysGreen || filmOnScreen()) return;
+    if (CinemaRoomRender.sleeping || show.intermissionUntil || show.screen !== 'auto' || alwaysGreen || filmOnScreen()) return;
     let next = show.slide >= BALLOT_SLIDE ? 0 : show.slide + 1;
     if (next === BALLOT_SLIDE && !(show.phase === 'up' && ballot)) next = 0;   // the last rating: lights up only
     showSlide(next);
@@ -1106,7 +1110,7 @@
   const bridge = { ws: null, linked: false, key: '', keyed: false };
   function bridgeConnect() {
     if (!window.obsstudio || q.get('bridge') === '0' || bridge.ws) return;
-    const ws = new WebSocket(`ws://${q.get('bridge') || `${location.hostname}:18790`}`);
+    const ws = new WebSocket(`ws://${q.get('bridge') || `${location.hostname}:${location.port === '19070' ? 19090 : 18790}`}`);
     bridge.ws = ws;
     ws.onmessage = (e) => {
       let m;
@@ -1117,10 +1121,21 @@
       bridge.linked = m.obs;
       bridge.keyed = m.obs && m.keyed === true;
       bridge.key = '';
-      screenFill();
-      sendScreen();
+      const selected = m.obs && m.projector === true;
+      if (projectorSelected !== selected) {
+        projectorSelected = selected;
+        applyPhase();
+      } else {
+        screenFill();
+        sendScreen();
+      }
     };
-    ws.onclose = () => { bridge.ws = null; bridge.linked = false; bridge.keyed = false; screenFill(); setTimeout(bridgeConnect, 3000); };
+    ws.onclose = () => {
+      bridge.ws = null; bridge.linked = false; bridge.keyed = false;
+      if (projectorSelected) { projectorSelected = false; applyPhase(); }
+      else screenFill();
+      setTimeout(bridgeConnect, 3000);
+    };
   }
   function sendScreen() {
     if (window.DD_SHOTS?.ownsBridge?.()) return;   // a screen shot is playing: it sends the film's corners per frame
@@ -2476,7 +2491,9 @@
     em.style.left = `${-parseFloat(em.style.width) / 2}px`;
     bod.append(em);
     // most bring something from the snack bar (owner: most should have popcorn); some check their phone once seated
-    const item = rr() < 0.85 ? itemEl(rr() < 0.2 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn') : null;
+    const randomItem = rr() < 0.85 ? (rr() < 0.2 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn') : null;
+    const carried = m.carried === undefined ? randomItem : m.carried;
+    const item = carried ? itemEl(carried) : null;
     if (item) bod.append(item);
     const phone = rr() < PHONE_SHARE ? bod.appendChild(h('div', 'phone')) : null;
     const goldRoll = rr();   // golden WEOW (drawn last, so the picks above stay what they were)
@@ -2581,6 +2598,7 @@
     const w = makeWalker(m);
     w.late = HALL_ON && dark();   // A15: someone who comes in during the film ducks to their seat
     w.seat = seat;
+    w.walkingIn = m.room && Cinema.room.handoff;
     // down the corridor; the entrance door opens for them and they wait outside until it's open
     enterVia(w, routeTo(seat));
     pendingSpeech(w, m.tokens);
@@ -2600,7 +2618,7 @@
     if (m.emote === 'MOPPING') { onModMessage({ ...m, nick, features: ['moderator'] }); return; }
     m = { nick, emote: m.emote || Cinema.defaultEmote(nick), text: String(m.text || '').slice(0, 512),
       tokens: shortTokens(m.tokens), color: m.color, rainbow: !!m.rainbow,
-      room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
+      carried: m.carried, room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
     const key = nick.toLowerCase();
     const w = walkers.get(key);
     if (!w) {
@@ -3007,6 +3025,7 @@
   function doze(w, on) {
     if (!!w.dozing === on) return;
     w.dozing = on;
+    w.dozingSince = on ? Date.now() : 0;
     SB.sleepEmote(w.em, w.emName, on);   // eyes closed, emote animation stopped (owner, 15 Nov 2026)
     if (on) {
       if (w.phone) { w.phone.classList.remove('on'); w.texting = false; }
@@ -3975,17 +3994,13 @@
 
   // ---------- frame ----------
   let last = performance.now();
-  function frame(now) {
-    // the next frame first: an exception in tick() ended the rAF loop and left the 40 ms fallback (~6 fps, slow
-    // motion) for the rest of the stream (QA 05 Nov); the lobby does the same
-    requestAnimationFrame(frame);
-    try { tick(now); } catch (error) { console.error('[auditorium] frame', error); }
+  function advanceAuditorium(now, effects) {
+    if (Cinema.room.handoff && now - last > 150) {
+      last = Math.max(last, now - 1000);
+      for (let step = last + 100; step < now; step += 100) tick(step, false);
+    }
+    tick(now, effects);
   }
-  // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
-  setInterval(() => {
-    if (performance.now() - last <= 150) return;
-    try { tick(performance.now()); } catch (error) { console.error('[auditorium] frame', error); }
-  }, 40);
   // One clock for the whole room (owner, 29 Nov 2026: chatters flicker, most when the frame rate is low). When frames
   // stall over 150 ms the 40 ms timer below runs the room on performance.now(), and the next animation frame then comes
   // with an OLDER timestamp. dt was already kept at 0 for it, but everything that reads the time itself (the lights
@@ -3993,7 +4008,7 @@
   // back-and-forth flicker exactly when the page lags. Now an older timestamp counts as the latest one.
   // ?monotonic=0: as before.
   const MONOTONIC = q.get('monotonic') !== '0';
-  function tick(now) {
+  function tick(now, effects) {
     if (now < last) {
       if (MONOTONIC) now = last;
     }
@@ -4040,14 +4055,15 @@
       if (WALKCHECK) walkCheck(w);
     }
     if (!WALKCHECK) { const ms = performance.now() - walkT0; walkT.n++; walkT.ms += ms; if (ms > walkT.max) walkT.max = ms; }
-    showNames();
-    updateBeam(now);
     stepDim(now);
     stepCamera(dt);
-    cullPieces();
-    if (glRoom && camEl.style.visibility !== 'hidden') glDraw(now);   // (not under a screen shot: DD_AUD.camHidden)
     autoPhase(now);
     capBubbles();
+    if (!effects) return;
+    showNames();
+    updateBeam(now);
+    cullPieces();
+    if (glRoom && camEl.style.visibility !== 'hidden') glDraw(now);
     if (bubOrder.length) syncBubbleCamera();
     // Read all new bubble sizes together after the writes; unchanged bubbles never force layout per frame.
     for (const w of bubOrder) if (w.bub && w.bubbleMeasured !== w.bub) {
@@ -4131,6 +4147,7 @@
       } else if (!b) {
         // arrived at the legroom in front of the seat: sit down, facing the screen (up and to the right)
         w.sitting = true;
+        w.walkingIn = false;
         if (w.passStage === 'returning') {
           w.passStage = null;
           w.passCard?.remove();
@@ -4146,12 +4163,13 @@
       } else {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / 60) || 0.01;
         const climbing = Math.abs(b[2] - a[2]) > 0.5;
-        const travel = blockedAhead(w, dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1), ahead);
+        const walkRate = fastFill && w.walkingIn && !w.leaving && !w.out ? 1.35 : 1;
+        const travel = blockedAhead(w, dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1) * walkRate, ahead);
         w.t += travel / len;
         if (w.t >= 1) { w.seg += 1; w.t = 0; w.pos = [...b]; if (w.doorAt != null && w.seg >= w.doorAt) { w.doorAt = null; if (door) { playDoor(); w.wait = DOOR_WAIT; } } if (w.late && !w.sorry && w.seg === w.path.length - 2) { w.sorry = true; floatAt(w, 'sorry... sorry...', '#cfd6e6'); } } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
         SB.faceEmote(w.em, w.emName, (b[0] - a[0]) - (b[1] - a[1]));   // looks the way it walks (screen x = u - v)
         // the lobby's walk: one lazy hop every ~0.8 s, waddling along in between, a little squash on landing
-        if (travel > .00001) w.phase += dt * 3.9;
+        if (travel > .00001) w.phase += dt * 3.9 * walkRate;
         const c = (w.phase / Math.PI) % 1;
         const s = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
         lift = travel > .00001 ? s * 13 * K : 0;
@@ -4366,8 +4384,9 @@
   // Film: 10 s after the lights go down (at once if Lights down already dimmed them), the camera eases onto the screen
   // and stays while the lights are down. Lights down on its own keeps the wide shot. Always the same
   // framing, so OBS's corner-pin of the film can use these zoomed corners. No automatic follows meanwhile (F, R and
-  // the control panel still cut away; W / "wide" cancels the shot until the lights go down again).
-  const onScreen = (now) => director.on && director.screenAt > 0 && now >= director.screenAt && !!screenPoly;
+  // the control panel still cut away; W / "wide" cancels the push until the host selects Film again).
+  // The automatic director setting controls guest follows. Film and Push to the screen have their own cue.
+  const onScreen = (now) => director.screenAt > 0 && now >= director.screenAt && !!screenPoly;
   function screenShot() {
     const xs = screenPoly.map((p) => p[0]), ys = screenPoly.map((p) => p[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -4739,7 +4758,7 @@
       }
     }
     // a slow push onto the screen; the film outro is the same slow pull back out to the wide shot
-    if (director.outro && (director.follow || onScreen(now))) director.outro = false;
+    if (director.outro && (director.follow || onScreen(now) || Math.abs(cam.z - WIDE_Z) < .025)) director.outro = false;
     const slow = !director.follow && (onScreen(now) || director.outro);
     if (slow && !director.outro) [tx, ty, tz] = screenShot();
     const eventCamera = !f && !slow && (!reducedMotion.matches && show.discussion && !$('ps-notice').hidden ? screenShot() : preshowEvents?.camera());
@@ -4832,7 +4851,7 @@
   function control(c) {
     // Older servers broadcast everything. Untargeted commands belong to the lobby, never this scene.
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
-    if (['shot','follow','random','next','wide','outro','movie','houseOut','reset'].includes(c.cmd)) preshowEvents?.interrupt();
+    if (['shot','camera','follow','random','next','wide','outro','movie','houseOut','reset'].includes(c.cmd)) preshowEvents?.interrupt();
     const now = performance.now();
     const key = typeof c.nick === 'string' ? c.nick.trim().toLowerCase() : '';
     switch (c.cmd) {
@@ -4843,13 +4862,16 @@
           preshowEvents?.request(c.event, c.requestId);
         break;
       case 'phase': {
-        // Film again after Movie / Film outro: push in now (the lights are already down, so no 10 s wait)
-        const again = c.value === 'film' && show.phase === 'film' && (show.shot !== 'push' || show.lightsOn || !!show.house);
+        if (!phases.includes(c.value)) break;
         if (c.value === show.phase) { show.lightsOn = false; show.house = ''; }   // the scene's own button sets its lights again
-        if (c.value === 'film') { HouseNotice.forget(show); show.screen = 'auto'; show.intermissionUntil = 0; }   // Film puts the film on the screen
-        setPhase(c.value, true);
-        if (again) { director.screenAt = now; director.outro = false; endFollow(); pushWanted = true; }
+        if (c.value === 'film') {
+          HouseNotice.forget(show); show.screen = 'auto'; show.intermissionUntil = 0;
+          if (!director.screenAt) pushWanted = false;   // re-arm after a manual Wide shot
+          director.outro = false;
+          endFollow();
+        }
         show.shot = 'push';
+        setPhase(c.value, true);
         break;
       }
       // Movie: the film starts on the screen with no push in (the wide shot stays; follows still work)
@@ -4903,7 +4925,12 @@
       case 'follow': followSomeone(key); break;
       case 'random': if (!inRoom()) followSomeone(); break;   // the room picks one nick for every screen
       case 'next': if (!inRoom()) director.wantNext = true; break;   // the room flags the next arrival
-      case 'wide': director.wantNext = false; director.screenAt = 0; endFollow(); break;
+      case 'wide':
+        director.wantNext = false; director.screenAt = 0; director.outro = false;
+        show.shot = show.phase === 'film' ? 'movie' : 'push';
+        endFollow();
+        applyPhase();
+        break;
       case 'director': director.on = !!c.on; if (director.on) director.next = Math.min(director.next, now + 20000); break;
       case 'every': if (Number.isFinite(+c.value)) director.every = clamp(+c.value, 30, 1800); break;
       case 'zoom': if (Number.isFinite(+c.value)) director.zoom = clamp(+c.value, 1.2, 3); break;
@@ -5027,7 +5054,8 @@
   Cinema.onRoom((ev) => {
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
-      case 'snapshot': applySnapshot(ev); break;
+      case 'snapshot': fastFill = ev.fastFill === true; applySnapshot(ev); break;
+      case 'fillPace': fastFill = ev.fastFill === true; break;
       case 'reentryPass': {
         const w = walkers.get(key);
         if (w) applyPass(w, ev.away === true);
@@ -5079,18 +5107,20 @@
     const postState = () => {
       if (!alive || statePending) return;
       const f = director.follow;
+      const eventStatus = preshowEvents?.status();
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
-      const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
-        timedShow: preshowEvents && { event: preshowEvents.status().event, cue: preshowEvents.status().cue },
+      const body = { id: pageId, page: 'auditorium', fastFill, reportsSleep: true, roomReady: !!L && Cinema.room.live && !pendingSnapshot && $('bg').naturalWidth > 0, ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+        timedShow: eventStatus && { event: eventStatus.event, cue: eventStatus.cue },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
         shots: window.DD_SHOTS?.state?.() || null,   // Brief 102: the panel enables T1 / T2 / T3 from this
         jannies: L ? { area: janArea(), setting: JAN_AREA, duty: dutyActive(), count: [...jannies.values()].filter((j) => !j.leaving).length } : null,
-        director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
+        director: { on: director.on, every: director.every, zoom: director.zoom, cameraZoom: cam.z, wantNext: director.wantNext,
           following: f?.w.nick || null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
-        chatters: [...walkers.values()].map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w }))
+        chatters: [...walkers.values()].map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w,
+          ...(w.sitting && !w.out && !w.leaving && !w.jan && !w.usher && w.dozingSince ? { dozingSince: w.dozingSince } : {}) }))
           .concat(arrivals.map((m) => ({ nick: m.nick, emote: m.emote, status: 'waiting outside', followed: false }))) };
       statePending = true;
       fetch('/ctl/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3500) })
@@ -5112,7 +5142,9 @@
     inObs: () => !!window.obsstudio && q.get('bridge') !== '0',
     // T1 only from the Film phase with the house lights down (the shots are rendered in the dark room)
     filmReady: () => (!L || !screenPoly ? 'the auditorium layout' : show.phase !== 'film' || show.lightsOn || !$('stage').classList.contains('lights-down')
-      ? 'the Film phase with the house lights down' : true),
+      ? 'the Film phase with the house lights down'
+      : window.obsstudio && location.port === '19070' && !projectorSelected ? 'a selected projector source'
+      : window.obsstudio && CinemaRoomRender.presented === false ? 'the auditorium on Program in OBS' : true),
     // everyone drawn in the room right now, in page units (pos = [u, v, zpx]; sizes, hop and item offsets in stage px)
     figures: () => {
       const down = $('stage').classList.contains('lights-down');
@@ -5255,7 +5287,11 @@
   }
   let dustOn = false;
   const dustAnims = [];
-  setInterval(stepGlow, 120);
+  CinemaRoomRender.onChange(mode => {
+    if (mode === 'full') { glow.key = ''; stepGlow(); }
+    else if (dustOn) { dustOn = false; for (const animation of dustAnims) animation.pause(); }
+  });
+  setInterval(() => { if (CinemaRoomRender.full) stepGlow(); }, 120);
 
   // ---------- aisle lights (queue 61, A2) ----------
   // Picked by the owner from the 8 Nov improvement drafts. Amber strips on the nosing of every stair tread, a small lamp
@@ -5553,7 +5589,7 @@
     }
     litterShown = litterEls.length;
   }
-  setInterval(() => { stepLitter(); if (show.intermissionUntil) drawBreakClock(); }, 1000);
+  setInterval(() => { if (!CinemaRoomRender.sleeping) { stepLitter(); if (show.intermissionUntil) drawBreakClock(); } }, 1000);
 
   // ---------- start ----------
   Cinema.onWalkIn(onMessage);
@@ -5668,11 +5704,11 @@
     }
     SB.mountStage($('stage'));
     startGlRoom();
-    requestAnimationFrame(frame);
+    CinemaRoomRender.start(advanceAuditorium, now => { last = now; });
     SB.start();
     pollDownload();
-    setInterval(audience, 2000);
-    setInterval(animLayers, 500);
+    setInterval(() => { if (CinemaRoomRender.full) audience(); }, 2000);
+    setInterval(() => { if (CinemaRoomRender.full) animLayers(); }, 500);
   })();
 
   // ---------- animated emotes on a layer of their own (perf, 24 Nov 2026; ?animlayer=0 = as before) ----------
@@ -5744,6 +5780,7 @@
   // Kept from the retired Paris 3-D preshow. Always the same people (a hash of the name). ?glasses=0: none.
   if (q.get('glasses') !== '0') import('./concepts/cinema-mods/preshow/glasses.js').then(({ wantsGlasses, wearGlasses }) => {
     setInterval(() => {
+      if (!CinemaRoomRender.full) return;
       for (const w of walkers.values()) {
         // only while the face shows above the seat back (else they would float over it)
         const want = !!(w.sitting && w.seat && w.seen && w.em && w.emH && !w.crew && !w.jan && !w.usher && !w.leaving && !w.out &&

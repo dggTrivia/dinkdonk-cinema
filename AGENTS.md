@@ -1,5 +1,7 @@
 # Instructions for AI coding agents
 
+For a Windows setup of the `dggTrivia` Cinema Christmas release, start with [SETUP.md](SETUP.md). It describes the portable launcher, download layout, and the supplied OBS collection. The upstream development and deployment instructions below apply to upstream development work.
+
 This file is for any AI agent working in this repo (Claude Code, Codex, Cursor, Copilot, …). `CLAUDE.md` points
 here. Read this file first, then the doc in `docs/` for the area you're touching.
 

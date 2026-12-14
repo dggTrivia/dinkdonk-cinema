@@ -191,7 +191,7 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   let active=null,requested=enabled&&known(preview)?preview:null,next=performance.now()+cooldown();
   let nextSmall=performance.now()+smallDelay(),retryAt=performance.now()+2000;
   let camera=null, phase='', checked=-Infinity, querying=null, generation=0, lastFinished='', lastStop='', lastEventStop=null, obsActive=true, obsVisible=true;
-  const visible=()=>!document.hidden&&obsActive&&obsVisible;
+  const visible=()=>!document.hidden&&obsActive&&obsVisible&&window.CinemaRoomRender?.presented!==false;
   let holesBeforeDance=1+Math.floor(Math.random()*2);
   let lastSmall='', smallQueue=[], castDeadline=0;
   let manual=null, manualCast=null, manualRetry=0, manualExpires=0;
@@ -431,7 +431,8 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   }
   // the Black Hole's cast keep their bubbles over their heads (their cries), everyone else's move off the ring
   const inShow=w=>active?.label==='black-hole'&&active.cast.has(w);
-  return {step,pose,concealed,inShow,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
+  return {step,pose,concealed,inShow,play,request,interrupt,setEnabled,syncGuestTravel,
+    protectsCamera:()=>active?.kind==='black-hole'||active?.kind==='mirrorball',get camera(){return camera;},
     get actionRect(){
       if(!active)return null;
       const [x,y]=active.center;
