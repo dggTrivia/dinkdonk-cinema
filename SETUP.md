@@ -5,7 +5,7 @@ This is the `dggTrivia` local Christmas build of [DinkDonk Cinema](https://githu
 ## 1. Download and start
 
 1. Install [Node.js](https://nodejs.org/en/download) 22 or later, [Python](https://www.python.org/downloads/windows/) 3.11 or later, and [OBS Studio](https://obsproject.com/download). Install a compatible Windows build of [obs-shaderfilter](https://github.com/exeldro/obs-shaderfilter/releases) for the projector. Restart OBS after installing it. [FFmpeg](https://ffmpeg.org/download.html), with `ffprobe` on PATH, is optional for trailer lengths in the menu.
-2. Download the source ZIP and `Cinema-Christmas-Trailers.zip` from the [Cinema Christmas release](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/cinema-christmas-2026). Extract the source ZIP to a writable folder. Alternatively, clone the exact release with `git clone --depth 1 --branch cinema-christmas-2026 https://github.com/dggTrivia/dinkdonk-cinema.git`.
+2. Choose one writable destination before downloading, for example `Documents\Cinema Christmas`. If Codex is setting it up, have it ask for your preferred folder first. Keep the checkout and downloads together there. Download the source ZIP and `Cinema-Christmas-Trailers.zip` from the [Cinema Christmas release](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/cinema-christmas-2026), then extract the source ZIP inside your chosen folder. You can also clone the exact release from inside your chosen folder with `git clone --depth 1 --branch cinema-christmas-2026 https://github.com/dggTrivia/dinkdonk-cinema.git`.
 3. Extract the trailer ZIP into `local-carryover/media/Commercials/` inside the project. Its top-level `trailers/` folder will go beside `player.html`. There should be 28 clips beneath `local-carryover/media/Commercials/trailers/`. Put any commercial clips you want to use in the neighboring `videos/` folder.
 4. Double-click **Start-Cinema.bat**. It creates a local Python environment on the first run, starts the read-only DGG chat relay, cinema server and OBS bridge, then opens the host panel in your default browser. Open OBS yourself. On a fresh start chatters can sign up and arrivals stay held until you release the queue.
 
@@ -21,6 +21,8 @@ This is the `dggTrivia` local Christmas build of [DinkDonk Cinema](https://githu
 
 The launcher reuses services from the same checkout. It reports a conflict if the cinema or bridge port belongs to another copy. Logs are in `cache/windows-launch/`. The DGG relay connects to public chat without signing in or sending messages.
 
+The launcher keeps its Python environment, logs, settings, and cache inside the checkout. OBS stores the imported collection in its normal profile location. Check for existing prerequisites before installing anything, and ask before restarting an OBS session somebody is using.
+
 ## 2. Import and configure OBS
 
 1. In OBS, open **Scene Collection → Import** and choose [obs/DGG Cinema Christmas.json](obs/DGG%20Cinema%20Christmas.json). Switch to **DGG Cinema Christmas**. Keep an export of any pre-existing collection with that name. Set the base canvas to **1920×1080** for this template.
@@ -28,6 +30,8 @@ The launcher reuses services from the same checkout. It reports a conflict if th
 3. Open **Film screen (src)**. In **Fresh Cinema mpv** and **Fresh Cinema Firefox**, choose the actual mpv.net and Firefox windows in Properties. Both are Window Capture sources. Capture audio only once per app. In **Movie**, the template reuses **Fresh Cinema mpv** as a fullscreen item, so the projector's corner pin affects only the nested projector scene. You can build your own film playback layout inside **Movie**.
 4. Verify the bridge reports **OBS ready**. It creates **Corner pin (live)** on **Film screen (src)** and handles projector source switching and alignment. Use the standard shaderfilter Windows install path. For a different location, set `OBS_CINEMA_SHADER` in the launching PowerShell session to the full path to the plugin's `examples/corner-pin.shader`.
 5. With OBS idle, use **Show Lobby** and **Show Auditorium** on the host panel. Release a few **real** DGG chatters and confirm they move from the lobby to seats while Lobby is on Program. Then try a trailer in **Auditorium projector**. It should appear within the angled screen and disappear from Program when you switch to Lobby.
+
+The supplied collection contains the cinema and projector sources. Music, text, and other personal overlays are optional. To share one of your own sources between the two rooms, add it once and use **Add Existing** in the other scene. The host panel's **Linked source visibility** shows eligible sources shared by both rooms and lets you opt in to linking their eyes. An empty list on the starter collection is expected.
 
 ## 3. Build the same OBS layout by hand
 
@@ -53,4 +57,4 @@ Set all three Browser Sources to **1920×1080**. Leave **Shutdown source when no
 
 ## Handoff prompt for Codex
 
-> Set up this exact Cinema Christmas release on my Windows PC. Read SETUP.md first. Verify Node 22+, Python 3.11+, OBS, and the compatible obs-shaderfilter plugin. Extract the release's trailer folder where the guide specifies. Use Start-Cinema.bat and verify the local server, relay, and bridge endpoints. Import the supplied OBS collection as a separate collection and preserve my other scenes. Let me choose the mpv and Firefox windows if the choices are ambiguous. Use an idle OBS test with real DGG chat, verify the lobby-to-seat handoff and a pinned trailer, and tell me which checks passed. Keep all OBS credentials local.
+> Set up this exact Cinema Christmas release on my Windows PC. Read the setup guide and ask where I want the project before downloading anything. Keep the source, trailers, and project files together under that folder. Check which prerequisites are already installed. Use Start-Cinema.bat and verify the local server, relay, and bridge endpoints. Import the supplied OBS collection as a separate collection and preserve my other scenes. Leave music and text overlays optional and use my own sources if I ask to add them. Let me choose the mpv and Firefox windows if the choices are ambiguous. Use an idle OBS test with real DGG chat, verify the lobby-to-seat handoff and a pinned trailer, and tell me which checks passed. Keep all OBS credentials local.
