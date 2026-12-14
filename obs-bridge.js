@@ -693,14 +693,19 @@ async function setProjectorItems(items, target) {
 }
 
 async function playerWindow(input, key) {
-  const exe = key === 'mpvCinema' ? /:(mpvnet|mpv)\.exe$/i : /:firefox\.exe$/i;
+  const defaultApp = key === 'mpvCinema' ? /:(mpvnet|mpv)\.exe$/i : /:firefox\.exe$/i;
   const inputName = input.sourceName;
   const [{ propertyItems }, { inputSettings }] = await Promise.all([
     request('GetInputPropertiesListPropertyItems', { inputName, propertyName: 'window' }),
     request('GetInputSettings', { inputName }),
   ]);
-  const available = propertyItems.filter(item => item.itemEnabled && exe.test(item.itemValue));
-  return { configured: inputSettings.window, available: available.map(item => item.itemValue) };
+  const configured = inputSettings.window;
+  const openWindows = propertyItems.filter(item => item.itemEnabled).map(item => item.itemValue);
+  // An explicitly selected OBS window can belong to any app. Default discovery
+  // stays scoped to the original apps so a vacant slot cannot grab another window.
+  if (openWindows.includes(configured)) return { configured, available: [configured] };
+  const available = !configured || defaultApp.test(configured) ? openWindows.filter(window => defaultApp.test(window)) : [];
+  return { configured, available };
 }
 
 async function chooseProjector(key) {
@@ -710,9 +715,9 @@ async function chooseProjector(key) {
   const target = inputs.find(item => projectorKey(item) === key);
   if (key !== 'none' && !target) return false;
   if (key === 'mpvCinema' || key === 'firefoxBrowserCinema') {
-    const label = key === 'mpvCinema' ? 'mpv.net' : 'Firefox';
+    const label = key === 'mpvCinema' ? 'video player' : 'browser';
     const { configured, available } = await playerWindow(target, key);
-    if (!available.length) throw new Error('Open a visible ' + label + ' window before selecting it.');
+    if (!available.length) throw new Error('Open your ' + label + ' and choose its window in OBS properties for ' + target.sourceName + '.');
     if (!available.includes(configured)) {
       if (available.length > 1) throw new Error('Select the ' + label + ' window in OBS properties for ' + target.sourceName + '.');
       await request('SetInputSettings', { inputName: target.sourceName, inputSettings: { window: available[0] }, overlay: true });

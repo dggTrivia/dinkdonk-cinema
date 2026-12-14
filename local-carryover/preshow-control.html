@@ -28,7 +28,7 @@
 </head>
 <body>
   <h1>Pre-show media</h1>
-  <div class="row"><button id="firefox" type="button" aria-pressed="false">Play Firefox</button><button id="mpv" type="button" aria-pressed="false">Play mpv</button></div>
+  <div class="row"><button id="firefox" type="button" aria-pressed="false">Play browser</button><button id="mpv" type="button" aria-pressed="false">Play video player</button></div>
   <div class="row">
     <button id="shuffle" type="button" aria-pressed="false" disabled>Shuffle commercials</button>
     <button id="stop" type="button" disabled>Stop screen</button>
@@ -151,7 +151,7 @@
         : !state.ready ? 'Waiting for Retro Commercials in OBS.'
         : state.mode === 'shuffle' ? 'Shuffling ' + library.commercialCount + ' commercials.'
         : state.mode === 'trailer' ? 'Trailer selected: ' + label(state.name)
-        : state.selectedSource ? 'Selected: '+state.selectedSource
+        : state.selectedSource ? 'Selected: ' + ({ firefoxBrowserCinema: 'Browser', mpvCinema: 'Video player', commercials: 'Pre-show player' }[state.selectedSource] || state.selectedSource)
         : state.notice || 'Drop MP4 or WebM files in the trailers folder to add them here.');
       putText('status', status);
       renderQueue();
