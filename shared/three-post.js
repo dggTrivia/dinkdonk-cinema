@@ -96,8 +96,61 @@ export function roomPass(renderer,agx=null,lights=null){
      gl_FragColor=vec4(color,1.);
     }`
   });
-  glare.add(new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial));
+  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial);
+  glare.add(sheet);
+  // Two of these blurs along the same axis, one tap spacing twice the other's, are one blur of 13 taps, and what runs across
+  // can be done before what runs down. So six passes instead of twelve: each costs its memory traffic, hardly its taps
+  // (perf, 28 Dec 2026; ?glow=12 = as before). In a strip along the edge of the picture the second blur used to look at the
+  // blurred edge again, so there the two are still worked out one inside the other.
+  const five=[.0625,.25,.375,.25,.0625],weights=Array(7).fill(0);
+  five.forEach((a,i)=>five.forEach((b,j)=>{const at=i-2+2*(j-2);if(at>=0)weights[at]+=a*b;}));
+  const f=x=>x.toFixed(10);
+  const longBlur=(tap,sum)=>new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+   uniforms:{image:{value:null},stepUV:{value:new T.Vector2()},pixel:{value:0}},vertexShader:blurMaterial.vertexShader,
+   fragmentShader:`varying vec2 coord;
+    uniform sampler2D image;
+    uniform vec2 stepUV;
+    uniform float pixel;   // of the picture this is drawn into, along the blur
+    ${tap}
+    void main(){
+     float along=stepUV.x>0.?coord.x:coord.y,reach=6.*(stepUV.x+stepUV.y);
+     if(min(along,1.-along)>reach){gl_FragColor=vec4(${sum},1.);return;}
+     float five[5]=float[5](${five.map(f)});
+     vec3 color=vec3(0.);
+     vec2 inside=sign(stepUV)*pixel*.5;
+     for(int j=0;j<5;j++){
+      vec2 at=clamp(coord+float(2*j-4)*stepUV,inside,1.-inside);
+      for(int i=0;i<5;i++)color+=five[i]*five[j]*look(at+float(i-2)*stepUV);
+     }
+     gl_FragColor=vec4(color,1.);
+    }`});
+  const all=weights.slice(1).map((w,i)=>`+${f(w)}*(look(coord+${i+1}.*stepUV)+look(coord-${i+1}.*stepUV))`).join('');
+  const bright=blurMaterial.fragmentShader;
+  const first=longBlur('vec3 look(vec2 at){'+bright.slice(bright.indexOf('vec4 sampleHDR'),bright.indexOf('void main')).replace('coord+k*stepUV','at').replace('if(!threshold)return c;',''),
+    `${f(weights[0])}*look(coord)${all}`);
+  const plain='vec3 look(vec2 at){return textureLod(image,at,0.).rgb;}';
+  const spread=longBlur(plain,`${f(weights[0])}*look(coord)${all}`);
+  // spacing 1: the texels lie side by side, so one filtered look takes two of them
+  const beside=longBlur(plain,`${f(weights[0])}*look(coord)`+[1,3,5].map(i=>{const w=weights[i]+weights[i+1],at=f(i+weights[i+1]/w);
+    return `+${f(w)}*(look(coord+${at}*stepUV)+look(coord-${at}*stepUV))`;}).join(''));
+  let longGlow=query.get('glow')!=='12';
+  function pass(material,image,x,y,to){
+    sheet.material=material;
+    material.uniforms.image.value=image.texture||image;
+    material.uniforms.stepUV.value.set(x,y);
+    material.uniforms.pixel.value=x?1/to.width:1/to.height;
+    renderer.setRenderTarget(to);renderer.render(glare,flat);
+  }
   function blur(){
+    if(!longGlow||!halfGlow){blurTwelve();return;}
+    const {width:w,height:h}=hdr,hw=Math.max(1,w>>1),hh=Math.max(1,h>>1);
+    core.setSize(w,h);ping.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
+    pass(first,source,1/w,0,ping);pass(beside,ping,0,1/h,core);       // radii 1 and 2
+    pass(spread,core,4/w,0,pingH);pass(spread,pingH,0,4/h,pong);      // 4 and 8
+    pass(spread,pong,16/w,0,pingH);pass(spread,pingH,0,16/h,pong);    // 16 and 32
+  }
+  function blurTwelve(){
+    sheet.material=blurMaterial;
     const {width:w,height:h}=hdr;
     const hw=halfGlow?Math.max(1,w>>1):w,hh=halfGlow?Math.max(1,h>>1):h;
     core.setSize(w,h);ping.setSize(w,h);pongF.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
@@ -531,6 +584,7 @@ export function roomPass(renderer,agx=null,lights=null){
     finally{renderer.setRenderTarget(target);}
   };
   draw.lend=on=>{lending=on;};   // (for comparing)
+  draw.longGlow=on=>{longGlow=on;};
   // Weather tests the actual visible room surface at each covered pixel.
   draw.roomDepth=hdr.depthTexture;
   return draw;

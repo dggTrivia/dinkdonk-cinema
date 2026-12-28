@@ -1143,5 +1143,5 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},
     drawSnow(){snow.draw(renderer,camera);},
-    camera,renderer,controls,draw,advance,__lend:pass.lend,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
+    camera,renderer,controls,draw,advance,__lend:pass.lend,__longGlow:pass.longGlow,hallWarm,cuts,warm:pass.warm&&warm,update:flight?.update??controls?.update,get lost(){return lost;}};
 }
