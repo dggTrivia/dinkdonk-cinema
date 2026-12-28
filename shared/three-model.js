@@ -1009,23 +1009,26 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // Skip the triangles each room's own camera can never see (three-cut.js), once the flight rig has made its last split
   // and the hall is ready. ?cut=0 = off.
   const cuts={},axes={lobby:camera.matrixWorld.clone(),aud:null};
+  // A flight trims the hall's corridor while it lasts. Taken off within the first half minute, it left the hall and City view
+  // without their lists until the next reload (28 Dec 2026).
+  const apart=()=>quake?.active||!!flight?.direction||!!flight?.destination;
   if(!aud&&!preview&&q.get('cut')!=='0')(async()=>{
     const later=()=>new Promise(r=>setTimeout(r,500)),url=new URL('shared/room-cut.bin',document.baseURI);
     while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
     if(lost)return;
     const wide=q.get('lod')==='0'||q.get('view')==='free'?null:
       {canvas,sized:()=>sized,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
-    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide,()=>quake?.active);
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide,apart);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
     if(lost||!room||!flight)return;
     audRoot.updateMatrixWorld(true);
     axes.aud=room.matrixWorld.clone();
-    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide,()=>quake?.active);
+    cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide,apart);
     // City view's module builds its index in the background once it is mounted.
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
-    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime,null,()=>quake?.active);
+    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime,null,apart);
   })();
   // The flight's own data waits for all of that: its trimmed corridor builds on the hall's final geometry.
   if(flight)(async()=>{

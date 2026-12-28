@@ -160,7 +160,7 @@ function centered(camera,view){
 }
 
 let file=null;   // both rooms are in it
-// hold: true while the room is taken apart (the cataclysm): its parts are compared with the file only when it is whole.
+// hold: true while the room is taken apart (the cataclysm, a flight): its parts are compared with the file only when it is whole.
 export function roomCut(root,room,url,lost,prime,wide,hold){
   const whole=async()=>{while(hold?.()&&!lost())await new Promise(r=>setTimeout(r,1000));};
   const swaps=[];
