@@ -903,4 +903,4 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 
 152. Blizzard speed (25 Dec 2026). Owner: "can i get a setting to control the blizzard snow speed?" **DONE** 25 Dec 2026, live everywhere: Scene settings > Weather.
 
-153. Reset all and 6-hour reset (25 Dec 2026). Owner: "The reset button on the control panel should actually bring everything back [...] to like a brand new [...] the normal lobby, not the Cataclysm one [...] when none of the scenes are open for [...] like I don't know 6 hours, they should reset automatically." **DONE** 25 Dec 2026, live everywhere.
+153. Reset all and 6-hour reset (25 Dec 2026). Owner: "The reset button on the control panel should actually bring everything back [...] to like a brand new [...] the normal lobby, not the Cataclysm one [...] when none of the scenes are open for [...] like I don't know 6 hours, they should reset automatically." **DONE** 25 Dec 2026, live everywhere. Follow-up 28 Dec 2026: it no longer switches from the lobby to the auditorium. **DONE**, live everywhere.

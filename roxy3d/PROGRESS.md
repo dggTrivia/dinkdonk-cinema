@@ -6994,3 +6994,10 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Now `startOver` in `shared/room.js` does it for the button, the local server and the hosted one. Preferences stay (bubbles, names, limits, speeds, volume, frame rate, timed events): Claude's reading of "not default settings ... but like brand new". The unwatched clock counts hours with the server off, and nobody walks in until a screen opens.
 - Checked: web tests 11 of 11 (two new), both in the real page with a cataclysm, film phase, filter, City view and poll screen on, the button in the panel, no console errors. Shipped: main df2f8112 (backups/reset-all-25dec2026/), hosted deployed, all files match by SHA-256, clubs up; zip sha256 746ea9309de22792..., both run from a
   fresh extraction. 18770 was off, it needs one start with the new files.
+
+## 28 Dec 2026 - Claude: Reset all keeps the room on screen (queue 153)
+
+- Found while testing something else: Reset all pressed with the lobby on screen cut to the auditorium. Its "seating" step went to the auditorium page like the panel's Seating button, which also brings that room up. The reset's own step now carries `stay` (`START_OVER` in `shared/room.js`, `control` in `three-aud-life.js`); the button is as before.
+- Checked with real chat: Reset all from each room during a film phase and a cataclysm stays in that room, Seating still cuts to the auditorium, no console errors, web tests 11 of 11.
+- Shipped: main 32c2e8e6 (backups/reset-stays-28dec2026/), hosted deployed, all 1,785 files match by SHA-256, clubs up; zip sha256 282f79194276105d..., the same test passed from a fresh extraction. 18770 was off, it needs one start with the new files.
+- The cloud session's patch "the room nobody sees is stepped every 50 ms" was tested, not shipped: it works with two small fixes (`?walkcheck=1`, `holdDraw`), but saves about 0.2 ms of main thread per frame at 30 fps, 0.2-0.7 ms at 60, and no GPU time. Kept uncommitted in worktree `standby-hidden` (branch perf/hidden-room).
