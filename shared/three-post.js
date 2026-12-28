@@ -84,7 +84,7 @@ export function roomPass(renderer,agx=null,lights=null){
      vec4 sampleHDR=textureLod(image,coord+k*stepUV,0.);
      vec3 c=sampleHDR.rgb;
      if(!threshold)return c;
-     if(isnan(c.r+c.g+c.b)||isinf(c.r+c.g+c.b))return vec3(0.);
+     float s=c.r+c.g+c.b;if(!(s>-1.&&s<6.e4))return vec3(0.);   // (no number, or endless: isnan() and isinf() doubled the cost of every pass)
      // Both compositor lobes start from the linear image, before exposure.
      float peak=max(c.r,max(c.g,c.b));
      float bloom=.48*smoothstep(1.45,3.,peak);
@@ -276,7 +276,8 @@ export function roomPass(renderer,agx=null,lights=null){
    }
    // One pixel that is no number (or endless) makes a whole block of a coarser level so: a white or black square of 64 pixels
    // for a frame on the flight past the fire (seen 24 and 25 Dec 2026). Such a block simply gives no glow.
-   vec3 sound(vec3 c){float s=c.r+c.g+c.b;return isnan(s)||isinf(s)||s>6.e4?vec3(0.):c;}
+   // (A comparison is false for what is no number. isnan() and isinf() cost the auditorium .25 ms a frame.)
+   vec3 sound(vec3 c){float s=c.r+c.g+c.b;return s>-1.&&s<6.e4?c:vec3(0.);}
    vec3 gather(float level){
     vec3 c=sound(textureLod(src,coord,level).rgb);
     return c*smoothstep(.04,.40,max(c.r,max(c.g,c.b)));
