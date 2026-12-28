@@ -48,10 +48,32 @@ cataclysm. Reproduced before, gone after.
 
 - The subway entrance and the cleaning cart keep eight maps uncompressed: 128 MB, 32 as BC7 like the rest. Needs the encoder (KTX-Software, not on the PC any more) and changes approved art a little.
 
-## Paused 28 Dec 2026, about 01:30 (owner)
+## Second part, 28 Dec 2026, 08:20-09:15
+
+**7. No contact shadow where the auditorium's picture is black** (half of it): final picture .92 -> .80 ms. 21 of 14.7 million values differ, by 1.
+**Independent code review:** nothing blocking. Fixed: the lobby's and City view's lists now also wait while the fir is still turned (a cut to the auditorium in the middle of an early flight; tested: City view's list
+comes when the lobby is back); lent surfaces are let go together with the room; browsers without those surfaces keep their own. Left: at an odd window width or height the six-pass glow may differ a little more than 1 of 255.
+The 6,153 differing values after Repair were TV windows and car doors moving between two draws: with the clock frozen, lent against own differs no more than own against own (max 1). The cheap check for
+invalid pixels also holds in a shader without isnan().
+
+Live against branch, GPU ms per frame, each once, one after the other (`cache/night/pairs.sh`, `cmp.py`), no errors on either:
+
+| Scene | Live | Branch |
+|---|---:|---:|
+| Auditorium: zoom, lights, film, outro | 6.5-17.2 | 4.8-7.2 |
+| Auditorium events | 7.9-14.5 | 5.7-6.8 |
+| Auditorium at rest, with or without filters | 1.6-2.3 | 1.6-2.2 |
+| Cataclysm in the auditorium, shaking / wreck | 13.8 / 17.1 | 9.9 / 12.4 |
+| Cataclysm in the lobby | 15.2-19.4 | 14.1-15.9 |
+| Flight there / back | 9.1 / 9.7 | 8.3 / 8.8 |
+| City view: snow / snowstorm / blizzard | 8.1 / 8.2 / 9.2 | 7.6 / 7.7 / 8.7 |
+| Lobby, weather (wide) | 9.3-11.0 | 8.1-10.6 |
+
+Two runs to repeat: lobby filter 6 (p99 152 ms on the branch, 10 live; median the same) and the mirrorball (p99 29 against 19, median lower).
+
+## Paused 28 Dec 2026, about 09:15 (owner)
 
 Tools and data stay in `cache/night/` (local). To go on: `cache/night/up.sh` starts relay 18777, server 18778 and the old-version proxy 18775.
-Open: the auditorium's contact shadow (1.1 of 1.3 ms in the final picture) skipped where the picture is black, `cache/night/fin.js`; survey of City view, flights, events, filters on this branch;
-one comparison of the lent marquee surfaces after Repair to repeat (6,153 values differed once between two frames made the same way); an independent code review; a last check of everything together.
+Open: those two repeats, and a last check of everything together (both rooms' pictures, `room-wide.bin` against the changed code). Then ask the owner before shipping.
 Seen: after a zoom the lobby takes 12-20 s to reach its short triangle list (the camera's spring creeps under .05 px), about 1 ms a frame until then.
 Heat with the lid shut: graphics card up to 86 C at 75 W.
