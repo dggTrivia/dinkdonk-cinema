@@ -25,8 +25,35 @@ export function roomPass(renderer,agx=null,lights=null){
   // broke). Drawn as one transparent sheet it blended its own inner layers and the walkers, drawn after the room, sat on
   // top of it. Now it renders solid into its own target, is mixed over the room at its fade level here, and its depth
   // goes to the crowd, which dims walkers behind it by the same amount (draw.ghost).
-  const ghostRT=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1920,1080)});
+  const ghostRT=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:0,depthTexture:new T.DepthTexture(1920,1080)});
   const comb=buffer();
+  // Its own 4x surfaces took 170 MB of graphics memory from the first zoom on, for good. By the time the marquee is drawn
+  // the room has been resolved and its 4x surfaces are free until the next frame, so they are lent to it: the same
+  // picture (perf, 28 Dec 2026; ?lend=0 = its own). During the cataclysm the room's depth has another format: its own then.
+  let lending=query.get('lend')!=='0',lent=null;
+  function lend(){
+    const own=!lending||hdr.stencilBuffer,gl=renderer.getContext(),of=renderer.properties;
+    if(own){
+      if(lent||ghostRT.samples!==4){ghostRT.dispose();ghostRT.samples=4;lent=null;}
+      return;
+    }
+    const room=of.get(hdr);
+    if(lent&&lent.color===room.__webglColorRenderbuffer[0]&&lent.depth===room.__webglDepthRenderbuffer&&
+      lent.frame&&of.get(ghostRT).__webglMultisampledFramebuffer===lent.frame)return;
+    ghostRT.dispose();ghostRT.samples=0;
+    renderer.initRenderTarget(ghostRT);
+    const frame=gl.createFramebuffer(),color=room.__webglColorRenderbuffer[0],depth=room.__webglDepthRenderbuffer;
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+    const fits=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!fits){gl.deleteFramebuffer(frame);lending=false;lend();return;}
+    // (three.js deletes the framebuffer with the target. The surfaces stay the room's: it never hears of them.)
+    of.get(ghostRT).__webglMultisampledFramebuffer=frame;
+    ghostRT.samples=4;
+    lent={frame,color,depth};
+  }
   const ghostMix=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{scene:{value:hdr.texture},sceneDepth:{value:hdr.depthTexture},ghost:{value:ghostRT.texture},ghostDepth:{value:ghostRT.depthTexture},amount:{value:0}},
    vertexShader:`varying vec2 coord;
@@ -381,6 +408,7 @@ export function roomPass(renderer,agx=null,lights=null){
     draw.ghost=null;
     if(ghost){
       ghostRT.setSize(hdr.width,hdr.height);comb.setSize(hdr.width,hdr.height);
+      lend();
       ghost.root.visible=true;ghost.isolate(true);ghost.solid(true);
       renderer.setRenderTarget(ghostRT);renderer.clear();
       try{renderer.render(scene,camera);}
@@ -502,6 +530,7 @@ export function roomPass(renderer,agx=null,lights=null){
     try{return renderer.compileAsync(ghostScene,flat);}
     finally{renderer.setRenderTarget(target);}
   };
+  draw.lend=on=>{lending=on;};   // (for comparing)
   // Weather tests the actual visible room surface at each covered pixel.
   draw.roomDepth=hdr.depthTexture;
   return draw;

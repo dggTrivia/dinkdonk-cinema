@@ -147,7 +147,10 @@
     if (caption.textContent !== message) caption.textContent = message;
   }
   // litter (queue 60, see stepLitter)
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // (the answer is kept: asking the media query itself makes the browser finish all pending style work first, and the camera
+  // step asks on every frame; perf, 28 Dec 2026)
+  const reducedMotion = { matches: false };
+  { const asked = matchMedia('(prefers-reduced-motion: reduce)'); reducedMotion.matches = asked.matches; asked.addEventListener('change', () => { reducedMotion.matches = asked.matches; }); }
   const LITTER = { DELAY: 10 * 60000, GROW: 25 * 60000, MAX: 140, FULL: 0.6 };
   const LITTER_PREVIEW = q.has('littermin') ? Math.max(0, Number(q.get('littermin')) || 0) * 60000 : null;
   let litterSpots = null, litterList = null, litterSeed = 0, litterShown = 0;
