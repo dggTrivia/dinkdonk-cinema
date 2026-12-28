@@ -4184,7 +4184,7 @@
   function control(c) {
     // Older servers broadcast everything. Untargeted commands belong to the lobby, never this scene.
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
-    if (c.cmd === 'movie' || (c.cmd === 'phase' && phases.includes(c.value))) window.worldHall.scene('auditorium');
+    if (c.cmd === 'movie' || (c.cmd === 'phase' && !c.stay && phases.includes(c.value))) window.worldHall.scene('auditorium');
     if (c.cmd === 'scene' || c.cmd === 'cut') window.worldHall.scene(c.value);
     if (c.cmd === 'cut-to-cinema' || c.cmd === 'cut-to-lobby') window.worldHall.scene(c.cmd);
     if (['shot','follow','random','next','wide','outro','movie','houseOut','reset'].includes(c.cmd)) preshowEvents?.interrupt();

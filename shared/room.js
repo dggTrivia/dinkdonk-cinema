@@ -1026,10 +1026,11 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 }
 
 // What the screens themselves put back after startOver (they keep their own copy of the show and the camera), in this order.
+// stay: the panel's Seating button also cuts to the auditorium; Reset all leaves the picture in the room it is in (28 Dec 2026)
 const START_OVER = {
   lobby: [{ cmd: 'wide' }, { cmd: 'pollscreen', on: false }],
   auditorium: [{ cmd: 'intermission', minutes: 0 }, { cmd: 'screen', value: 'auto' }, { cmd: 'litter', on: true }, { cmd: 'house', value: '' },
-    { cmd: 'phase', value: 'seating' }, { cmd: 'wide' }, { cmd: 'phaseAuto', on: true }],
+    { cmd: 'phase', value: 'seating', stay: true }, { cmd: 'wide' }, { cmd: 'phaseAuto', on: true }],
 };
 const UNWATCHED_MS = 6 * 3600_000;   // (owner, 25 Dec 2026: "when none of the scenes are open for ... like 6 hours, they should reset automatically")
 
