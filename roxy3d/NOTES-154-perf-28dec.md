@@ -47,3 +47,11 @@ cataclysm. Reproduced before, gone after.
 ## Leads for the owner
 
 - The subway entrance and the cleaning cart keep eight maps uncompressed: 128 MB, 32 as BC7 like the rest. Needs the encoder (KTX-Software, not on the PC any more) and changes approved art a little.
+
+## Paused 28 Dec 2026, about 01:30 (owner)
+
+Tools and data stay in `cache/night/` (local). To go on: `cache/night/up.sh` starts relay 18777, server 18778 and the old-version proxy 18775.
+Open: the auditorium's contact shadow (1.1 of 1.3 ms in the final picture) skipped where the picture is black, `cache/night/fin.js`; survey of City view, flights, events, filters on this branch;
+one comparison of the lent marquee surfaces after Repair to repeat (6,153 values differed once between two frames made the same way); an independent code review; a last check of everything together.
+Seen: after a zoom the lobby takes 12-20 s to reach its short triangle list (the camera's spring creeps under .05 px), about 1 ms a frame until then.
+Heat with the lid shut: graphics card up to 86 C at 75 W.
