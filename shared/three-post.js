@@ -31,6 +31,8 @@ export function roomPass(renderer,agx=null,lights=null){
   // the room has been resolved and its 4x surfaces are free until the next frame, so they are lent to it: the same
   // picture (perf, 28 Dec 2026; ?lend=0 = its own). During the cataclysm the room's depth has another format: its own then.
   let lending=query.get('lend')!=='0',lent=null;
+  // (the graphics card keeps a deleted surface as long as a framebuffer holds it: let go together with the room)
+  hdr.addEventListener('dispose',()=>{if(lent){lent=null;ghostRT.dispose();}});
   function lend(){
     const own=!lending||hdr.stencilBuffer,gl=renderer.getContext(),of=renderer.properties;
     if(own){
@@ -38,6 +40,7 @@ export function roomPass(renderer,agx=null,lights=null){
       return;
     }
     const room=of.get(hdr);
+    if(!room.__webglColorRenderbuffer?.[0]||!room.__webglDepthRenderbuffer){lending=false;lend();return;}   // (some mobile browsers smooth without them)
     if(lent&&lent.color===room.__webglColorRenderbuffer[0]&&lent.depth===room.__webglDepthRenderbuffer&&
       lent.frame&&of.get(ghostRT).__webglMultisampledFramebuffer===lent.frame)return;
     ghostRT.dispose();ghostRT.samples=0;
@@ -262,7 +265,8 @@ export function roomPass(renderer,agx=null,lights=null){
     float wall=resolvePanels(p,moving);
     if(dot(n,n)<1.e-14||length(p)>200.)return color;
     float radius=clamp(.38/max(.0001,length(dx)),3.,48.);
-    if(wall<=0.)return color*contact(p,normalize(n),radius);
+    // (nothing to darken where the picture is black: half of the auditorium)
+    if(wall<=0.)return max(color.r,max(color.g,color.b))<=0.?color:color*contact(p,normalize(n),radius);
     // Keep a constant shadow footprint on the plane while moving.
     vec3 face=vec3(viewToHall[0].x,viewToHall[1].x,viewToHall[2].x);
     float px=2.*inv[0][0]*(inv[2][3]==0.?1.:-p.z)/float(textureSize(src,0).x);

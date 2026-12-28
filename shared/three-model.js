@@ -1012,13 +1012,15 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   // A flight trims the hall's corridor while it lasts. Taken off within the first half minute, it left the hall and City view
   // without their lists until the next reload (28 Dec 2026).
   const apart=()=>quake?.active||!!flight?.direction||!!flight?.destination;
+  // A cut to the auditorium in the middle of a flight leaves the lobby's tree turned until the lobby is drawn again.
+  const fir=lobbyRoot.getObjectByName('Tree'),turned=()=>apart()||!!fir?.rotation.y;
   if(!aud&&!preview&&q.get('cut')!=='0')(async()=>{
     const later=()=>new Promise(r=>setTimeout(r,500)),url=new URL('shared/room-cut.bin',document.baseURI);
     while(!lost&&!lobbyRoot.getObjectByName('Cloud shell'))await later();
     if(lost)return;
     const wide=q.get('lod')==='0'||q.get('view')==='free'?null:
       {canvas,sized:()=>sized,read:wideFile(renderer,new URL('shared/room-wide.bin',document.baseURI))};
-    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide,apart);
+    cuts.lobby=roomCut(lobbyRoot,'lobby',url,()=>lost,prime,wide,turned);
     while(!lost&&flight&&!flight.hallReady)await later();
     await hallWarm;
     const room=audRoot.getObjectByName('RoomCamera');
@@ -1028,7 +1030,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     cuts.aud=roomCut(audRoot,'aud',url,()=>lost,prime,wide,apart);
     // City view's module builds its index in the background once it is mounted.
     while(!lost&&!lobbyRoot.userData.cityCut)await later();
-    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime,null,apart);
+    if(!lost)cuts.city=roomCut(lobbyRoot,'city',url,()=>lost,prime,null,turned);
   })();
   // The flight's own data waits for all of that: its trimmed corridor builds on the hall's final geometry.
   if(flight)(async()=>{
