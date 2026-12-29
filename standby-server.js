@@ -18,6 +18,7 @@ const { createSettings } = require('./shared/settings');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.STANDBY_PORT || 18770);
 const ROOT = __dirname;
+const SCORES = new Set(require('./shared/local-scores.json')), CLIPS = new Set(require('./shared/local-clips.json'));
 const CDN = 'https://r2cdn.destiny.gg';   // DGG's emote CDN since Dec 2026 (see EMOTE_IMG)
 const CACHE_MS = 10 * 60 * 1000;
 
@@ -198,10 +199,16 @@ async function refreshEmoteNames() {
 }
 // scene settings the panel changes live (shared/settings.js); the screens' URL options are the defaults
 const settings = createSettings({
+  queue: ROOM_ON,
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'ctl-settings.json' : `ctl-settings-${PORT}.json`),
   log: (m) => console.log(m),
 });
-const room = ROOM_ON ? createRoom({
+// The arrivals queue (nuddel's Cinema Lab, 29 Dec 2026): one switch on the panel, off by default. Off, everybody walks in on
+// their own. The room is made again when the switch changes; its screens then connect again by themselves.
+const roomStreams = new Set();
+const makeRoom = () => createRoom({
+  lobbyQueue: settings.get('lobby').queue === true,
+  specialActive,
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'room-state.json' : `room-state-${PORT}.json`),
   // Resolve the newest available production layout for seat assignment.
   layoutFile: path.join(ROOT, 'roxy3d', 'qa11', 'cinema_layout_16.json'),
@@ -210,7 +217,18 @@ const room = ROOM_ON ? createRoom({
   onIdle: () => { pollDraft.setScreen(false); settings.startOver(); },
   crowd: () => settings.get('lobby').crowd,   // the panel's lobby crowd setting (undefined: the room's own 14)
   log: (m) => console.log(m),
-}) : null;
+});
+let room = ROOM_ON ? makeRoom() : null;
+let queueMade = settings.get('lobby').queue === true;
+function followQueueSwitch() {
+  const on = settings.get('lobby').queue === true;
+  if (!room || on === queueMade) return;
+  queueMade = on;
+  room.close();
+  room = makeRoom();
+  for (const res of [...roomStreams]) res.end();
+  console.log(`Room: arrivals queue ${on ? 'on' : 'off'}`);
+}
 // chat movie suggestions -> the dinkdonk poll builder (movie-suggest.js, docs/movie-suggestions-plan.md); reads the
 // same relay connection, only while the owner has suggestions open
 const movieSuggest = createMovieSuggest({
@@ -250,6 +268,17 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, (
 // each screen posts its state (chatters, director) back so the panel can list them. 127.0.0.1 only.
 const screens = new Map();          // open SSE response -> { page, id }; legacy connections are the lobby
 const states = new Map();           // screen id -> { at, state }
+// The panel's special events (shows, shared/event-manager.js): one at a time. A start counts as running until the
+// screen reports it, so two open panels can't start two.
+let showStartingUntil = 0, startingScreen, startingRequest;
+function specialActive() {
+  const now = Date.now();
+  return now < showStartingUntil || [...states.values()].some(({ at, state }) =>
+    state.page === 'auditorium' && state.agents?.active && now - at < 10000);
+}
+// what would pull the camera, the seats or the room away from under a show (Reset and Empty stop it instead)
+const HOLDS_FOR_SHOW = /^(fly|flyback|scene|cut|cut-to-lobby|cut-to-cinema|kickSleepers|yeefront|phase|movie|shot|runEvent|camera|houseOut|outro|follow|remove|reeducate|intermission|crowdAction|random|wide|next|lights|director|zoom|phaseAuto|discussion)$/;
+const SHOW_START = ['labFeature', 'labKiss', 'labDig'];
 function readJson(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -343,30 +372,56 @@ async function controlRoute(req, res, pathname) {
     if (!cmd || typeof cmd.cmd !== 'string') { send(res, 400, TYPES['.json'], '{"error":"no cmd"}'); return true; }
     const page = cmd.page || 'lobby';   // old panels keep controlling every lobby screen
     if (!['lobby', 'auditorium'].includes(page)) { send(res, 400, TYPES['.json'], '{"error":"unknown page"}'); return true; }
+    const starting = SHOW_START.includes(cmd.cmd) || (cmd.cmd === 'labAgents' && cmd.value === 'run');
+    const refuse = (error) => { send(res, 409, TYPES['.json'], JSON.stringify({ error })); return true; };
+    if ((starting || cmd.cmd === 'labPrepare') && room?.snapshot(page).cataclysm) return refuse('Repair the cataclysm first.');
+    if ((starting || HOLDS_FOR_SHOW.test(cmd.cmd)) && specialActive()) return refuse('Stop the special event first.');
+    if (cmd.cmd === 'cataclysm') {
+      const result = room?.command(cmd);
+      if (result?.error) return refuse(result.error);
+    }
+    if (['lobbyQueue', 'kickSleepers'].includes(cmd.cmd)) {
+      const result = room?.command(cmd) || { error: 'Switch the arrivals queue on first.' };
+      send(res, result.error ? 400 : 200, TYPES['.json'], JSON.stringify(result));
+      return true;
+    }
+    // with the queue on, a guest's way through the lobby door is handed over once and acknowledged
+    if (cmd.cmd === 'left' && page === 'lobby' && room && queueMade) {
+      let handoff = 'retry';
+      try { handoff = room.command(cmd); } catch (e) { console.error('Room:', e); }
+      send(res, handoff === 'retry' ? 409 : 200, TYPES['.json'], JSON.stringify({ handoff }));
+      return true;
+    }
     if (cmd.cmd==='discussion') {
       const error=room ? room.discussionAction(cmd) : 'Shared room unavailable.';
       send(res,error ? 409 : 200,TYPES['.json'],JSON.stringify(error ? {error} : {ok:true}));
       return true;
     }
     if (cmd.cmd === 'resetAll') { send(res, 200, TYPES['.json'], JSON.stringify({ reset: true, screens: startOver() })); return true; }
-    try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
+    if (cmd.cmd !== 'cataclysm') try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
     // the lobby's roll-up poll screen: remembered here, so a reload or a second viewer sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on);
     if (cmd.cmd === 'who' || cmd.cmd === 'kicked' || cmd.cmd === 'left' || cmd.cmd === 'swept') { send(res, 200, TYPES['.json'], '{"screens":0}'); return true; }   // room only
     // a scene setting: remembered here, and every screen of the scene gets all of that scene's settings
     const out = settings.command({ ...cmd, page }) ? { ...settings.message(page), ...(cmd.id ? { id: cmd.id } : {}) } : cmd;
+    followQueueSwitch();
     const line = `data: ${JSON.stringify(out)}\n\n`;
     let count = 0;
     for (const [s, target] of screens) {
       if (target.page !== page || (cmd.id && cmd.id !== target.id)) continue;
       if (sseWrite(s, line)) count++;
     }
+    if (count && starting) { showStartingUntil = Date.now() + 1500; startingScreen = cmd.id; startingRequest = cmd.request; }
+    if (count && cmd.cmd === 'labAgents' && cmd.value === 'stop' && cmd.id === startingScreen && cmd.runRequest === startingRequest) showStartingUntil = 0;
     send(res, 200, TYPES['.json'], JSON.stringify({ screens: count }));
     return true;
   }
   if (pathname === '/ctl/state' && req.method === 'POST') {
     const st = await readJson(req, 256 * 1024);
-    if (st && typeof st.id === 'string') states.set(st.id.slice(0, 16), { at: Date.now(), state: st });
+    if (st && typeof st.id === 'string') {
+      states.set(st.id.slice(0, 16), { at: Date.now(), state: st });
+      if (st.id === startingScreen && st.agents?.active && st.agents.preload?.request === startingRequest) showStartingUntil = 0;
+    }
     if (st && typeof st.id === 'string') try { room?.screenState(st); } catch (e) { console.error('Room:', e); }
     // closed screens drop out here too: with the panel closed, every scene reload left an entry (up to 256 KB)
     for (const [id, s] of states) if (Date.now() - s.at > 10000) states.delete(id);
@@ -382,9 +437,10 @@ async function controlRoute(req, res, pathname) {
     res.write('retry: 3000\n\n');
     const who = params.has('who') ? params.get('who').replace(/[^A-Za-z0-9_]/g, '').slice(0, 25) || null : undefined;
     const off = room.subscribe(page, id, (line) => sseWrite(res, `data: ${line}\n\n`), { obs: params.get('obs') === '1', who, caps: String(params.get('caps') || '').split(',').filter((c) => /^[a-z]{1,12}$/.test(c)).slice(0, 8) });
+    roomStreams.add(res);
     const ping = setInterval(() => sseWrite(res, ': ping\n\n'), 20000);
     let closed = false;
-    const gone = () => { if (closed) return; closed = true; clearInterval(ping); off(); };
+    const gone = () => { if (closed) return; closed = true; roomStreams.delete(res); clearInterval(ping); off(); };
     req.on('close', gone);
     res.on('close', gone);
     return true;
@@ -400,8 +456,9 @@ async function controlRoute(req, res, pathname) {
     return true;
   }
   if (pathname === '/ctl/room-state' && req.method === 'GET') {
-    const questions=new URL(req.url,'http://localhost').searchParams.get('questions')==='1';
-    send(res, room ? 200 : 404, TYPES['.json'], JSON.stringify(room ? room.summary(questions) : { error: 'room off' }));
+    const params=new URL(req.url,'http://localhost').searchParams;
+    const questions=params.get('questions')==='1';
+    send(res, room ? 200 : 404, TYPES['.json'], JSON.stringify(room ? room.summary(questions, questions || params.get('sleepers')==='1') : { error: 'room off' }));
     return true;
   }
   if (pathname === '/ctl/state' && req.method === 'GET') {
@@ -502,6 +559,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === '/dgg/avatar-policy.json') {   // with the queue: the emotes that can't be a body (null: the page looks for itself)
+      send(res, 200, TYPES['.json'], queueMade ? JSON.stringify(require('./shared/avatar-blocklist.json')) : 'null');
+      return;
+    }
     if (url.pathname === '/dgg/emote-img') {
       const u = url.searchParams.get('u') || '';
       if (!EMOTE_IMG.test(u)) { send(res, 400, 'text/plain', 'Not an emote image'); return; }
@@ -537,6 +598,11 @@ const server = http.createServer(async (req, res) => {
     if (redirectCinema(url, res)) return;
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const asked = path.resolve(ROOT, rel);
+    // Music and clips that aren't in the public repo: silence and a test card, for exactly the listed files.
+    if ((SCORES.has(rel) || CLIPS.has(rel)) && !fs.existsSync(asked)) {
+      return CLIPS.has(rel) ? sendVideo(req, res, path.join(ROOT, 'shared', 'review-clip.mp4'), 'video/mp4')
+        : sendVideo(req, res, path.join(ROOT, 'shared', 'review-silence.webm'), 'audio/webm');
+    }
     const file = asked.startsWith(ROOT + path.sep) ? servable(asked) : null;
     const type = file && TYPES[path.extname(file).toLowerCase()];
     // Optional loopback extension. An empty module is valid in a clean checkout and in the zip.
@@ -545,7 +611,7 @@ const server = http.createServer(async (req, res) => {
       send(res, 404, 'text/plain', 'Not found');
       return;
     }
-    if (type.startsWith('video/')) { sendVideo(req, res, file, type); return; }
+    if (type.startsWith('video/') || type.startsWith('audio/')) { sendVideo(req, res, file, type); return; }
     // Static files used to be no-store, so every load fetched all of them again. Now the browser keeps them and asks
     // each load whether they changed (no-cache + ETag): unchanged files answer 304 with no body, edits still show at
     // once (20 Dec 2026).

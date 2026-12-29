@@ -1,6 +1,7 @@
 # Local-only: installs, caches, backups, builds
 /tools/*
 !/tools/emote-sheet.html
+!/tools/dune-training/
 !/tools/blender-5.2.3.sha256
 /cache/
 /backup-*/
@@ -42,3 +43,23 @@ __pycache__/
 # QA/perf audit reports and logs (real chatters' names, local paths): local only, never served (audit 15 Nov 2026)
 audit/
 WORKING-ON.md
+
+# V2 local media and state
+/kernel/le-festin.webm
+/oz/rainbow.webm
+/shared/dig-music.mp3
+/shared/horizon-score.webm
+/shared/kiss-music.webm
+/shared/kiss-slow.webm
+/shared/lab-theme.webm
+/shared/sky-continuous.webm
+/shared/western-cue.mp4
+/special-events/agent/men-in-black.webm
+/special-events/cctv/paranormal-theme.mp4
+/special-events/nope/arena-attack.webm
+/special-events/sorting/audio/hedwigs-theme.webm
+/special-events/tunnel/destabilization.webm
+/special-events/tunnel/time.webm
+/tools/dune-training/kiss-the-ring.webm
+/.lab-v2/
+/kernel/media/

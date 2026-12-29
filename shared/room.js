@@ -30,9 +30,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const HouseNotice = require('./house-notice');
+const blockedCinemaAvatars = new Set(require('./avatar-blocklist.json'));
 const {createDesk} = require('./discussion');
 
 const LOBBY = { CAP: 40, HARD_CAP: 55, CROWD: 40 };              // lobby.html CAP, HARD_CAP, CROWD
+const ARRIVAL_QUIET_MS = 15 * 60_000;
+const MISSING_LOBBY_VISIT_MS = 60_000;
+const CINEMA_JOIN = /^!cinema(?:\s|$)/i;
 const AUD = { MAX_QUEUE: 270, QUEUE_QUIET_MS: 10 * 60000 };       // auditorium.html MAX_QUEUE, QUEUE_QUIET_MS
 // 14 Nov 2026 (owner): with no lobby screen open nobody in the lobby moves, so the room kept 40 chatters "at the
 // usher gate" for up to 73 min (crowd thinning held new arrivals back meanwhile) and the next screen to open sent
@@ -118,25 +122,33 @@ function seatsFromLayout(file) {
  *   idleMs      no screen open for this long: the room starts over and takes nobody from chat until a screen opens
  *               (0 = never; the hosted server keeps its own clock for all its rooms), onIdle() is told
  */
-function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined, idleMs = 0, onIdle = null } = {}) {
+function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined, lobbyQueue = false, specialActive = () => false, idleMs = 0, onIdle = null } = {}) {
+  const arrivals = new Map();
+  let nextArrivalOrder = 0;
+  const missingLobbyVisits = new Map();
+  const blockedAvatar = name => AVATAR_BLOCK.has(name) || (lobbyQueue && blockedCinemaAvatars.has(name));
+  let lastArrivalPreview;
+  let intakeOpen = true, entranceOpen = false, nextEntrance = 0, burstLeft = 0;
+  let fastFill = false;
+  let showResetAt = lobbyQueue ? Date.now() : 0;
   let seats = null;
   const getSeats = () => (seats ||= (layoutFile && seatsFromLayout(layoutFile)) || null);
 
-  const freshShow = () => ({ phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false, auto: true,
-    screen: 'auto', noticeText: '', intermissionUntil: 0, litter: true, fullAt: 0 });
   const freshDirector = () => ({ on: true, every: 150, zoom: 1.85, wantNext: false, nextAt: Date.now() + rand(45, 75) * 1000 });
+  const freshShow = () => ({ phase: 'seating', shot: 'push', lightsOn: false, house: '', houseOut: false,
+    auto: true, screen: 'auto', noticeText: '', intermissionUntil: 0, litter: true, fullAt: 0 });
   const state = {
     v: 1,
     settings: { tag: 'arealhumanbean', fromPanel: false },
     pages: {
       lobby: { roster: [], director: freshDirector() },
-      auditorium: { roster: [], director: freshDirector(),
-        show: freshShow() },
+      auditorium: { roster: [], director: freshDirector(), show: freshShow() },
     },
   };
   // chat memory (not saved): last emotes and room per nick, like shared/cinema.js
   const lastEmotes = new Map();
   const roomOf = new Map();
+  const arrivalAvatar = (key, guest) => guest.lockedAvatar ?? guest.recoveredAvatar ?? lastEmotes.get(key)?.[0];
   const remember = (map, key, value) => { map.delete(key); map.set(key, value); if (map.size > 4000) map.delete(map.keys().next().value); };
   // latest screen reports, per page: { id, at, chatters } (only the leading screen's)
   const reports = { lobby: null, auditorium: null };
@@ -184,7 +196,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     try {
       const s = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (s?.v !== 1 || !s.pages) return;
-      if (Array.isArray(s.away)) {
+      if (!lobbyQueue && Array.isArray(s.away)) {
         state.away = s.away;
         trimAway();
       }
@@ -195,15 +207,24 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       for (const p of PAGES) {
         const src = s.pages[p];
         if (!src) continue;
-        if (Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
-        if (p === 'auditorium' && Array.isArray(src.out?.list)) state.pages[p].out = { at: Number(src.out.at) || 0, list: src.out.list.filter((e) => e && typeof e.key === 'string') };
+        if (p === 'auditorium' && src.show?.houseOut && Array.isArray(src.out?.list)) {
+          state.pages[p].out = { at: Number(src.out.at) || 0, list: src.out.list.filter(e => e && typeof e.key === 'string') };
+        }
         if (src.director) Object.assign(state.pages[p].director, src.director, { wantNext: false });
+        // A fresh local movie night keeps host preferences but starts with empty rooms and the default show.
+        if (lobbyQueue) {
+          Object.assign(state.pages[p].director, { on: true, nextAt: freshDirector().nextAt });
+          if (p === 'auditorium' && state.pages[p].out) state.pages[p].show.houseOut = true;
+          continue;
+        }
+        if (Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
         if (p === 'auditorium' && src.show) {
           const { shadowRound, singAlongAt, ...show } = src.show;   // (both retired 29 Nov 2026)
           Object.assign(state.pages[p].show, show);
           if (!SCREENS.includes(state.pages[p].show.screen) && state.pages[p].show.screen !== 'notice') state.pages[p].show.screen = 'auto';
         }
       }
+      if (lobbyQueue) { changed(); return; }
       log(`room: loaded ${state.pages.lobby.roster.length} in the lobby, ${state.pages.auditorium.roster.length} in the auditorium`);
     } catch { /* first start */ }
   }
@@ -218,12 +239,15 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     if (c?.repair && Date.now() - c.repair > REPAIRED_MS) delete state.cataclysm;
     return state.cataclysm ? { ...state.cataclysm } : null;
   }
+  // -> why not, or undefined
   function setQuake(on) {
     const c = quake();
+    if (on && showBusy(Date.now())) return 'Wait for the playing show to finish.';
     if (on) { if (c && !c.repair) return; state.cataclysm = { at: Date.now() + 1200, repair: 0, hall: 0 }; }   // (a moment for every screen to hear of it)
     else { if (!c || c.repair) return; c.repair = Date.now(); state.cataclysm = c; }
     for (const page of PAGES) emit(page, { t: 'cataclysm', ...state.cataclysm, now: Date.now() });
     log(`room: cataclysm ${on ? 'begins' : 'repaired'}`);
+    changed();
   }
 
   // Reset all, and a room nobody has watched for hours (owner, 25 Dec 2026: "bring everything back ... to like a brand new ... the
@@ -237,6 +261,24 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     roomOf.clear();
     late.clear();
     refill = false;
+    if (lobbyQueue) {
+      calmAt = 0;
+      arrivals.clear();
+      missingLobbyVisits.clear();
+      bookings.clear();
+      kickedAt.clear();
+      lastEmotes.clear();
+      refillMinutes = null;
+      lastRefill = 0;
+      nextArrivalOrder = 0;
+      intakeOpen = true;
+      entranceOpen = false;
+      nextEntrance = 0;
+      burstLeft = 0;
+      showResetAt = Date.now();
+      setFastFill(false);
+      publishJoinInfo();
+    }
     delete A.out;
     for (const page of PAGES) {
       const P = state.pages[page];
@@ -248,6 +290,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     discussion.close();
     emitShow();
     for (const page of PAGES) emit(page, { t: 'clear', all: true });
+    if (lobbyQueue) emit('lobby', snapshot('lobby'));
     log(watched ? 'room: everything reset from the panel' : 'room: everything reset, nobody was watching');
     changed();
   }
@@ -260,6 +303,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     c.hall = Date.now() + 2600; state.cataclysm = c;
     for (const page of PAGES) emit(page, { t: 'cataclysm', ...c, now: Date.now() });
     log('room: the hallway comes down');
+    changed();
   }
 
   // ---------- sending ----------
@@ -277,7 +321,10 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       director: { on: d.on, every: d.every, zoom: d.zoom, wantNext: d.wantNext },
       show: page === 'auditorium' ? publicShow() : undefined,   // (fullAt in server time: see now)
       reentryPasses: page === 'auditorium' || undefined,
-      cataclysm: quake(), settings: { tag: state.settings.tag || null }, lead: lead[page] };
+      lobbyHandoff: lobbyQueue || undefined,
+      fastFill: lobbyQueue ? fastFill : undefined,
+      cataclysm: quake(),
+      settings: { tag: state.settings.tag || null }, joinInfo: lobbyQueue ? joinInfo() : undefined, lead: lead[page] };
   }
 
   function electLead(page) {
@@ -294,15 +341,58 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     if (!PAGES.includes(page)) throw new Error('unknown page');
     // who walks in comes from the screens' URLs until the panel sets it; the OBS screen's URL wins
     if (who !== undefined && !state.settings.fromPanel && (obs || !subs.lobby.size && !subs.auditorium.size)) {
-      if (state.settings.tag !== who) { state.settings.tag = who; changed(); log(`room: who walks in: ${who ? `tags ${who}` : 'everyone'}`); }
+      if (state.settings.tag !== who) {
+        state.settings.tag = who;
+        changed();
+        publishJoinInfo();
+        log(`room: who walks in: ${who ? `tags ${who}` : 'everyone'}`);
+      }
     }
     const sub = { send, obs, since: Date.now(), caps: new Set(caps) };
     subs[page].set(id, sub);
     send(JSON.stringify(snapshot(page)));
+    if (lobbyQueue && page === 'lobby' && sub.caps.has('avatarpreload')) {
+      send(JSON.stringify({ page, t: 'arrivalPreview', guests: arrivalPreview() }));
+    }
     electLead(page);   // after the snapshot: a new leader hears about it in a 'lead' event
     // only this connection's own entry: the same screen id reconnecting before its old connection had closed lost the new
     // one when the old one finally closed (audit 15 Nov 2026, F7)
     return () => { if (subs[page].get(id) !== sub) return; subs[page].delete(id); electLead(page); };
+  }
+
+  function joinInfo() {
+    const { tag, joinCommand, joinOverlay } = state.settings;
+    const info = { enabled: joinOverlay === true, tag: tag || null,
+      joinCommand: joinCommand === true, intakeOpen, entranceOpen };
+    if (!info.enabled) return info;
+    const seats = getSeats();
+    if (!seats?.length) return info;
+    const taken = takenSeatIds();
+    const assigned = new Set(state.pages.auditorium.roster.map(guest => guest.seat));
+    const claimed = seats.filter(seat => taken.has(seat.id));
+    const now = Date.now();
+    const inside = new Set(PAGES.flatMap(page => state.pages[page].roster.map(guest => guest.key)));
+    const queued = [...arrivals].filter(([key, guest]) =>
+      !inside.has(key) && now - guest.seenAt < ARRIVAL_QUIET_MS);
+    const unclaimedQueued = queued.filter(([key]) => !bookings.has(key)).length;
+    return { ...info, capacity: {
+      total: seats.length,
+      queued: queued.length,
+      unclaimedQueued,
+      assigned: claimed.filter(seat => assigned.has(seat.id)).length,
+      held: claimed.filter(seat => !assigned.has(seat.id)).length,
+      regularFree: seats.filter(seat => seat.ri !== 0 && !taken.has(seat.id)).length,
+    } };
+  }
+
+  let lastJoinInfo = '';
+  function publishJoinInfo() {
+    if (!lobbyQueue) return;
+    const info = joinInfo();
+    const signature = JSON.stringify(info);
+    if (signature === lastJoinInfo) return;
+    lastJoinInfo = signature;
+    for (const page of PAGES) emit(page, { t: 'joinInfo', joinInfo: info });
   }
 
   // ---------- who walks in ----------
@@ -384,7 +474,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     let r = Math.random() * names.reduce((t, n) => t + PEEK.W[n], 0);
     const spot = PEEK.W[force] ? force : names.find((n) => (r -= PEEK.W[n]) <= 0) || names[0];
     d.nextAt = Date.now() + PEEK.LEN + d.every * 1000 * rand(0.4, 0.7);
-    emit('lobby', { t: 'peek', spot });
+    emit('lobby', { t: 'peek', spot, ...(force ? { manual: true } : {}) });
     changed();
     return true;
   }
@@ -412,16 +502,33 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
 
   // ---------- auditorium seats ----------
   function seatOf(id) { return getSeats()?.find((s) => s.id === id) || null; }
-  function chooseSeat(e, text) {
+  const bookings = new Map();
+  let refillMinutes = null, lastRefill = 0;
+  function takenSeatIds() {
+    const A = state.pages.auditorium;
+    const occupied = [...A.roster, ...(A.out?.list || [])].map(entry => entry.seat);
+    const walking = lobbyQueue ? state.pages.lobby.roster.map(entry => entry.heldSeat) : [];
+    return new Set([...occupied, ...walking, ...bookings.values()].filter(Boolean));
+  }
+  function chooseSeat(e, text, taken = takenSeatIds()) {
     const all = getSeats();
     if (!all?.length) return null;
     const roster = state.pages.auditorium.roster;
-    const taken = new Set(roster.map((x) => x.seat).filter(Boolean));
     const yee = YEE_EMOTES.has(e.emote);
     // the front row is ONLY for Yee (owner 8 Nov): Yee overflow into the other rows, nobody else ever sits in front
     let free = all.filter((s) => !taken.has(s.id) && (s.ri === 0) === yee);
     if (!free.length && yee) free = all.filter((s) => !taken.has(s.id));
     if (!free.length) return null;
+    if (e.sitWith) {
+      const seat = seatOf(find('auditorium', e.sitWith)?.seat ||
+        find('lobby', e.sitWith)?.heldSeat || bookings.get(e.sitWith));
+      if (seat) {
+        const row = all.filter(s => s.row === seat.row && s.block === seat.block).sort((a,b) => a.u-b.u);
+        const index = row.indexOf(seat);
+        const neighbor = [row[index-1], row[index+1]].find(s => free.includes(s));
+        if (neighbor) return neighbor.id;
+      }
+    }
     const low = String(text || '').toLowerCase();
     for (const o of roster) {
       if (!o.seat || !low.includes(o.key)) continue;
@@ -469,7 +576,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   function rush() {
     const first = !rushing();
     calmAt = Date.now() + RUSH_MS;
-    if (!first) return;
+    if (!first || lobbyQueue) return;
     // those still on their way in turn round (and come back later)
     const now = Date.now();
     for (const page of PAGES) for (const e of [...state.pages[page].roster]) {
@@ -495,7 +602,9 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   const LEFT_MS = 120000;   // with no screen to say who is still inside, everyone counts as seated this long
   function forgetOut(key) {
     const out = state.pages.auditorium.out;
-    if (out) out.list = out.list.filter((e) => e.key !== key);
+    if (!out) return;
+    const i = out.list.findIndex(e => e.key === key);
+    if (i >= 0) { out.list.splice(i, 1); changed(); }
   }
   function startHouseOut(s) {
     if (s.houseOut) return;
@@ -511,12 +620,14 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     s.houseOut = false;
     const A = state.pages.auditorium, rep = reports.auditorium, out = A.out;
     delete A.out;
-    const shown = rep && Date.now() - rep.at < 10000 ? new Map(rep.chatters.map((c) => [String(c.nick || '').toLowerCase(), String(c.status || '')])) : null;
+    const shown = rep && rep.id === lead.auditorium && Date.now() - rep.at < 10000 ? new Map(rep.chatters.map((c) => [String(c.nick || '').toLowerCase(), String(c.status || '')])) : null;
     const back = [];
     for (const e of out?.list || []) {
       const status = shown ? shown.get(e.key) || '' : Date.now() - out.at < LEFT_MS ? 'seat ' : '';
       const inside = /^(seat |walking in|tunnel|getting popcorn)/.test(status);
       if (!inside && status !== 'waiting outside') continue;
+      arrivals.delete(e.key);
+      bookings.delete(e.key);
       const queued = find('auditorium', e.key);   // they talked meanwhile: the room has them as someone waiting outside
       if (queued) { if (inside) queued.seat = e.seat; continue; }
       delete e.steppedOut;
@@ -534,7 +645,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const i = P.roster.findIndex((e) => e.key === key);
     if (i < 0) return false;
     const [e] = P.roster.splice(i, 1);
-    emit(page, { t: 'remove', nick: e.nick, why });
+    if (page === 'lobby') missingLobbyVisits.delete(key);
+    emit(page, { t: 'remove', nick: e.nick, seed:e.seed, why });
     changed();
     if (page === 'auditorium' && e.seat) seatQueue();
     return true;
@@ -551,7 +663,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   // Keep the visit identifier while a person walks out. A late departure must
   // never remove a fresh visit, even after a screen or server restart.
   function depart({page, nick, seed, mode}) {
-    const key = nick.trim().toLowerCase(), e = find(page, key);
+    const key = nick.trim().toLowerCase();
+    const e = find(page, key);
     const prior = state.away?.find(a => a.key === key && a.page === page);
     if (e ? e.seed !== seed : !prior || prior.seed !== seed || mode !== 'out') return false;
     state.away = (state.away || []).filter(a => a.key !== key || (mode === 'leave' && a.page !== page));
@@ -581,38 +694,135 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     return true;
   }
 
+  function admitAuditorium(entry) {
+    const A = state.pages.auditorium;
+    const waiting = A.roster.filter((e) => !e.seat);
+    if (waiting.length >= AUD.MAX_QUEUE) {
+      const quietest = waiting.reduce((a, b) => (b.last < a.last ? b : a));
+      removeEntry('auditorium', quietest.key, 'queue full');
+    }
+    entry.seat = A.show.houseOut ? null : chooseSeat(entry, entry.d?.data);
+    A.roster.push(entry);
+  }
+
+  // Lobby door crossings transfer the existing identity, even if the auditorium has no screen open.
+  function finishLobbyVisit(key, cmd) {
+    const entry = find('lobby', key);
+    if (!entry || cmd.seed !== entry.seed) {
+      return find('auditorium', key)?.seed === cmd.seed && Number.isInteger(cmd.seed) ? 'accepted' : 'stale';
+    }
+    if (!subs.lobby.get(cmd.screen)?.caps.has('handoff') || cmd.screen !== lead.lobby) return 'retry';
+    removeEntry('lobby', key, 'left');
+    if (!cmd.entered || find('auditorium', key)) return 'accepted';
+    if (entry.emote === 'MOPPING') {
+      emit('auditorium', { t: 'janny', nick: entry.nick, d: entry.d });
+      return 'accepted';
+    }
+    const now = Date.now();
+    const renderedAvatar = typeof cmd.emote === 'string' && emoteNames().has(cmd.emote) && !blockedAvatar(cmd.emote);
+    const emote = entry.lockedAvatar || !renderedAvatar ? entry.emote : cmd.emote;
+    const carried = ['soda', 'popcorn', 'cocoa'].includes(cmd.carried) ? cmd.carried : null;
+    const { heldSeat, arrivalOrder, ...walker } = entry;
+    const arrival = { ...walker, emote, carried, place: null, at: now };
+    const held = seatOf(heldSeat);
+    if (!rushing() && !state.pages.auditorium.show.houseOut) {
+      arrival.seat = held && (held.ri !== 0 || YEE_EMOTES.has(emote))
+        ? held.id : chooseSeat(arrival, arrival.d?.data);
+    }
+    if (!arrival.seat) {
+      // A guest can change emotes in the lobby and lose eligibility for the Yee row.
+      requeueLobbyVisit(entry, now);
+      return 'accepted';
+    }
+    state.pages.auditorium.roster.push(arrival);
+    changed();
+    emit('auditorium', { t: 'walk', e: arrival, again: false, follow: wantFollow('auditorium') || voteFollow('auditorium', arrival.d?.data || ''), say: false });
+    return 'accepted';
+  }
+
+  function requeueLobbyVisit(entry, now) {
+    if (now - entry.last >= ARRIVAL_QUIET_MS) return;
+    const order = entry.arrivalOrder ?? nextArrivalOrder++;
+    arrivals.set(entry.key, { d: entry.d, seenAt: entry.last, say: false, order,
+      sitWith: entry.sitWith, lockedAvatar: entry.lockedAvatar, recoveredAvatar: entry.emote });
+    // Restore the signup position among the people who are still waiting.
+    for (const [key, guest] of [...arrivals]) {
+      if (guest.order <= order) continue;
+      arrivals.delete(key);
+      arrivals.set(key, guest);
+    }
+  }
+
+  function readyLobbyReport(now) {
+    const report = reports.lobby;
+    return report?.id === lead.lobby && report.roomReady && now - report.at < 10_000 ? report : null;
+  }
+
+  function recoverLobbyVisits(now) {
+    const report = readyLobbyReport(now);
+    if (!report || report.renderSleeping) return;
+    const walkers = new Map(report.chatters.map(guest => [String(guest.nick || '').toLowerCase(), guest.seed]));
+    for (const entry of [...state.pages.lobby.roster]) {
+      if (!entry.heldSeat) continue;
+      if (walkers.has(entry.key) && (walkers.get(entry.key) === undefined || walkers.get(entry.key) === entry.seed)) {
+        missingLobbyVisits.delete(entry.key);
+        continue;
+      }
+      if (!missingLobbyVisits.has(entry.key)) missingLobbyVisits.set(entry.key, now);
+      if (now - missingLobbyVisits.get(entry.key) < MISSING_LOBBY_VISIT_MS) continue;
+      removeEntry('lobby', entry.key, 'visit-lost');
+      if (!find('auditorium', entry.key)) requeueLobbyVisit(entry, now);
+    }
+  }
+
   // ---------- chat ----------
   const kickedAt = new Map();   // auditorium key -> when a Reeducate kicked them out (they stay out a minute)
-  function onMessage(d, { force = false, say = false, emote = null } = {}) {
+  function onMessage(d, { force = false, say = false, emote = null, admission = null } = {}) {
     const nick = String(d.nick || '').trim().slice(0, 25);
     const text = String(d.data || '');
     if (!nick || (!text && !force)) return;
     const key = nick.toLowerCase();
-    const own = messageEmotes(text, emoteNames()).filter((n) => !AVATAR_BLOCK.has(n));
+    const own = admission ? [] : messageEmotes(text, emoteNames()).filter((n) => !blockedAvatar(n));
     // the panel's "looks like" emote (owner, 11 Nov 2026) leads, as if it were the first emote of the message
-    if (emote && (emoteNames().has(emote) || LOCAL_EMOTES.has(emote)) && !AVATAR_BLOCK.has(emote)) { if (own.includes(emote)) own.splice(own.indexOf(emote), 1); own.unshift(emote); }
+    if (emote && (emoteNames().has(emote) || LOCAL_EMOTES.has(emote)) && !blockedAvatar(emote)) { if (own.includes(emote)) own.splice(own.indexOf(emote), 1); own.unshift(emote); }
     const before = lastEmotes.get(key) || [];
     if (own.length) remember(lastEmotes, key, [...new Set([...own, ...before])].slice(0, 4));
     if (!force && Array.isArray(d.features) && d.features.includes('moderator')) return;   // mods are jannies
-    const newcomer = rushing() && !force && !say;
+    const tag = state.settings.tag;
+    const commandEnabled = lobbyQueue && state.settings.joinCommand === true;
+    const walks = tag || !commandEnabled ? tagMatcher(tag) : () => false;
+    const cinemaSignup = commandEnabled && CINEMA_JOIN.test(text.trim());
+    const taggedSignup = lobbyQueue && !!tag && walks('', text);
+    // A seating preference cannot bypass signup or move an already seated guest.
+    const sitWith = text.trim().match(/(?:^|\s)!sitwith\s+@?([a-z0-9_]{1,25})(?=\s|$)/i)?.[1]?.toLowerCase();
+    const queuedGuest = arrivals.get(key);
+    if (lobbyQueue && !force && sitWith && sitWith !== key && queuedGuest) {
+      queuedGuest.sitWith = sitWith;
+      return;
+    }
+    if (!force && lobbyQueue && /^!sitwith(?:\s|$)/i.test(text.trim())) return;
+    const newcomer = !lobbyQueue && rushing() && !force && !say;
     if (newcomer && !find('auditorium', key) && !find('lobby', key)) { wait(key, d); return; }
-    const walks = tagMatcher(state.settings.tag);
     const returning = state.away?.some(a => a.key === key);
     if (returning) {
       state.away = state.away.filter(a => a.key !== key);
       kickedAt.delete(key);
       changed();
-    } else if (!force && !walks(nick, text)) return;
+    }
+    if (!force && !cinemaSignup && !walks(nick, text) &&
+        !(lobbyQueue ? (find('lobby', key) || find('auditorium', key)) : returning)) return;
+    const chosenAvatar = !force && (cinemaSignup || taggedSignup)
+      ? own.find(name => name !== 'MOPPING') : undefined;
     const slim = slimMsg({ ...d, nick }, text);
     const now = Date.now();
-    let held = null, walked = null;   // the new auditorium entry waiting for its lobby walker, and that walker
-    for (const page of ['auditorium', 'lobby']) {
+    let held = null, walked = null;
+    for (const page of admission ? ['lobby'] : ['auditorium', 'lobby']) {
       const P = state.pages[page];
       const e = find(page, key);
       // the MOPPING look (the cpMOP penguin) in the auditorium is a janny, like a mod's (owner, 16 Nov 2026): no seat,
       // in even when the hall is full, mopping instead of sitting (three-aud-life.js onModMessage)
       // (also on a line without an emote: MOPPING is still their look, so they stay a janny instead of taking a seat)
-      if (page === 'auditorium' && ((own[0] || (!e && before[0])) === 'MOPPING' || e?.emote === 'MOPPING')) {
+      if (page === 'auditorium' && (!lobbyQueue || e) && (((own[0] || (!e && before[0])) === 'MOPPING' && !e?.lockedAvatar) || e?.emote === 'MOPPING')) {
         forgetOut(key);
         if (e) removeEntry(page, key, 'panel');
         emit(page, { t: 'janny', nick, d: slim });
@@ -623,12 +833,26 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         e.d = slim;
         e.last = now;
         if (e.hold) { changed(); continue; }   // still in the lobby: the line goes with them when they come in
-        if (page === 'lobby' && own.length) { e.emote = own[0]; e.alt = [...new Set([...own.slice(1), ...e.alt])].slice(0, 4); }
+        if (page === 'lobby' && chosenAvatar) e.lockedAvatar = chosenAvatar;
+        if (page === 'lobby' && (e.lockedAvatar || own.length)) {
+          e.emote = e.lockedAvatar || own[0];
+          e.alt = [...new Set([...own, ...e.alt])].filter(name => name !== e.emote).slice(0, 4);
+        }
         if (page === 'lobby' && e.reeducated && PEPE_OF[e.emote]) e.emote = PEPE_OF[e.emote];   // reeducated stays reeducated
         emit(page, { t: 'walk', e, again: true, follow: false, say });
         // a seated / present chatter who talks about the vote: the director goes to them (every screen)
         if ((page === 'lobby' || (e.seat && !e.steppedOut)) && voteFollow(page, text)) emit(page, { t: 'follow', nick: e.nick });
         changed();
+        continue;
+      }
+      if (lobbyQueue && page === 'auditorium') continue;
+      if (lobbyQueue && find('auditorium', key)) continue;
+      if (page === 'lobby' && lobbyQueue && !admission) {
+        const queued = arrivals.get(key);
+        if (queued || ((force || intakeOpen) && arrivals.size < 512)) {
+          arrivals.set(key, { ...queued, d: slim, say, seenAt: now, order: queued?.order ?? nextArrivalOrder++,
+            sitWith: sitWith || queued?.sitWith, lockedAvatar: chosenAvatar || queued?.lockedAvatar });
+        }
         continue;
       }
       if (newcomer) continue;   // in one room already: the other one waits
@@ -643,24 +867,29 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         detour: r < 0.12 ? 'popcorn' : r < 0.17 ? 'bathroom' : null, seed: (Math.random() * 2 ** 32) >>> 0, at: now, last: now };
       if (page === 'lobby') {
         entry.place = null;
-        // a seat in the hall: screen door 1 (the corridor); nobody else goes in there
-        const hall = find('auditorium', key);
-        if (hall?.hold) { entry.roomIndex = HALL_DOOR; entry.hall = true; walked = entry; }
-        else if (entry.roomIndex % 3 === HALL_DOOR) entry.roomIndex = OTHER_DOORS[Math.floor(Math.random() * OTHER_DOORS.length)];
+        if (admission) {
+          entry.heldSeat = admission.seat;
+          entry.last = admission.seenAt;
+          entry.arrivalOrder = admission.order;
+          entry.sitWith = admission.sitWith;
+          entry.lockedAvatar = admission.lockedAvatar;
+          entry.emote = admission.emote ?? null;
+          entry.alt = alt.filter(name => name !== entry.emote).slice(0, 3);
+        } else if (!lobbyQueue) {
+          const hall = find('auditorium', key);
+          if (hall?.hold) { entry.roomIndex = HALL_DOOR; entry.hall = true; walked = entry; }
+          else if (entry.roomIndex % 3 === HALL_DOOR) entry.roomIndex = OTHER_DOORS[Math.floor(Math.random() * OTHER_DOORS.length)];
+        }
       }
       if (page === 'auditorium') {
-        const waiting = P.roster.filter((x) => !x.seat);
-        // a full queue drops whoever has been quiet longest (three-aud-life.js onMessage)
-        if (waiting.length >= AUD.MAX_QUEUE) {
-          const quiet = waiting.reduce((a, b) => (b.last < a.last ? b : a));
-          removeEntry(page, quiet.key, 'queue full');
+        admitAuditorium(entry);
+        if (entry.seat && subs.lobby.size && !find('lobby', key)) {
+          entry.hold = now + HALL_HOLD_MS;
+          held = entry;
+          changed();
+          continue;
         }
-        entry.seat = P.show.houseOut ? null : chooseSeat(entry, text);
-        // through the lobby first while a lobby screen can show the walk and they aren't in the lobby already
-        if (entry.seat && subs.lobby.size && !find('lobby', key)) { entry.hold = now + HALL_HOLD_MS; held = entry; }
-      }
-      P.roster.push(entry);
-      if (entry.hold) { changed(); continue; }
+      } else P.roster.push(entry);
       emit(page, { t: 'walk', e: entry, again: false, follow: wantFollow(page) || voteFollow(page, text), say });
       changed();
       if (page === 'lobby' && P.roster.length > LOBBY.HARD_CAP) {
@@ -693,6 +922,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   function purge(nick) {
     const key = String(nick || '').trim().toLowerCase();
     if (!key) return;
+    arrivals.delete(key);
+    bookings.delete(key);
     discussion.purge(key);
     late.delete(key);
     forgetOut(key);
@@ -716,10 +947,34 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     try { d = JSON.parse(raw.slice(sp + 1)); } catch { return; }
     if (!d || typeof d !== 'object') return;
     if (type === 'MSG') {
+      // The browser wakes a seated guest on any message, even one without the admission tag.
+      if (lobbyQueue && typeof d.nick === 'string' && typeof d.data === 'string' && d.data.trim()) {
+        const key = d.nick.trim().slice(0, 25).toLowerCase();
+        const now = Date.now();
+        const queued = arrivals.get(key);
+        if (queued && now - queued.seenAt >= ARRIVAL_QUIET_MS) arrivals.delete(key);
+        else if (queued) queued.seenAt = now;
+        const guest = find('auditorium', key) || find('lobby', key);
+        if (guest) guest.last = now;
+      }
       discussion.receive(d.nick,d.data);
       onMessage(d);
     }
     else purge(d.data);
+  }
+
+  function sleepingGuests(now) {
+    const report = reports.auditorium;
+    if (!report?.reportsSleep || report.id !== lead.auditorium || now - report.at > 10000) return null;
+    const sleepers = [];
+    for (const guest of report.chatters) {
+      const since = guest?.dozingSince;
+      if (!Number.isFinite(since) || since <= 0 || since > now) continue;
+      const entry = find('auditorium', String(guest.nick || '').toLowerCase());
+      if (!entry?.seat || entry.steppedOut || since <= Math.max(entry.at || 0, entry.last || 0)) continue;
+      sleepers.push({ key: entry.key, seconds: Math.floor((now - since) / 1000) });
+    }
+    return sleepers;
   }
 
   // ---------- control panel ----------
@@ -736,7 +991,10 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'every': { const v = num(c.value, 30, 1800); if (v != null) d.every = v; break; }
       case 'zoom': { const v = num(c.value, 1.2, 3); if (v != null) d.zoom = v; break; }
       case 'next': d.wantNext = true; break;
-      case 'cataclysm': setQuake(!!c.on); break;
+      case 'cataclysm': {
+        const error = typeof c.on === 'boolean' ? setQuake(c.on) : 'Choose Cataclysm or Repair.';
+        return error ? { error } : { ok: true };
+      }
       case 'cataclysm-hall': hallwayDown(); break;
       case 'wide':
         d.wantNext = false;
@@ -747,7 +1005,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'random': {
         const list = page === 'auditorium' ? P.roster.filter((e) => e.seat && !e.steppedOut && !e.hold) : P.roster;   // (hold: still in the lobby)
         const pick = list[Math.floor(Math.random() * list.length)];
-        if (pick) emit(page, { t: 'follow', nick: pick.nick });
+        if (pick) emit(page, { t: 'follow', nick: pick.nick, manual: true });
         break;
       }
       case 'remove': removeEntry(page, key, 'panel'); break;
@@ -760,10 +1018,16 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         break;
       }
       // the leading auditorium screen's usher kicked them, or a dozer went home (?leave=)
-      case 'kicked': removeEntry(page, key, c.why === 'home' ? 'home' : 'kicked'); break;
+      case 'kicked': {
+        // Only the walk that started this exit may give up its seat.
+        if (lobbyQueue && (!Number.isInteger(c.seed) || find(page,key)?.seed !== c.seed)) return;
+        removeEntry(page, key, c.why === 'home' ? 'home' : 'kicked');
+        break;
+      }
       // a lobby screen saw them leave on their own (in through a door, home, on the bus, run over): the room forgets
       // them so a reload doesn't bring them back; the other screens let their own walker finish the exit
       case 'left':
+        if (lobbyQueue && page === 'lobby') return finishLobbyVisit(key, c);
         if (c.seed == null || find(page,key)?.seed === c.seed) {
           removeEntry(page, key, 'left');
           if (page === 'lobby') hallFromLobby(key, Number.isInteger(c.door) ? c.door : undefined);
@@ -804,7 +1068,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         const cur = page === 'auditorium' && e.seat ? seatOf(e.seat) : null;
         if (cur && cur.ri === 0) {
           const roster = state.pages.auditorium.roster;
-          const taken = new Set(roster.map((x) => x.seat).filter(Boolean));
+          const taken = takenSeatIds();
           const all = getSeats() || [];
           const dist = (x) => Math.abs(x.u - cur.u) + Math.abs(x.ri - cur.ri) * 1.5;
           const free = all.filter((x) => x.ri !== 0 && !taken.has(x.id)).sort((a, b) => dist(a) - dist(b));
@@ -830,12 +1094,79 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         break;
       }
       case 'peek': if (page === 'lobby') peek(typeof c.spot === 'string' ? c.spot : 'any'); break;   // (test hook too)   // (no panel button: a test hook, /ctl/cmd {cmd: 'gag'})
+      case 'kickSleepers': {
+        if (!lobbyQueue || page !== 'auditorium') return;
+        const { seconds } = c;
+        if (!Number.isInteger(seconds) || seconds < 0 || seconds > 86400) return { error: 'Enter a whole number of seconds from 0 to 86400.' };
+        const sleepers = sleepingGuests(Date.now());
+        if (!sleepers) return { error: 'Waiting for a current auditorium report. Open or refresh Auditorium, then try again.' };
+        let removed = 0;
+        for (const guest of sleepers) {
+          if (guest.seconds >= seconds && removeEntry(page, guest.key, 'home')) removed++;
+        }
+        const expired = pruneArrivals(Date.now());
+        if (c.openArrivals === true) command({ cmd: 'lobbyQueue', page: 'lobby', target: 'entrance', on: true });
+        return { removed, expired, arrivalsOpened: c.openArrivals === true };
+      }
+      case 'lobbyQueue':
+        if (!lobbyQueue || page !== 'lobby') return;
+        if (c.target === 'refill') {
+          if (c.minutes !== null && (!Number.isInteger(c.minutes) || c.minutes < 1 || c.minutes > 1440)) return {error:'Choose 1–1440 minutes.'};
+          refillMinutes = c.minutes;
+          return queueStatus();
+        }
+        if (c.target === 'reserve') {
+          if (!/^[a-z0-9_-]{1,25}$/.test(key)) return {error:'Enter a DGG username.'};
+          if (!c.seat) bookings.delete(key);
+          else {
+            if (find('lobby',key) || find('auditorium',key)) return {error:'That guest is already inside.'};
+            const seat = seatOf(c.seat);
+            if (!seat || !seat.ri || takenSeatIds().has(c.seat)) return {error:'Choose a free regular seat.'};
+            bookings.set(key,c.seat);
+          }
+          return queueStatus();
+        }
+        if (c.target === 'clear') {
+          const cleared = arrivals.size;
+          arrivals.clear();
+          nextEntrance = 0;
+          burstLeft = 0;
+          return { ...queueStatus(), cleared };
+        }
+        if (c.target === 'pace' && typeof c.on === 'boolean') setFastFill(c.on);
+        else if (c.target === 'overlay' && typeof c.on === 'boolean') {
+          state.settings.joinOverlay = c.on;
+          changed();
+        } else if (c.target === 'intake' && typeof c.on === 'boolean') intakeOpen = c.on;
+        else if (c.target === 'entrance' && typeof c.on === 'boolean') {
+          if (c.on && typeof c.fastFill === 'boolean') setFastFill(c.fastFill);
+          if (entranceOpen !== c.on) { nextEntrance = 0; burstLeft = 0; }
+          entranceOpen = c.on;
+        } else return;
+        if (c.target !== 'pace') publishJoinInfo();
+        return queueStatus();
       case 'reset':
+        if (page === 'lobby' && lobbyQueue) {
+          arrivals.clear(); missingLobbyVisits.clear();
+          intakeOpen = true; entranceOpen = false; nextEntrance = 0; burstLeft = 0;
+          publishJoinInfo();
+        }
         if (page === 'auditorium') delete P.out;
         P.roster = [];
-        if (page === 'auditorium') { HouseNotice.apply(P.show, {withdraw:true}); P.show.houseOut = false; P.show.fullAt = 0; P.show.intermissionUntil = 0; emitShow(); }
+        if (page === 'auditorium') {
+          if (lobbyQueue) {
+            showResetAt = Date.now();
+            P.show = freshShow();
+            discussion.close();
+          } else {
+            HouseNotice.apply(P.show, {withdraw:true});
+            P.show.houseOut = false; P.show.fullAt = 0; P.show.intermissionUntil = 0;
+            emitShow();
+          }
+        }
         d.wantNext = false;
         emit(page, { t: 'clear' });
+        if (lobbyQueue && page === 'auditorium') emit(page, snapshot(page));
         log(`room: ${page} cleared from the panel`);
         break;
       case 'say':
@@ -848,7 +1179,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         // the panel's "Yee to the front" (owner, 11 Nov 2026): every seated chatter wearing a Yee emote who is not in
         // the front row gets the free front seat nearest to theirs; the screens walk them there (seat event, move)
         if (page !== 'auditorium') break;
-        const taken = new Set(P.roster.map((x) => x.seat).filter(Boolean));
+        const taken = takenSeatIds();
         const front = (getSeats() || []).filter((s) => s.ri === 0 && !taken.has(s.id));
         let moved = 0;
         for (const e of P.roster) {
@@ -864,10 +1195,14 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         break;
       }
       case 'who': {
-        const tag = c.value === 'everyone' ? null : String(c.nick || '').trim().replace(/^@/, '').slice(0, 25);
-        if (c.value !== 'everyone' && !/^[A-Za-z0-9_]{1,25}$/.test(tag)) break;
-        Object.assign(state.settings, { tag, fromPanel: true });
-        log(`room: who walks in: ${tag ? `tags ${tag}` : 'everyone'} (panel)`);
+        const commandOnly = lobbyQueue && c.value === 'cinema';
+        const needsTag = c.value !== 'everyone' && !commandOnly;
+        const tag = needsTag ? String(c.nick || '').trim().replace(/^@/, '').slice(0, 25) : null;
+        if (needsTag && !/^[A-Za-z0-9_]{1,25}$/.test(tag)) break;
+        const joinCommand = commandOnly || (lobbyQueue && c.value === 'tag-or-cinema');
+        Object.assign(state.settings, { tag, fromPanel: true, joinCommand });
+        publishJoinInfo();
+        log(`room: who walks in: ${tag ? `tags ${tag}${joinCommand ? ' or !cinema' : ''}` : joinCommand ? '!cinema' : 'everyone'} (panel)`);
         break;
       }
       default:
@@ -929,7 +1264,8 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   function screenState(st) {
     const page = st.page === 'auditorium' ? 'auditorium' : 'lobby';
     if (!st || st.id !== lead[page] || !Array.isArray(st.chatters)) return;
-    reports[page] = { at: Date.now(), chatters: st.chatters };
+    reports[page] = { id: st.id, at: Date.now(), chatters: st.chatters, reportsSleep: st.reportsSleep === true, special: st.agents?.active === true,
+      roomReady: st.roomReady === true, renderSleeping: st.renderSleeping === true };
     if (page === 'lobby') {
       const places = new Map(st.chatters.map((c) => [String(c.nick || '').toLowerCase(), c.status]));
       for (const e of state.pages.lobby.roster) {
@@ -937,7 +1273,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         if (p && p !== e.place) { e.place = p; dirty = true; }
       }
       if (dirty) changed();
-    } else if (st.preshow && typeof st.preshow === 'object') {
+    } else if (st.preshow && typeof st.preshow === 'object' && (!lobbyQueue || st.ts >= showResetAt)) {
       // automatic phases (download progress) happen in the page; the room keeps what the leading screen shows
       const s = state.pages.auditorium.show;
       const p = st.preshow;
@@ -963,6 +1299,181 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     changed();
   }
 
+  // Arrivals stay off-screen until a compatible seat can be held for the walk through the lobby.
+  function pruneArrivals(now) {
+    let expired = 0;
+    for (const [key, guest] of arrivals) {
+      if (now - guest.seenAt < ARRIVAL_QUIET_MS) continue;
+      arrivals.delete(key);
+      expired++;
+    }
+    return expired;
+  }
+
+  function setFastFill(on) {
+    if (fastFill === on) return;
+    fastFill = on;
+    if (on) nextEntrance = Math.min(nextEntrance, Date.now() + 600);
+    for (const page of PAGES) emit(page, { t: 'fillPace', fastFill });
+  }
+  function arrivalBurst(count) {
+    const pressure = Math.min(1, Math.log(Math.max(1, count)) / Math.log(150));
+    const group = 1 + Math.floor(4 * pressure ** 1.6);
+    return { pressure, burst: Math.min(count, burstLeft || group) };
+  }
+  function yeeHasPriority(free, regularFree, burst) {
+    return free.length > regularFree && regularFree <= burst;
+  }
+  function eligibleArrival(key, guest, now) {
+    return now - guest.seenAt < ARRIVAL_QUIET_MS && !find('lobby', key) && !find('auditorium', key);
+  }
+  function admissionReason() {
+    if (!arrivals.size) return '';
+    if (rushing()) return 'Waiting for the exit to clear';
+    if (quake()) return 'Waiting for the cinema repair';
+    if (!entranceOpen) return 'Arrivals paused';
+    const screen = readyLobbyReport(Date.now());
+    if (!screen || screen.renderSleeping || !can('lobby','handoff')) return 'Waiting for active lobby';
+    if (state.pages.auditorium.show.houseOut) return 'Everyone leaves is on';
+    if (crowdEvery()>1 || state.pages.lobby.roster.length >= LOBBY.CAP) return 'Lobby at its crowd limit';
+    const seats = getSeats();
+    if (!seats?.length) return 'Waiting for seat layout';
+    if ([...bookings.keys()].some(key=>arrivals.has(key))) return '';
+    const taken = takenSeatIds();
+    const free = seats.filter(s=>!taken.has(s.id));
+    if (!free.length) return 'All seats assigned or held';
+    if (free.every(s=>!s.ri) && ![...arrivals].some(([key, guest])=>YEE_EMOTES.has(arrivalAvatar(key, guest)))) return 'Only restricted front seats left';
+    return '';
+  }
+  function currentHall(now) {
+    const r = reports.auditorium;
+    return r && r.id === lead.auditorium && now-r.at < 10000 ? r : null;
+  }
+  function showBusy(now) {
+    return currentHall(now)?.special || specialActive();
+  }
+  function traffic(now) {
+    const report = currentHall(now);
+    if (!report) return null;
+    // Exiting walkers can still be visible after the server released their seats.
+    const counts = { walking:0, leaving:0, away:0, waiting:0 };
+    for (const c of report.chatters) {
+      if (Object.hasOwn(counts,c.movement)) counts[c.movement]++;
+    }
+    return counts;
+  }
+  // everyone inside, for the panel's guest search: [nick, room, where]
+  function guestList(now) {
+    const guests = [];
+    for (const page of PAGES) {
+      const r = reports[page];
+      const live = r && r.id === lead[page] && now-r.at<10000;
+      const statuses = new Map(live ? r.chatters.map(c=>[String(c.nick).toLowerCase(),c.status]) : []);
+      for (const e of state.pages[page].roster) guests.push([e.nick,page,statuses.get(e.key) || (live?'Pending':'No report')]);
+    }
+    return guests;
+  }
+  function audience(now) {
+    const guests = [...arrivals.values()].map(g=>[g.d.nick,'queue','Waiting']).concat(guestList(now));
+    const taken = takenSeatIds();
+    const labels={}, positions=new Map();
+    const seats = getSeats() || [];
+    for(const seat of seats){
+      if(!seat.ri)continue;
+      const block=seat.row+' · '+seat.block;
+      positions.set(block,(positions.get(block)||0)+1);
+      labels[seat.id]=block+' · seat '+positions.get(block);
+    }
+    const free = seats.filter(s => !taken.has(s.id));
+    const regular = free.filter(s => s.ri !== 0);
+    const yeePriority = yeeHasPriority(free, regular.length, arrivalBurst(arrivals.size).burst) &&
+      [...arrivals].some(([key, guest]) => !bookings.has(key) &&
+        YEE_EMOTES.has(arrivalAvatar(key, guest)) && eligibleArrival(key, guest, now));
+    return {guests, labels, yeePriority,
+      traffic:traffic(now), refillPaused:!!refillMinutes && showBusy(now),
+      reason:admissionReason(), bookings:[...bookings], refillMinutes,
+      seats:regular.map(s=>s.id)};
+  }
+  const queueStatus = () => ({ waiting: arrivals.size, intakeOpen, entranceOpen, fastFill,
+    joinOverlay: state.settings.joinOverlay === true, lobbyConnected: can('lobby', 'handoff') });
+  function admitNext() {
+    if (!lobbyQueue || rushing() || quake() || !entranceOpen || !arrivals.size || !can('lobby', 'handoff')) return;
+    const now = Date.now();
+    const report = readyLobbyReport(now);
+    if (!report || report.renderSleeping || !subs.lobby.get(lead.lobby)?.caps.has('handoff')) return;
+    if (now < nextEntrance || crowdEvery() > 1 || state.pages.lobby.roster.length >= LOBBY.CAP) return;
+    if (state.pages.auditorium.show.houseOut) return;
+    const seats = getSeats();
+    if (!seats?.length) return;
+    const taken = takenSeatIds();
+    const free = seats.filter(seat => !taken.has(seat.id));
+    // Replace at most one compatible sleeper per interval, only with live demand.
+    if (refillMinutes && !showBusy(now) && now-lastRefill >= 15000 && !free.some(s=>s.ri) &&
+        ![...bookings.keys()].some(key=>arrivals.has(key)) &&
+        [...arrivals].some(([key,g])=>now-g.seenAt < ARRIVAL_QUIET_MS && !find('lobby',key) && !find('auditorium',key)) &&
+        !(free.length && [...arrivals].some(([key, guest])=>YEE_EMOTES.has(arrivalAvatar(key, guest)))) &&
+        !state.pages.auditorium.roster.some(e=>!e.seat)) {
+      lastRefill = now;
+      const victim = sleepingGuests(now)?.filter(g=>g.seconds>=refillMinutes*60 &&
+        seatOf(find('auditorium',g.key)?.seat)?.ri).sort((a,b)=>b.seconds-a.seconds)[0];
+      if (victim && removeEntry('auditorium',victim.key,'home')) return;
+    }
+    if (!free.length && !bookings.size) return;
+    const { pressure, burst } = arrivalBurst(arrivals.size);
+    const regularFree = free.filter(seat => seat.ri !== 0).length;
+    const prioritizeYee = yeeHasPriority(free, regularFree, burst);
+    let next = null;
+    for (const [key, guest] of arrivals) {
+      if (!eligibleArrival(key, guest, now)) {
+        arrivals.delete(key);
+        continue;
+      }
+      const emote = arrivalAvatar(key, guest);
+      const yee = YEE_EMOTES.has(emote);
+      const reserved = bookings.get(key);
+      if (!reserved && (!free.length || (!regularFree && !yee))) continue;
+      const priority = prioritizeYee && yee && !reserved;
+      if (!next || priority) next = { key, guest, emote, reserved };
+      if (!prioritizeYee || priority) break;
+    }
+    if (!next) return;
+    const { key, guest, emote, reserved } = next;
+    const seat = reserved || chooseSeat({ emote, sitWith: guest.sitWith }, guest.d.data, taken);
+    if (!seat) return;
+    bookings.delete(key);
+    arrivals.delete(key);
+    onMessage(guest.d, { force: true, admission: { ...guest, seat, emote }, say: guest.say });
+    // Increase pacing smoothly as the queue builds, but cap each burst at five.
+    burstLeft = burst - 1;
+    const delay = burstLeft ? 1450 - 800 * pressure : 5400 - 3000 * pressure;
+    // Ease admission while an actual line is waiting at the auditorium door.
+    // Keep making progress even when a guest is stuck waiting for a seat.
+    const pacing = (traffic(now)?.waiting || 0) >= 4 ? 2 : 1;
+    nextEntrance = now + pacing * delay * rand(0.85, 1.15) * (fastFill ? 0.55 : 1);
+  }
+  function arrivalPreview() {
+    const guests = [];
+    for (const [key, guest] of arrivals) {
+      const emote = arrivalAvatar(key, guest);
+      const alt = (lastEmotes.get(key) || []).filter(name => name !== emote);
+      guests.push({ nick: guest.d.nick, emote, alt });
+      if (guests.length === 12) break;
+    }
+    return guests;
+  }
+
+  const arrivalTimer = lobbyQueue ? setInterval(() => {
+    if (can('lobby', 'avatarpreload')) {
+      const guests = arrivalPreview();
+      const signature = JSON.stringify(guests);
+      if (signature !== lastArrivalPreview) {
+        lastArrivalPreview = signature;
+        emit('lobby', { t: 'arrivalPreview', guests });
+      }
+    }
+    admitNext();
+  }, 100) : null;
+  arrivalTimer?.unref();
   // once a second: queued chatters quiet for 10 min leave the queue, as in the page
   const watching = () => subs.lobby.size + subs.auditorium.size > 0;
   // the last moment somebody watched, kept in the file: a PC that was off all night counts as unwatched too
@@ -984,6 +1495,12 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     trimAway();
     checkIdle();
     const A = state.pages.auditorium;
+    if (lobbyQueue) {
+      const now = Date.now();
+      pruneArrivals(now);
+      recoverLobbyVisits(now);
+      if (state.settings.joinOverlay) publishJoinInfo();
+    }
     checkFull();
     if (!rushing()) {
       if (refill) { refill = false; seatQueue(1); }
@@ -999,7 +1516,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       else if (!find('lobby', e.key)?.hall) letIn(e, 'lobby walker gone');
       else if (Date.now() > e.hold) letIn(e, 'took too long');
     }
-    if (!subs.lobby.size) {
+    if (!lobbyQueue && !subs.lobby.size) {
       for (const e of [...state.pages.lobby.roster]) {
         if (Date.now() - Math.max(e.last || 0, e.at || 0) > LOBBY_STALE_MS) removeEntry('lobby', e.key, 'left');
       }
@@ -1007,20 +1524,30 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }, 1000);
   timer.unref?.();
 
-  function summary(withQuestions = false) {
+  function summary(withQuestions = false, withSleepers = withQuestions) {
     const A = state.pages.auditorium;
-    return { tag: state.settings.tag || null, fromPanel: !!state.settings.fromPanel, cataclysm: quake(), asleep: !!state.asleep,
-      lobby: { people: state.pages.lobby.roster.length, screens: subs.lobby.size },
-      auditorium: { seated: A.roster.filter((e) => e.seat).length, incoming: A.roster.filter((e) => e.hold).length, held: A.roster.filter(e => e.seat && e.steppedOut).length, waiting: A.roster.filter((e) => !e.seat).length,
-        seats: getSeats()?.length || 0, screens: subs.auditorium.size, show: publicShow(),
-        ...(withQuestions ? {questionDesk:discussion.panel(A.show)} : {}) } };
+    const capacity = getSeats()?.length || 0;
+    const reserved = A.roster.filter(e => e.seat);
+    const full = capacity > 0 && reserved.length >= capacity;
+    const report = reports.auditorium;
+    const seated = report && report.id === lead.auditorium && Date.now() - report.at < 10000
+      ? new Set(report.chatters.filter(c => typeof c.status === 'string' && c.status.startsWith('seat ')).map(c => String(c.nick).toLowerCase()))
+      : null;
+    const arrivalsSettled = full && !!seated && reserved.every(e => e.steppedOut || seated.has(e.key));
+    return { cataclysm: quake(), asleep: !!state.asleep, idleResetMs: idleMs, tag: state.settings.tag || null, joinCommand: state.settings.joinCommand === true, fromPanel: !!state.settings.fromPanel, queueOn: lobbyQueue,
+      lobby: { people: state.pages.lobby.roster.length, screens: subs.lobby.size, ...(lobbyQueue ? { queue: queueStatus() } : {}) },
+      auditorium: { incoming: A.roster.filter(e => e.hold).length, seated: reserved.length, held: reserved.filter(e => e.steppedOut).length, waiting: A.roster.length - reserved.length,
+        seats: capacity, full, arrivalsSettled, screens: subs.auditorium.size, show: publicShow(),
+        ...(withQuestions ? { questionDesk: discussion.panel(A.show) } : {}),
+        ...(withSleepers && !lobbyQueue ? { guests: guestList(Date.now()) } : {}),
+        ...(withSleepers && lobbyQueue ? { audience: audience(Date.now()), sitting: seated ? reserved.filter(e=>seated.has(e.key)).length : null, sleepAges: sleepingGuests(Date.now())?.map(guest => guest.seconds) ?? null } : {}) } };
   }
 
   return {
     chatFrame: (frame) => { if (!state.asleep || watching()) chatFrame(frame); }, command, startOver, depart, rush, screenState, subscribe, snapshot, summary,
     discussionAction: c => c.page==='auditorium' ? discussion.act(c,state.pages.auditorium.show) : 'Choose the auditorium.',
     flush: () => { dirty = true; save(); },
-    close: () => { clearInterval(timer); save(); },
+    close: () => { clearInterval(timer); clearInterval(arrivalTimer); save(); },
     state,   // for checks
   };
 }

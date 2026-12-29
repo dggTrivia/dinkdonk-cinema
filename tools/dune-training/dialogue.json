@@ -1,0 +1,81 @@
+[
+  {
+    "time": 17.5,
+    "duration": 3.0,
+    "role": "Instructor",
+    "text": "Leave your hurry at the door."
+  },
+  {
+    "time": 21.0,
+    "duration": 2.6,
+    "role": "Trainee",
+    "text": "I thought speed was the point."
+  },
+  {
+    "time": 24.4,
+    "duration": 2.9,
+    "role": "Instructor",
+    "text": "Choose your blade."
+  },
+  {
+    "time": 34.0,
+    "duration": 2.7,
+    "role": "Trainee",
+    "text": "It throws the blade right back."
+  },
+  {
+    "time": 39.8,
+    "duration": 3.2,
+    "role": "Instructor",
+    "text": "Watch the field. Give it time to yield."
+  },
+  {
+    "time": 43.2,
+    "duration": 1.65,
+    "role": "Trainee",
+    "text": "Old man."
+  },
+  {
+    "time": 49.7,
+    "duration": 2.6,
+    "role": "Instructor",
+    "text": "You felt that through both fields."
+  },
+  {
+    "time": 53,
+    "duration": 2.7,
+    "role": "Trainee",
+    "text": "The light changes before I notice the blade."
+  },
+  {
+    "time": 56.2,
+    "duration": 2.8,
+    "role": "Instructor",
+    "text": "Keep your eyes on the light this time."
+  },
+  {
+    "time": 60.6,
+    "duration": 3.9,
+    "role": "Instructor",
+    "text": "The slow blade penetrates the shield.",
+    "highlight": true
+  },
+  {
+    "time": 65.2,
+    "duration": 2.5,
+    "role": "Trainee",
+    "text": "I saw the red that time."
+  },
+  {
+    "time": 68.8,
+    "duration": 2.5,
+    "role": "Trainee",
+    "text": "So speed gets me nowhere."
+  },
+  {
+    "time": 72.1,
+    "duration": 3.0,
+    "role": "Instructor",
+    "text": "It gets you back before the trailers."
+  }
+]
