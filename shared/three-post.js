@@ -25,8 +25,38 @@ export function roomPass(renderer,agx=null,lights=null){
   // broke). Drawn as one transparent sheet it blended its own inner layers and the walkers, drawn after the room, sat on
   // top of it. Now it renders solid into its own target, is mixed over the room at its fade level here, and its depth
   // goes to the crowd, which dims walkers behind it by the same amount (draw.ghost).
-  const ghostRT=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1920,1080)});
+  const ghostRT=new T.WebGLRenderTarget(1920,1080,{type:T.HalfFloatType,samples:0,depthTexture:new T.DepthTexture(1920,1080)});
   const comb=buffer();
+  // Its own 4x surfaces took 170 MB of graphics memory from the first zoom on, for good. By the time the marquee is drawn
+  // the room has been resolved and its 4x surfaces are free until the next frame, so they are lent to it: the same
+  // picture (perf, 28 Dec 2026; ?lend=0 = its own). During the cataclysm the room's depth has another format: its own then.
+  let lending=query.get('lend')!=='0',lent=null;
+  // (the graphics card keeps a deleted surface as long as a framebuffer holds it: let go together with the room)
+  hdr.addEventListener('dispose',()=>{if(lent){lent=null;ghostRT.dispose();}});
+  function lend(){
+    const own=!lending||hdr.stencilBuffer,gl=renderer.getContext(),of=renderer.properties;
+    if(own){
+      if(lent||ghostRT.samples!==4){ghostRT.dispose();ghostRT.samples=4;lent=null;}
+      return;
+    }
+    const room=of.get(hdr);
+    if(!room.__webglColorRenderbuffer?.[0]||!room.__webglDepthRenderbuffer){lending=false;lend();return;}   // (some mobile browsers smooth without them)
+    if(lent&&lent.color===room.__webglColorRenderbuffer[0]&&lent.depth===room.__webglDepthRenderbuffer&&
+      lent.frame&&of.get(ghostRT).__webglMultisampledFramebuffer===lent.frame)return;
+    ghostRT.dispose();ghostRT.samples=0;
+    renderer.initRenderTarget(ghostRT);
+    const frame=gl.createFramebuffer(),color=room.__webglColorRenderbuffer[0],depth=room.__webglDepthRenderbuffer;
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+    const fits=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!fits){gl.deleteFramebuffer(frame);lending=false;lend();return;}
+    // (three.js deletes the framebuffer with the target. The surfaces stay the room's: it never hears of them.)
+    of.get(ghostRT).__webglMultisampledFramebuffer=frame;
+    ghostRT.samples=4;
+    lent={frame,color,depth};
+  }
   const ghostMix=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{scene:{value:hdr.texture},sceneDepth:{value:hdr.depthTexture},ghost:{value:ghostRT.texture},ghostDepth:{value:ghostRT.depthTexture},amount:{value:0}},
    vertexShader:`varying vec2 coord;
@@ -57,7 +87,7 @@ export function roomPass(renderer,agx=null,lights=null){
      vec4 sampleHDR=textureLod(image,coord+k*stepUV,0.);
      vec3 c=sampleHDR.rgb;
      if(!threshold)return c;
-     if(isnan(c.r+c.g+c.b)||isinf(c.r+c.g+c.b))return vec3(0.);
+     float s=c.r+c.g+c.b;if(!(s>-1.&&s<6.e4))return vec3(0.);   // (no number, or endless: isnan() and isinf() doubled the cost of every pass)
      // Both compositor lobes start from the linear image, before exposure.
      float peak=max(c.r,max(c.g,c.b));
      float bloom=.48*smoothstep(1.45,3.,peak);
@@ -69,8 +99,61 @@ export function roomPass(renderer,agx=null,lights=null){
      gl_FragColor=vec4(color,1.);
     }`
   });
-  glare.add(new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial));
+  const sheet=new T.Mesh(new T.PlaneGeometry(2,2),blurMaterial);
+  glare.add(sheet);
+  // Two of these blurs along the same axis, one tap spacing twice the other's, are one blur of 13 taps, and what runs across
+  // can be done before what runs down. So six passes instead of twelve: each costs its memory traffic, hardly its taps
+  // (perf, 28 Dec 2026; ?glow=12 = as before). In a strip along the edge of the picture the second blur used to look at the
+  // blurred edge again, so there the two are still worked out one inside the other.
+  const five=[.0625,.25,.375,.25,.0625],weights=Array(7).fill(0);
+  five.forEach((a,i)=>five.forEach((b,j)=>{const at=i-2+2*(j-2);if(at>=0)weights[at]+=a*b;}));
+  const f=x=>x.toFixed(10);
+  const longBlur=(tap,sum)=>new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
+   uniforms:{image:{value:null},stepUV:{value:new T.Vector2()},pixel:{value:0}},vertexShader:blurMaterial.vertexShader,
+   fragmentShader:`varying vec2 coord;
+    uniform sampler2D image;
+    uniform vec2 stepUV;
+    uniform float pixel;   // of the picture this is drawn into, along the blur
+    ${tap}
+    void main(){
+     float along=stepUV.x>0.?coord.x:coord.y,reach=6.*(stepUV.x+stepUV.y);
+     if(min(along,1.-along)>reach){gl_FragColor=vec4(${sum},1.);return;}
+     float five[5]=float[5](${five.map(f)});
+     vec3 color=vec3(0.);
+     vec2 inside=sign(stepUV)*pixel*.5;
+     for(int j=0;j<5;j++){
+      vec2 at=clamp(coord+float(2*j-4)*stepUV,inside,1.-inside);
+      for(int i=0;i<5;i++)color+=five[i]*five[j]*look(at+float(i-2)*stepUV);
+     }
+     gl_FragColor=vec4(color,1.);
+    }`});
+  const all=weights.slice(1).map((w,i)=>`+${f(w)}*(look(coord+${i+1}.*stepUV)+look(coord-${i+1}.*stepUV))`).join('');
+  const bright=blurMaterial.fragmentShader;
+  const first=longBlur('vec3 look(vec2 at){'+bright.slice(bright.indexOf('vec4 sampleHDR'),bright.indexOf('void main')).replace('coord+k*stepUV','at').replace('if(!threshold)return c;',''),
+    `${f(weights[0])}*look(coord)${all}`);
+  const plain='vec3 look(vec2 at){return textureLod(image,at,0.).rgb;}';
+  const spread=longBlur(plain,`${f(weights[0])}*look(coord)${all}`);
+  // spacing 1: the texels lie side by side, so one filtered look takes two of them
+  const beside=longBlur(plain,`${f(weights[0])}*look(coord)`+[1,3,5].map(i=>{const w=weights[i]+weights[i+1],at=f(i+weights[i+1]/w);
+    return `+${f(w)}*(look(coord+${at}*stepUV)+look(coord-${at}*stepUV))`;}).join(''));
+  let longGlow=query.get('glow')!=='12';
+  function pass(material,image,x,y,to){
+    sheet.material=material;
+    material.uniforms.image.value=image.texture||image;
+    material.uniforms.stepUV.value.set(x,y);
+    material.uniforms.pixel.value=x?1/to.width:1/to.height;
+    renderer.setRenderTarget(to);renderer.render(glare,flat);
+  }
   function blur(){
+    if(!longGlow||!halfGlow){blurTwelve();return;}
+    const {width:w,height:h}=hdr,hw=Math.max(1,w>>1),hh=Math.max(1,h>>1);
+    core.setSize(w,h);ping.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
+    pass(first,source,1/w,0,ping);pass(beside,ping,0,1/h,core);       // radii 1 and 2
+    pass(spread,core,4/w,0,pingH);pass(spread,pingH,0,4/h,pong);      // 4 and 8
+    pass(spread,pong,16/w,0,pingH);pass(spread,pingH,0,16/h,pong);    // 16 and 32
+  }
+  function blurTwelve(){
+    sheet.material=blurMaterial;
     const {width:w,height:h}=hdr;
     const hw=halfGlow?Math.max(1,w>>1):w,hh=halfGlow?Math.max(1,h>>1):h;
     core.setSize(w,h);ping.setSize(w,h);pongF.setSize(w,h);pingH.setSize(hw,hh);pong.setSize(hw,hh);
@@ -182,7 +265,8 @@ export function roomPass(renderer,agx=null,lights=null){
     float wall=resolvePanels(p,moving);
     if(dot(n,n)<1.e-14||length(p)>200.)return color;
     float radius=clamp(.38/max(.0001,length(dx)),3.,48.);
-    if(wall<=0.)return color*contact(p,normalize(n),radius);
+    // (nothing to darken where the picture is black: half of the auditorium)
+    if(wall<=0.)return max(color.r,max(color.g,color.b))<=0.?color:color*contact(p,normalize(n),radius);
     // Keep a constant shadow footprint on the plane while moving.
     vec3 face=vec3(viewToHall[0].x,viewToHall[1].x,viewToHall[2].x);
     float px=2.*inv[0][0]*(inv[2][3]==0.?1.:-p.z)/float(textureSize(src,0).x);
@@ -196,7 +280,8 @@ export function roomPass(renderer,agx=null,lights=null){
    }
    // One pixel that is no number (or endless) makes a whole block of a coarser level so: a white or black square of 64 pixels
    // for a frame on the flight past the fire (seen 24 and 25 Dec 2026). Such a block simply gives no glow.
-   vec3 sound(vec3 c){float s=c.r+c.g+c.b;return isnan(s)||isinf(s)||s>6.e4?vec3(0.):c;}
+   // (A comparison is false for what is no number. isnan() and isinf() cost the auditorium .25 ms a frame.)
+   vec3 sound(vec3 c){float s=c.r+c.g+c.b;return s>-1.&&s<6.e4?c:vec3(0.);}
    vec3 gather(float level){
     vec3 c=sound(textureLod(src,coord,level).rgb);
     return c*smoothstep(.04,.40,max(c.r,max(c.g,c.b)));
@@ -381,6 +466,7 @@ export function roomPass(renderer,agx=null,lights=null){
     draw.ghost=null;
     if(ghost){
       ghostRT.setSize(hdr.width,hdr.height);comb.setSize(hdr.width,hdr.height);
+      lend();
       ghost.root.visible=true;ghost.isolate(true);ghost.solid(true);
       renderer.setRenderTarget(ghostRT);renderer.clear();
       try{renderer.render(scene,camera);}
@@ -502,6 +588,8 @@ export function roomPass(renderer,agx=null,lights=null){
     try{return renderer.compileAsync(ghostScene,flat);}
     finally{renderer.setRenderTarget(target);}
   };
+  draw.lend=on=>{lending=on;};   // (for comparing)
+  draw.longGlow=on=>{longGlow=on;};
   // Weather tests the actual visible room surface at each covered pixel.
   draw.roomDepth=hdr.depthTexture;
   return draw;

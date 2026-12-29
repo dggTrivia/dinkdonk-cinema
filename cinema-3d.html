@@ -8630,7 +8630,8 @@ void main() {
   }
   window.__cityView = () => ({ on: CITY, z: +cam.z.toFixed(3), target: CITY_Z });
   let MQ_FADE = q.get('mqfade') === '0' ? 0 : q.has('mqfade') ? clamp(Number(q.get('mqfade')) || 0.75, 0, 1) : 0.75;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = { matches: false };   // (kept: asking the query makes the browser finish pending style work first; perf, 28 Dec 2026)
+  { const asked = matchMedia('(prefers-reduced-motion: reduce)'); reducedMotion.matches = asked.matches; asked.addEventListener('change', () => { reducedMotion.matches = asked.matches; }); }
   function stepCamera(dt) {
     const now = performance.now();
     // Keep the lobby wide under the route so A1 hands back to the same

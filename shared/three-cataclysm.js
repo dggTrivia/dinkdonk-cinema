@@ -149,7 +149,7 @@ export const hallShader=`
  float hallSolid(vec3 p){
    vec3 q=(p-${v3(VOLUME.at)})/${v3(VOLUME.size)};
    if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 0.;
-   return dot(texture(quakeVol,q),quakeSolid);
+   return dot(textureLod(quakeVol,q,0.),quakeSolid);   // (textureLod: a plain look keeps the card from skipping all this while nothing happens: 3.4 ms a frame, 28 Dec 2026)
  }
  // how much gets through from p towards a light, l = the way there
  float hallThrough(vec3 p,vec3 l){

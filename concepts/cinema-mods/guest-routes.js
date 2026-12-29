@@ -93,9 +93,15 @@ function makeFloor(extra) {
 }
 
 let lastKey, lastFloor;
+const none = [], floors = new WeakMap();   // the floor of each list of obstacles (a list never changes once it is in use)
 function floorFor(anchors) {
   if (anchors?.layout !== undefined && anchors.layout !== 3) return null;
-  const extra = anchors?.obstacles ?? [];
+  const extra = anchors?.obstacles ?? none;
+  let floor = Array.isArray(extra) ? floors.get(extra) : null;
+  if (floor === undefined) floors.set(extra, floor = floorOf(extra));   // (asked for every step round somebody; perf, 28 Dec 2026)
+  return floor;
+}
+function floorOf(extra) {
   if (!Array.isArray(extra) || extra.length > 24 || !extra.every(b =>
     Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] <= b[2] && b[1] <= b[3])) return null;
   const key = extra.length ? JSON.stringify(extra) : '';

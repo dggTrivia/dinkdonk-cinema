@@ -183,7 +183,9 @@ function danceScene(root,center,floor,cast,anchors){
     }};
 }
 export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,blocked,readHouse,preview,timed=true,enabled=true,incidents={}}) {
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  // (kept: asking the query itself makes the browser finish pending style work, and a scene asks for every guest; perf, 28 Dec 2026)
+  const asked=matchMedia('(prefers-reduced-motion: reduce)'),motion={matches:asked.matches};
+  asked.addEventListener('change',()=>{motion.matches=asked.matches;});
   const featured=new Set(['infinity-foyer','glyph-cascade']);
   const smallEvents=Object.keys(incidents).filter(kind=>featured.has(kind)||incidents[kind].automatic);
   const smallDelay=()=>(3+3*Math.random())*60000;
