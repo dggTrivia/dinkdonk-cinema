@@ -1416,6 +1416,9 @@
   $('kiss-run').onclick=()=>{if(kissPair)labCommand('labKiss',{...kissPair,sound:$('kiss-fx').checked,music:$('kiss-music').checked})};
   function updateOnStream() {
     renderQuake();
+    const reaction = worldHall?.reaction;
+    $('crowd-status').textContent = reaction?.note || 'Waiting for auditorium';
+    for (const b of document.querySelectorAll('[data-crowd]')) b.disabled = !reaction?.ready || world?.room !== 'aud';
     if (!local3D) return;
     const agents=worldHall?.agents;
     const blockedByQuake=quakeBlock();
@@ -1449,10 +1452,8 @@
 
     updateDesk(agents);
     for(const id of ['agent-soft','agent-sound','agent-music'])$(id).disabled=!!agents?.active;
-    const reaction = worldHall?.reaction;
-    $('crowd-status').textContent = reaction?.note || 'Waiting for auditorium';
-    for (const b of document.querySelectorAll('[data-crowd]')) b.disabled = !reaction?.ready || world?.room !== 'aud';
   }
+  if (!local3D) $('agents-panel').style.display='none';
   if (local3D) {
     $('sp-jump').onclick=()=>{
       $('pg-auditorium').click();

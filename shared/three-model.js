@@ -1043,7 +1043,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   })().catch(error=>console.warn('[three-model] flight data waits for the first flight',error.message));
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
   let updatePerch,perchStarted=false;
-  const perchEnabled=!aud&&!preview&&!window.DD_WEB&&new URLSearchParams(location.search).get('perch')!=='0';
+  const perchEnabled=!aud&&!preview&&q.get('perch')!=='0';
   function startPerch(){
     perchStarted=true;
     const controller=new AbortController();

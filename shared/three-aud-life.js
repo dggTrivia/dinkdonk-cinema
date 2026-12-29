@@ -1667,6 +1667,8 @@
     }
     walkers.delete(w.key);
     glPhase.delete(w.key);
+    reeduLetGo(w.pendingReeduMove || w.pendingReeducation?.plan);
+    w.pendingReeduMove = w.pendingReeducation = null;
     if (w.jan) jannies.delete(w.key);
     // a janny removed on its way to escort someone (purged, panel): they leave alone instead of waiting in their seat
     // for good (onPurge ignores anyone already on the way out; QA 05 Nov)
@@ -4352,9 +4354,16 @@
     const v = vs[Math.floor(Math.random() * vs.length)];
     return v ? { seat: seatId(v.seat), kick: v.nick } : null;
   }
+  function reeduLetGo(plan) {
+    const v = plan?.victim;
+    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
+    if (v && walkers.get(v.key) === v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
+  }
   function reeduMove(w, plan) {
     const s = plan && seatById(plan.seat);
-    if (!s || walkers.get(w.key) !== w || w.out || w.leaving || w.seat === s) return;
+    // The room has moved them both already. Whoever is kicked goes in any case, also when the Pepe can't come over any
+    // more: else they stayed here for good, in a seat the room gives to someone else.
+    if (!s || walkers.get(w.key) !== w || w.out || w.leaving || w.seat === s) { reeduLetGo(plan); return; }
     if (optionalMovesPaused() || !w.sitting) { w.pendingReeduMove = plan; return; }
     const v = plan.victim;
     if (plan.kick) dropArrival(plan.kick.toLowerCase());

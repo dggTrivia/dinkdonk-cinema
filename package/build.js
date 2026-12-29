@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { artFiles } = require('./art');
-const { sharedFiles, eventFiles, extrasFiles } = require('./cinema-release');
+const { sharedFiles, eventFiles, extrasFiles, showDirs, showShared } = require('./cinema-release');
 
 const STANDBY = path.resolve(__dirname, '..');
 const SHADER = 'C:/Program Files/obs-studio/data/obs-plugins/obs-shaderfilter/examples/corner-pin.shader';
@@ -74,7 +74,10 @@ for (const f of ['cinema-3d.html', 'control.html', 'standby-server.js', 'dinkdon
 }
 copyTree(path.join(STANDBY, 'vendor', 'three'), path.join(SCREENS, 'vendor', 'three'));
 copyTree(path.join(STANDBY, 'assets'), path.join(SCREENS, 'assets'));
-for (const file of [...sharedFiles, ...eventFiles, ...extrasFiles]) copy(path.join(STANDBY, file), path.join(SCREENS, file));
+for (const file of [...sharedFiles, ...eventFiles, ...extrasFiles, ...showShared]) copy(path.join(STANDBY, file), path.join(SCREENS, file));
+// the special events; music and clips that only exist on this PC (git-ignored) stay here
+const localMedia = new Set([...require('../shared/local-scores.json'), ...require('../shared/local-clips.json')]);
+for (const dir of showDirs) copyTree(path.join(STANDBY, dir), path.join(SCREENS, dir), a => localMedia.has(path.relative(STANDBY, a).replace(/\\/g, '/')) || path.basename(a) === '_template');
 // last good dinkdonk.mov data, so the screens have film titles before the first refresh
 if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(STANDBY, 'cache', 'dinkdonk.json'), path.join(SCREENS, 'cache', 'dinkdonk.json'));
 
