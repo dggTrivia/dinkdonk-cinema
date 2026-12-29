@@ -224,6 +224,7 @@ function followQueueSwitch() {
   const on = settings.get('lobby').queue === true;
   if (!room || on === queueMade) return;
   queueMade = on;
+  room.empty();
   room.close();
   room = makeRoom();
   for (const res of [...roomStreams]) res.end();
@@ -270,14 +271,14 @@ const screens = new Map();          // open SSE response -> { page, id }; legacy
 const states = new Map();           // screen id -> { at, state }
 // The panel's special events (shows, shared/event-manager.js): one at a time. A start counts as running until the
 // screen reports it, so two open panels can't start two.
-let showStartingUntil = 0, startingScreen, startingRequest;
+let showStartingUntil = 0, startingScreen, startingRequest, startReports = 0;
 function specialActive() {
   const now = Date.now();
   return now < showStartingUntil || [...states.values()].some(({ at, state }) =>
     state.page === 'auditorium' && state.agents?.active && now - at < 10000);
 }
 // what would pull the camera, the seats or the room away from under a show (Reset and Empty stop it instead)
-const HOLDS_FOR_SHOW = /^(fly|flyback|scene|cut|cut-to-lobby|cut-to-cinema|kickSleepers|yeefront|phase|movie|shot|runEvent|camera|houseOut|outro|follow|remove|reeducate|intermission|crowdAction|random|wide|next|lights|director|zoom|phaseAuto|discussion)$/;
+const HOLDS_FOR_SHOW = /^(house|screen|fly|flyback|scene|cut|cut-to-lobby|cut-to-cinema|kickSleepers|yeefront|phase|movie|shot|runEvent|camera|houseOut|outro|follow|remove|reeducate|intermission|crowdAction|random|wide|next|lights|director|zoom|phaseAuto|discussion)$/;
 const SHOW_START = ['labFeature', 'labKiss', 'labDig'];
 function readJson(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -317,7 +318,7 @@ function startOver() {
   settings.startOver();
   let count = 0;
   for (const [s, { page }] of screens) {
-    const steps = [settings.message(page), ...(room ? [] : [{ cmd: 'reset' }]), ...START_OVER[page]];
+    const steps = [settings.message(page), ...(room ? [] : [{ cmd: 'reset' }]), ...START_OVER[page]].map((c) => ({ ...c, startOver: true }));
     if (sseWrite(s, steps.map((c) => `data: ${JSON.stringify({ ...c, page })}\n\n`).join(''))) count++;
   }
   return count;
@@ -375,7 +376,7 @@ async function controlRoute(req, res, pathname) {
     const starting = SHOW_START.includes(cmd.cmd) || (cmd.cmd === 'labAgents' && cmd.value === 'run');
     const refuse = (error) => { send(res, 409, TYPES['.json'], JSON.stringify({ error })); return true; };
     if ((starting || cmd.cmd === 'labPrepare') && room?.snapshot(page).cataclysm) return refuse('Repair the cataclysm first.');
-    if ((starting || HOLDS_FOR_SHOW.test(cmd.cmd)) && specialActive()) return refuse('Stop the special event first.');
+    if ((starting || HOLDS_FOR_SHOW.test(cmd.cmd) || (cmd.cmd === 'setting' && cmd.key === 'queue')) && specialActive()) return refuse('Stop the special event first.');
     if (cmd.cmd === 'cataclysm') {
       const result = room?.command(cmd);
       if (result?.error) return refuse(result.error);
@@ -411,8 +412,7 @@ async function controlRoute(req, res, pathname) {
       if (target.page !== page || (cmd.id && cmd.id !== target.id)) continue;
       if (sseWrite(s, line)) count++;
     }
-    if (count && starting) { showStartingUntil = Date.now() + 1500; startingScreen = cmd.id; startingRequest = cmd.request; }
-    if (count && cmd.cmd === 'labAgents' && cmd.value === 'stop' && cmd.id === startingScreen && cmd.runRequest === startingRequest) showStartingUntil = 0;
+    if (count && starting) { showStartingUntil = Date.now() + 8000; startingScreen = cmd.id; startingRequest = cmd.request; startReports = 0; }
     send(res, 200, TYPES['.json'], JSON.stringify({ screens: count }));
     return true;
   }
@@ -420,7 +420,9 @@ async function controlRoute(req, res, pathname) {
     const st = await readJson(req, 256 * 1024);
     if (st && typeof st.id === 'string') {
       states.set(st.id.slice(0, 16), { at: Date.now(), state: st });
-      if (st.id === startingScreen && st.agents?.active && st.agents.preload?.request === startingRequest) showStartingUntil = 0;
+      // the screen's own answer takes over: it runs or failed with this request, or it reported twice without having started
+      if (showStartingUntil && st.page === 'auditorium' && (!startingScreen || st.id === startingScreen) &&
+          ((st.agents?.preload?.request === startingRequest && (st.agents.active || st.agents.preload.state === 'error')) || ++startReports > 2)) showStartingUntil = 0;
     }
     if (st && typeof st.id === 'string') try { room?.screenState(st); } catch (e) { console.error('Room:', e); }
     // closed screens drop out here too: with the panel closed, every scene reload left an entry (up to 256 KB)

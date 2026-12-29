@@ -1540,6 +1540,7 @@
   let roomRequest=0, roomApplied=0;
   let queueState, queueBusy = false;
   function showLobbyQueue(queue, error = '') {
+    if (!!queue !== !!queueState) setBuiltFor = '';   // the auditorium's "leave" setting belongs to one of the two
     queueState = queue;
     $('lobby-queue').hidden = !queue;
     if (!queue) return;
@@ -1790,7 +1791,8 @@
     const on = setValues?.lobby?.queue === true;
     if (!confirm(on ? 'Turn the arrivals queue off? Everyone waiting is dropped, and chat walks in on its own again.'
       : 'Turn the arrivals queue on? Both rooms start empty, and nobody comes in until you release the queue.')) return;
-    await send({ cmd: 'setting', page: 'lobby', key: 'queue', value: !on });
+    const r = await send({ cmd: 'setting', page: 'lobby', key: 'queue', value: !on });
+    if (r?.error) { alert(r.error); return; }
     await refreshSettings(); refreshRoom();
   };
   // the top bar's Frame rate: one choice for both rooms, stored as each page's fps setting (30 = the default)

@@ -601,7 +601,7 @@
   setInterval(tick, 1000);
 })();
 </script>
-<script>window.DD_ROOM_CAPS = 'peek,vote,timedstall,handoff,avatarpreload';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
+<script>window.DD_ROOM_CAPS = 'peek,vote,timedstall,handoff,preload';   // room events this page plays (queue 56, 57, 50; shared/cinema.js)</script>
 <script>window.DD_ROOM_PAGE = 'lobby';   // shared room (web/PLAN-shared-rooms.md); ?room=0 turns it off</script>
 <script src="shared/look-director.js"></script>
 <script src="shared/page-look.js"></script>
@@ -9089,7 +9089,7 @@ void main() {
       case 'cataclysm': quakeSet(ev); break;
       case 'snapshot': quakeSet(ev.cataclysm && { ...ev.cataclysm, now: ev.now }); fastFill = ev.fastFill === true; applySnapshot(ev); break;
       case 'fillPace': fastFill = ev.fastFill === true; break;
-      case 'arrivalPreview': preloadArrivalAvatars(ev.guests.flatMap(guest => [guest.emote, ...(guest.alt || [])]).filter(Boolean)); break;
+      case 'arrivalPreview': preloadArrivalAvatars(ev.guests.filter(Boolean)); break;
       case 'follow': if (!director.spot && !director.follow?.reedu && (ev.manual || !lobbyEvents?.protectsCamera())) followSomeone(key); break;   // the room's director waits while the camera is on the poll (or a reeducation)
       case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null); break;   // the panel's Reeducate, on every screen
       case 'peek': if (!(quakeNow?.wreck && quakeNow.t < 96)) startPeek(String(ev.spot || '')); break;   // the room's director: a look at something, max 7 s

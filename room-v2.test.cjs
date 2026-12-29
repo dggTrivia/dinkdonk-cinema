@@ -102,3 +102,36 @@ test('idle reset is disabled by default and opt-in sleep ends when a screen open
   t.mock.timers.tick(1000);
   assert.equal(automatic.summary().asleep, false);
 });
+
+// Astra's review of the port, 29 Dec 2026 (roxy3d/NOTES-155)
+const fs = require('node:fs'), os = require('node:os');
+test('a late exit of an earlier visit never removes the newer one, with the queue off', t => {
+  const room = createRoom({ layoutFile: join(__dirname, 'roxy3d/qa11/cinema_layout_16.json') });
+  t.after(() => room.close());
+  room.command({ cmd: 'add', page: 'auditorium', nick: 'Guest' });
+  const visit = room.snapshot('auditorium').roster[0];
+  assert.ok(visit);
+  room.command({ cmd: 'kicked', page: 'auditorium', nick: 'Guest', seed: visit.seed + 1, why: 'kicked' });
+  assert.equal(room.snapshot('auditorium').roster.length, 1);
+  room.command({ cmd: 'kicked', page: 'auditorium', nick: 'Guest', seed: visit.seed, why: 'kicked' });
+  assert.equal(room.snapshot('auditorium').roster.length, 0);
+});
+test('switching the queue starts an empty room, and the old one never writes again', () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'cinema-switch-')), file = join(dir, 'room.json');
+  const make = lobbyQueue => createRoom({ file, lobbyQueue, layoutFile: join(__dirname, 'roxy3d/qa11/cinema_layout_16.json') });
+  const first = make(false);
+  first.command({ cmd: 'add', page: 'auditorium', nick: 'Old' });
+  first.command({ cmd: 'houseOut', page: 'auditorium', on: true });
+  first.empty(); first.close();
+  const second = make(true);
+  first.command({ cmd: 'add', page: 'auditorium', nick: 'Late' });
+  first.flush();
+  second.command({ cmd: 'who', value: 'cinema' });
+  assert.equal(second.summary().auditorium.show.houseOut, false);
+  second.empty(); second.close();
+  const third = make(false);
+  assert.equal(third.snapshot('auditorium').roster.length, 0);
+  assert.equal(third.summary().joinCommand, false);
+  third.close();
+  fs.unlinkSync(file); fs.rmdirSync(dir);
+});

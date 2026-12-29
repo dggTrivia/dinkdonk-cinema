@@ -51,23 +51,32 @@
   let data = null;
   const roomFns = [];
   const walkFns = [];
-  const avatarPolicy = ['lobby', 'auditorium'].includes(window.DD_ROOM_PAGE) && location.protocol.startsWith('http')
+  // The arrivals queue of the local server (null: off, or the hosted edition): which emotes can't be a body there. An answer also
+  // says that the queue decides who comes in, before the room's first snapshot does.
+  const loadPolicy = () => ['lobby', 'auditorium'].includes(window.DD_ROOM_PAGE) && location.protocol.startsWith('http') && !window.DD_WEB
     ? fetch('/dgg/avatar-policy.json', { signal: AbortSignal.timeout(2000) })
       .then(response => response.ok ? response.json() : null)
       .then(list => Array.isArray(list) ? list : null)
       .catch(() => null)
     : Promise.resolve(null);
-
-  SB.on('emotes', () => {
-    const have = DEFAULT_POOL.filter((e) => SB.emotes.names.has(e));
-    pool = have.length >= 4 ? have : [...SB.emotes.names].filter((e) => !YEE_LOOKS.has(e)).slice(0, 24);
-    if (!pool.length) pool = DEFAULT_POOL;
+  let avatarPolicy = loadPolicy(), policyNames = [];
+  avatarPolicy.then((list) => { if (list && !room.live) room.handoff = true; });
+  const checkAvatars = () => {
     boxyCheck = avatarPolicy.then(async list => {
+      for (const name of policyNames) boxy.delete(name);
+      policyNames = list || [];
       if (list) for (const name of list) boxy.add(name);
       else if (SB.emotes.css) await findBoxyEmotes();
       const eligible = pool.filter(okAvatar);
       if (eligible.length >= 4) pool = eligible;
     });
+  };
+
+  SB.on('emotes', () => {
+    const have = DEFAULT_POOL.filter((e) => SB.emotes.names.has(e));
+    pool = have.length >= 4 ? have : [...SB.emotes.names].filter((e) => !YEE_LOOKS.has(e)).slice(0, 24);
+    if (!pool.length) pool = DEFAULT_POOL;
+    checkAvatars();
   });
   let boxyCheck = null;   // the shared room waits for avatar eligibility before subscribing
   // remember a bounded number of chatters (oldest forgotten first)
@@ -197,7 +206,9 @@
       return;
     }
     if (ev.t === 'snapshot') {
-      room.handoff = ev.lobbyHandoff === true;
+      const queued = ev.lobbyHandoff === true;
+      if (queued !== room.handoff && !window.DD_WEB) { avatarPolicy = loadPolicy(); checkAvatars(); }   // the queue was switched
+      room.handoff = queued;
       ev = { ...ev, roster: ev.roster.map((e) => fromEntry(e)) };
     }
     if (ev.t === 'arrivalPreview') ev = { ...ev, guests: ev.guests.map(e => roomAvatar(e)) };

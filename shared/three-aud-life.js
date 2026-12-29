@@ -1556,6 +1556,7 @@
     if (existing) {
       if (goingAway(existing) || isSpecialActor(existing)) return false;
       if (!m.room || sameVisit(existing, m)) return true;
+      if (existing.sitting && m.seat && existing.seat === seatById(m.seat)) { existing.visitSeed = m.seed; existing.roomSeat = m.seat; return true; }   // still in that very seat
       removeWalker(existing);
     }
     if ((!m.room || !m.seat) && guests() >= seats.length) return false;
@@ -1573,7 +1574,7 @@
         // A guest on their way out still owns the seat. Let them clear it before the new visit comes in.
         if (holder && goingAway(holder)) return false;
         if (holder?.pendingSeat && !holder.pendingSeat.taken) return false;
-        if (holder?.labExtra && !holder.criticBot) {
+        if (holder?.labExtra) {   // (MovieCritic too: the seat belongs to whoever the room gives it to)
           if (isSpecialActor(holder)) return false;
           removeWalker(holder);
         }
@@ -1634,7 +1635,8 @@
     rememberSnapshotWalk(key, m);
     let w = walkers.get(key);
     const replacement = m.room && w && !sameVisit(w, m);
-    if (replacement && !goingAway(w) && !isSpecialActor(w)) { removeWalker(w); w = null; }
+    // (during "Everyone leaves" their old self walks out in its turn; the new visit waits outside)
+    if (replacement && !goingAway(w) && !isSpecialActor(w) && !(houseOut && w.seat)) { removeWalker(w); w = null; }
     if (!w || replacement) { queueArrival(m); return; }
     // still walking out here, but they talked and the room let them in again: they wait outside until their old self is
     // gone (they had a seat in the room and nobody saw them; 22 Dec 2026)
@@ -1663,12 +1665,13 @@
       if (victim?.reeduKickBy === w && walkers.get(victim.key) === victim && victim.sitting && !victim.out) {
         victim.seat = w.seat;
         victim.reeduKickBy = null;
+        victim.pendingOut = 'kicked';   // the room let them go already
       } else w.seat.taken = false;
     }
     walkers.delete(w.key);
     glPhase.delete(w.key);
-    reeduLetGo(w.pendingReeduMove || w.pendingReeducation?.plan);
-    w.pendingReeduMove = w.pendingReeducation = null;
+    reeduLetGo(w.reeduPlan || w.pendingReeduMove || w.pendingReeducation?.plan);
+    w.reeduPlan = w.pendingReeduMove = w.pendingReeducation = null;
     if (w.jan) jannies.delete(w.key);
     // a janny removed on its way to escort someone (purged, panel): they leave alone instead of waiting in their seat
     // for good (onPurge ignores anyone already on the way out; QA 05 Nov)
@@ -2057,7 +2060,7 @@
   }
   // Screen left is the higher u coordinate when filming from the stage.
   function kissSeats(){
-    const cast=new Map(availableAudience().map(w=>[w.seat,w]));
+    const cast=new Map(availableAudience().filter(w=>!w.labExtra).map(w=>[w.seat,w]));
     const ordered=seats.slice().sort((a,b)=>a.v-b.v||b.u-a.u);
     let row,num=0;
     return ordered.flatMap((s,i)=>{
@@ -2103,7 +2106,7 @@
     return !!clock?.now?.() || quakeHall.on || (!clock && !!quakeHall.pending);
   };
   const quakeShaking = () => { const m = quakeParent()?.__quake?.now?.(); return !!m && m.t < 96; };
-  const agentReady = feature => !cataclysmActive() && !held && !show.discussion && !shotsActive && !houseOut &&
+  const agentReady = feature => !window.worldHall.onAir() && !cataclysmActive() && !held && !show.discussion && !shotsActive && !houseOut &&
     (show.phase==='seating' || (feature==='heist' && show.phase==='dim')) && !shotsOn() &&
     !preshowEvents?.status().event && !(reaction && performance.now()<reaction.end);
   const tunnelReady = () => !!L && !!door && !window.worldHall.onAir() && agentReady() && !shotsActive && !show.discussion;
@@ -2837,6 +2840,8 @@
     w.roomSeat = id;
     w.pendingSeat = w.fallbackSeat = null;
     const seat = seatById(id);
+    const extra = seat?.taken && [...walkers.values()].find((o) => o.seat === seat && o.labExtra);
+    if (extra && !isSpecialActor(extra)) removeWalker(extra);
     if (seat && seat !== w.seat && !w.out && (!w.leaving || w.passStage)) {
       if (w.passStage || w.reeducating || isSpecialActor(w) || !moveSeat(w, seat)) w.pendingSeat = seat;
     }
@@ -4437,6 +4442,7 @@
     if (shotsActive || shotCam || w.out || w.leaving || w.seen === false) { reeduSetEmote(w, target); reeduMove(w, plan); return true; }
     reeduStyles();
     w.reeducating = true;
+    w.reeduPlan = plan;   // (removed halfway: the one they were to kick goes all the same)
     if (w.dozing) doze(w, false);
     w.lastMsg = performance.now();
     w.dozeK = 0;
@@ -4464,7 +4470,10 @@
       w.reeducating = false;
       w.bod.classList.remove('reedu-arrive');
       if (director.follow?.w === w && director.follow.reedu) endFollow();
-      if (live()) reeduMove(w, plan);   // out of the front row: a free seat, or someone else's
+      const open = w.reeduPlan;
+      w.reeduPlan = null;
+      if (live()) reeduMove(w, plan);
+      else if (open) reeduLetGo(open);   // out of the front row: a free seat, or someone else's
     }, REEDU.total);
     return true;
   }
@@ -4725,9 +4734,11 @@
     // Older servers broadcast everything. Untargeted commands belong to the lobby, never this scene.
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
     const events=window.worldHall?.agents;
+    // Reset all: whatever plays or loads stops at once, then everything below applies, in whatever order the two streams arrive
+    if (c.startOver && events && events.status().preload?.state !== 'idle') events.stop();
     if (!prepared && c.cmd === 'houseOut' && events?.active) events.stop();
     if(!prepared&&events?.castLocked && !(c.cmd==='labAgents'&&c.value==='stop') &&
-       !['say','add','litter','reset'].includes(c.cmd))return;
+       !['say','add','litter','reset','settings'].includes(c.cmd))return;
     if(events?.request&&!prepared){
       if(c.cmd==='labPrepare'){
         if(!cataclysmActive()&&!events.active)events.request(c.show,c.request,null,['tunnel','nope'].includes(c.show)?{music:c.music,track:c.track}:{});
@@ -4913,13 +4924,8 @@
           finishSorting(results){
             if(!c.sortChange||!valid())return;
             cast.forEach((w,i)=>{
-              const yee=results[i]==='YEE';
               delete w.kernelFace;
-              reeduSetEmote(w,results[i]);
-              if((w.seat.row===rows[0])!==yee){
-                const next=seats.find(s=>!s.taken&&(s.row===rows[0])===yee);
-                if(next)moveSeat(w,next,true);
-              }
+              reeduSetEmote(w,results[i]);   // (a costume: the seat stays the one the room gave them)
             });
           }
         }:{}),...(c.show==='horizon'?{
@@ -5187,7 +5193,8 @@
     for (const w of [...walkers.values()]) {
       if (w.jan || w.usher || w.crew || w.labExtra || isSpecialActor(w) || goingAway(w)) continue;
       const member = want.get(w.key);
-      if (member?.room ? !sameVisit(w, member) : !member && !(houseOut && w.seat) && (!w.leaving || w.passStage || hall.snacker === w)) removeWalker(w);
+      if (houseOut && w.seat) continue;   // the room has forgotten them already: they still walk out
+      if (member?.room ? !sameVisit(w, member) : !member && (!w.leaving || w.passStage || hall.snacker === w)) removeWalker(w);
     }
     for (let i = arrivals.length - 1; i >= 0; i--) if (!want.has(arrivals[i].nick.toLowerCase())) arrivals.splice(i, 1);
     const now = performance.now();
@@ -6349,7 +6356,7 @@
         resumePatrol: usherNext,
         blockReason: eventWhy,
         ready: kind => {
-          if (window.worldHall.agents?.active) return false;
+          if (window.worldHall.agents?.active || quakeShaking()) return false;
           if (window.worldHall.onAir() || show.discussion) return false;
           if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
           if (kind === 'phone-check') return show.phase === 'dim' && dark() && $('stage').classList.contains('dim-done')

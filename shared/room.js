@@ -159,7 +159,9 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   // ---------- saving ----------
   let dirty = false;
   let saveTimer = null;
+  let closed = false;   // its place is taken by a new room: nothing late may write to the file any more
   function changed() {
+    if (closed) return;
     dirty = true;
     if (!file || saveTimer) return;
     saveTimer = setTimeout(save, 3000);
@@ -188,7 +190,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       // (audit 15 Nov 2026, F11) still unsaved: try again in 10 s instead of waiting for the next change
       dirty = true;
       log(`room: save failed: ${e.message} (trying again in 10 s)`);
-      saveTimer = setTimeout(save, 10000);
+      if (!closed) saveTimer = setTimeout(save, 10000);
     }
   }
   function load() {
@@ -351,7 +353,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     const sub = { send, obs, since: Date.now(), caps: new Set(caps) };
     subs[page].set(id, sub);
     send(JSON.stringify(snapshot(page)));
-    if (lobbyQueue && page === 'lobby' && sub.caps.has('avatarpreload')) {
+    if (lobbyQueue && page === 'lobby' && sub.caps.has('preload')) {
       send(JSON.stringify({ page, t: 'arrivalPreview', guests: arrivalPreview() }));
     }
     electLead(page);   // after the snapshot: a new leader hears about it in a 'lead' event
@@ -869,6 +871,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         entry.place = null;
         if (admission) {
           entry.heldSeat = admission.seat;
+          entry.roomIndex = HALL_DOOR; entry.hall = true;   // our auditorium is behind screen door 1
           entry.last = admission.seenAt;
           entry.arrivalOrder = admission.order;
           entry.sitWith = admission.sitWith;
@@ -1020,7 +1023,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       // the leading auditorium screen's usher kicked them, or a dozer went home (?leave=)
       case 'kicked': {
         // Only the walk that started this exit may give up its seat.
-        if (lobbyQueue && (!Number.isInteger(c.seed) || find(page,key)?.seed !== c.seed)) return;
+        if (Number.isInteger(c.seed) ? find(page,key)?.seed !== c.seed : lobbyQueue) return;
         removeEntry(page, key, c.why === 'home' ? 'home' : 'kicked');
         break;
       }
@@ -1463,7 +1466,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   }
 
   const arrivalTimer = lobbyQueue ? setInterval(() => {
-    if (can('lobby', 'avatarpreload')) {
+    if (can('lobby', 'preload')) {
       const guests = arrivalPreview();
       const signature = JSON.stringify(guests);
       if (signature !== lastArrivalPreview) {
@@ -1546,8 +1549,18 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   return {
     chatFrame: (frame) => { if (!state.asleep || watching()) chatFrame(frame); }, command, startOver, depart, rush, screenState, subscribe, snapshot, summary,
     discussionAction: c => c.page==='auditorium' ? discussion.act(c,state.pages.auditorium.show) : 'Choose the auditorium.',
-    flush: () => { dirty = true; save(); },
-    close: () => { clearInterval(timer); clearInterval(arrivalTimer); save(); },
+    flush: () => { if (closed) return; dirty = true; save(); },
+    close: () => { closed = true; clearInterval(timer); clearInterval(arrivalTimer); clearTimeout(saveTimer); save(); },
+    // the arrivals queue was switched: the next room starts with nobody in it, and with an admission rule it knows
+    empty() {
+      for (const page of PAGES) state.pages[page].roster = [];
+      delete state.pages.auditorium.out;
+      state.pages.auditorium.show.houseOut = false;
+      state.away = [];
+      state.settings.joinCommand = false;
+      arrivals.clear(); bookings.clear(); late.clear();
+      dirty = true;
+    },
     state,   // for checks
   };
 }
