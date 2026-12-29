@@ -634,7 +634,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       arrivals.delete(e.key);
       bookings.delete(e.key);
       const queued = find('auditorium', e.key);   // they talked meanwhile: the room has them as someone waiting outside
-      if (queued) { if (inside) { queued.seat = e.seat; queued.seed = e.seed; } continue; }   // still in the seat: the same visit goes on
+      if (queued) { if (inside) { Object.assign(queued, { seat: e.seat, seed: e.seed, emote: e.emote, alt: e.alt }); } continue; }   // still in the seat: the same visit goes on
       delete e.steppedOut;
       if (!inside) e.seat = null;
       back.push(e);

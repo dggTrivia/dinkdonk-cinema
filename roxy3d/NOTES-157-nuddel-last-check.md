@@ -35,3 +35,25 @@ Hall = `shared/three-aud-life.js`, Room = `shared/room.js`, Server = `standby-se
 High confidence in repeated Node replays with controlled clocks and stubbed rendering. Frequency unknown. One test wrote a temporary `room` file. I removed it and repeated the save checks in memory. All 20 selected tests and four syntax checks passed. No servers, browsers, GPU, builds or commits.
 
 STATUS: FIX — Hold the merge.
+
+## Second pass
+
+29 Dec 2026 · `036fa646` against `d80db79e` and main `b8480631`
+
+**Hold the default merge.** With the queue off and no show, I reproduced two seating faults twice each.
+
+**High · 9.** Hall 1562–1585, 1639, 1663, 4383–4399. The old timer and Reset all now spare returning visits. A separate overlap already existed at `d80db79e`. Fill all 135 seats. During the first Reeducate walk, use the panel to bring the displaced guest back as Yee. Removing their old walker frees the destination because its new owner is still walking. After they sit, use Reeducate on another front-row Yee and add another Yee during the timer. The screen assigned 136 walkers to 135 seats. Two shared C:main:4.5 while the server assigned the newcomer B:left:1.6. Main kept the newcomer waiting. Preserve reservations for walkers in transit.
+
+**Medium · 10.** Room 626–637, Hall 5188–5197. Cancellation now retains the seated visit after a duplicate report. But let a front-row Yee speak as PEPE during Everyone leaves, wait for that report, then cancel. The room copies the old seed and seat onto the new avatar. The original screen showed YEE and a fresh screen showed PEPE in the same Yee-only seat. Main also disagreed on appearance but assigned PEPE a regular row in this sequence. Restore the seated guest’s avatar too.
+
+**4 and 5 partly closed.** Server 411–428, Hall 4745, 5433. Run was refused at 7,501 ms. A Run accepted at 7,400 ms still allowed queue switching and cataclysm at 8,001 ms before the next 1,500 ms report.
+
+**15 and 17 partly closed.** Cinema 196–205, 236–263. Normal switches mapped AYAYA correctly. Two policy failures or a closed stream still enabled local arrivals. A successful retry set handoff without applying the blocklist, so the next snapshot still allowed AYAYA.
+
+**Passed** — Exit-list and delayed Remove, 10’s original cancellation, 1’s deferred snapshot after Stop, 14’s reserved quake door 1, early Reeducate, 2’s fresh rooms, 6’s MovieCritic retry and 12’s interval guard.
+
+**No worse than main** — A pre-reset snapshot arriving between controls and clear still restored Pre-show. Lobby Remove still uses nicknames.
+
+All 20 selected tests and nine syntax checks passed. In-memory replays used controlled timing and stubbed rendering.
+
+STATUS: FIX — Hold the default merge.

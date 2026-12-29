@@ -1660,7 +1660,7 @@
     dropBubble(w);
     w.el.remove();
     w.nm.remove();
-    if (w.seat) w.seat.taken = [...walkers.values()].some((o) => o !== w && o.seat === w.seat && o.sitting);   // (a Reeducate's victim may still sit there)
+    if (w.seat) w.seat.taken = [...walkers.values()].some((o) => o !== w && o.seat === w.seat);   // (somebody else may sit there, or be on their way to it)
     walkers.delete(w.key);
     glPhase.delete(w.key);
     reeduLetGo(w.reeduOpen || w.pendingReeduMove || w.pendingReeducation?.plan);

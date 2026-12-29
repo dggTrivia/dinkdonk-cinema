@@ -234,7 +234,10 @@
     let fellBack = false;
     // no room for 10 s: walk-ins are decided here, unless the server says that a queue decides
     const alone = async (why) => {
-      if (!room.live && !room.handoff && await loadPolicy()) room.handoff = true;
+      if (!room.live && !room.handoff) {
+        const list = await loadPolicy();
+        if (list && !room.live) { room.handoff = true; avatarPolicy = Promise.resolve(list); checkAvatars(); }
+      }
       if (room.live || room.handoff) return;
       localWalkIns = fellBack = true;
       console.warn(`[cinema] ${why}: walk-ins decided here`);
@@ -260,7 +263,7 @@
         fallback = setTimeout(() => alone('room lost'), 10000);
       }
       // an answer other than 200 (an old server without /ctl/room) closes the stream for good: try again later
-      if (es.readyState === EventSource.CLOSED) { clearTimeout(fallback); localWalkIns = !room.handoff; setTimeout(roomConnect, 15000); }
+      if (es.readyState === EventSource.CLOSED) { clearTimeout(fallback); alone('room closed'); setTimeout(roomConnect, 15000); }
     };
   }
   // After the emote list loaded and the square-emote check finished: emotes are resolved with both (a chatter's own

@@ -135,3 +135,22 @@ test('switching the queue starts an empty room, and the old one never writes aga
   third.close();
   fs.unlinkSync(file); fs.rmdirSync(dir);
 });
+
+test('Everyone leaves cancelled: a talker still in the seat keeps seat, visit and avatar', t => {
+  const names = new Set(['YEE', 'PEPE']);
+  const room = createRoom({ emoteNames: () => names, layoutFile: join(__dirname, 'roxy3d/qa11/cinema_layout_16.json') });
+  t.after(() => room.close());
+  room.command({ cmd: 'who', page: 'lobby', value: 'everyone' });
+  room.subscribe('auditorium', 'hall', () => {});
+  room.command({ cmd: 'add', page: 'auditorium', nick: 'Front', emote: 'YEE' });
+  const before = { ...room.snapshot('auditorium').roster[0] };
+  room.command({ cmd: 'houseOut', page: 'auditorium', on: true });
+  room.chatFrame('MSG ' + JSON.stringify({ nick: 'Front', data: 'hello PEPE', features: [] }));
+  const again = room.snapshot('auditorium').roster.find(e => e.key === 'front');
+  assert.notEqual(again.seed, before.seed);
+  room.screenState({ id: 'hall', page: 'auditorium', chatters: [{ nick: 'Front', seed: before.seed, status: 'seat ' + before.seat }, { nick: 'Front', seed: again.seed, status: 'waiting outside' }] });
+  room.command({ cmd: 'houseOut', page: 'auditorium', on: false });
+  const after = room.snapshot('auditorium').roster.filter(e => e.key === 'front');
+  assert.equal(after.length, 1);
+  assert.deepEqual([after[0].seat, after[0].seed, after[0].emote], [before.seat, before.seed, before.emote]);
+});
