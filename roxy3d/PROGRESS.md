@@ -7001,3 +7001,12 @@ screen door 1. He saw a drawing first, then said "You can start", and picked opt
 - Checked with real chat: Reset all from each room during a film phase and a cataclysm stays in that room, Seating still cuts to the auditorium, no console errors, web tests 11 of 11.
 - Shipped: main 32c2e8e6 (backups/reset-stays-28dec2026/), hosted deployed, all 1,785 files match by SHA-256, clubs up; zip sha256 282f79194276105d..., the same test passed from a fresh extraction. 18770 was off, it needs one start with the new files.
 - The cloud session's patch "the room nobody sees is stepped every 50 ms" was tested, not shipped: it works with two small fixes (`?walkcheck=1`, `holdDraw`), but saves about 0.2 ms of main thread per frame at 30 fps, 0.2-0.7 ms at 60, and no GPU time. Kept uncommitted in worktree `standby-hidden` (branch perf/hidden-room).
+
+## 28 Dec 2026 - Claude: performance run over the whole cinema (queue 154)
+
+- **The auditorium worked out the cataclysm's light on every moving frame with no cataclysm running** (Claude's own code of 25 Dec): `texture()` inside a block switched off by a uniform still costs. `textureLod` there. Moving scenes 6.5-17.2 -> 4.8-7.2 ms GPU at 2560x1440, events 7.9-14.5 -> 5.7-6.8, cataclysm 13.8/17.1 -> 9.9/12.4. At rest unchanged (about 2).
+- Also: cheap check for invalid pixels instead of `isnan()`, glow in six passes (`?glow=12`), the fading marquee borrows the room's 4x surfaces (`?lend=0`, about 200 MB less after a zoom), no contact shadow on black pixels, and a flight or cut in the first half minute no longer leaves the auditorium or City view without
+  their triangle lists. Lobby, flights and City view mostly 5-10 % faster. Picture: at most 1 of 255 apart.
+- Checked: independent code review, live against branch in every scene, frozen-frame comparisons, pictures of both rooms, no page errors, web tests 11 of 11. Details, dead ends and leads: `NOTES-154-perf-28dec.md`.
+- Shipped: main 0a188484 (backups/perf-28dec2026/), hosted deployed, all 1,785 files match by SHA-256, clubs up; zip sha256 746c2b97fc451d14..., both rooms open from a fresh extraction and people reach their seats, no errors. 18770 was off.
+- Not tried: OBS, 4K, runs of several hours, Astra's look. Open for the owner: subway entrance and cleaning cart textures as BC7 (-96 MB, changes approved art a little).

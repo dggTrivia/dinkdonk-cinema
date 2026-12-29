@@ -20,6 +20,9 @@ open, a new renderer included, if the measured gain is there. A full rewrite is 
 - Real chat, muted browser, nothing else on the GPU.
 - Look at the browser's own work too, not only the scripts (trace `UpdateLayoutTree`, `Paint`, 25 Dec 2026): a CSS variable that changes
   every frame is handed down to every element below it unless it is registered with `inherits: false`.
+- **Shaders** (28 Dec 2026): inside a block a uniform switches off, read textures with `textureLod` or `texelFetch`, never
+  `texture()`: that one is worked out even when the block is off. `isnan()` and `isinf()` make the whole shader dearer; a
+  comparison does the same job (`s>-1.&&s<6.e4?c:vec3(0.)`).
 
 ## Steps
 

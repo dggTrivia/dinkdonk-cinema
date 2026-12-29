@@ -71,7 +71,7 @@ Live against branch, GPU ms per frame, each once, one after the other (`cache/ni
 
 Two runs to repeat: lobby filter 6 (p99 152 ms on the branch, 10 live; median the same) and the mirrorball (p99 29 against 19, median lower).
 
-## Last checks, 28 Dec 2026, 22:20-22:40 (all done, waits for the owner's OK to ship)
+## Last checks, 28 Dec 2026, 22:20-22:40 (all done; shipped the same evening, main 0a188484)
 
 - **Lobby filter 6** (live, branch, branch, live; three times in each run): p99 9.6-12.6 ms live, 11.2-14.6 on the branch, median 8.5-9.4 / 8.5-8.9. The 152 ms did not come back.
 - **Mirrorball** in a settled lobby (live, branch, branch, live): median at the start 9.5-9.7 / 9.6-9.9, after it 8.6-9.4 / 8.7-10.5, p99 26-30 / 19-31. No clear difference. One stall of 300 ms on the branch was a new
