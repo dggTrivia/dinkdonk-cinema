@@ -4355,20 +4355,24 @@
     const vs = [...walkers.values()].filter((v) => v !== w && v.sitting && v.seat && v.seat.row !== rows[0] && !v.out && !v.leaving
       && !v.jan && !v.usher && !v.crew && !isPepeLook(v.emName) && !v.reeducated);
     const v = vs[Math.floor(Math.random() * vs.length)];
-    return v ? { seat: seatId(v.seat), kick: v.nick } : null;
+    return v ? { seat: seatId(v.seat), kick: v.nick, kickSeed: v.visitSeed } : null;
   }
+  // the visit the room sent away, never a later one of the same person
+  const kickedVisit = (plan, seed) => plan.kickSeed == null || seed == null || seed === plan.kickSeed;
+  function reeduVictim(plan) { const v = plan?.kick && walkers.get(plan.kick.toLowerCase()); return v && kickedVisit(plan, v.visitSeed) ? v : null; }
+  function dropKicked(plan) { const key = plan.kick.toLowerCase(); for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key && kickedVisit(plan, arrivals[i].seed)) arrivals.splice(i, 1); }
   // whoever the room moved out for a Reeducate goes in any case, also when the Pepe can't come over any more
   function reeduLetGo(plan) {
     if (!plan?.kick) return;
-    const v = walkers.get(plan.kick.toLowerCase());
-    dropArrival(plan.kick.toLowerCase());
+    const v = reeduVictim(plan);
+    dropKicked(plan);
     if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
   }
   function reeduMove(w, plan) {
     if (optionalMovesPaused() && walkers.get(w.key) === w) { w.pendingReeduMove = plan; return; }   // a show is on: afterwards
     const s = plan && seatById(plan.seat);
-    const v = plan?.kick ? walkers.get(plan.kick.toLowerCase()) : null;
-    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
+    const v = reeduVictim(plan);
+    if (plan?.kick) dropKicked(plan);
     // The room has moved them both already. Whoever can't play it now (a popcorn run, still walking in) follows once
     // they sit: else the one kicked stayed here for good, in a seat the room gives to someone else.
     const later = () => {
@@ -4718,10 +4722,10 @@
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
     const events=window.worldHall?.agents;
     // Reset all: whatever plays or loads stops at once, then everything below applies, in whatever order the two streams arrive
-    if (c.startOver && events && events.status().preload?.state !== 'idle') {
+    if (c.startOver) {
       for (const ev of afterSpecial) if (ev.t === 'snapshot') ev.show = ev.director = null;   // (from before the reset)
       for (let i = afterSpecial.length - 1; i >= 0; i--) if (afterSpecial[i].t === 'show') afterSpecial.splice(i, 1);
-      events.stop();
+      if (events && events.status().preload?.state !== 'idle') events.stop();
     }
     if (!prepared && c.cmd === 'houseOut' && events?.active) events.stop();
     if(!prepared&&events?.castLocked && !(c.cmd==='labAgents'&&c.value==='stop') &&
@@ -4738,7 +4742,7 @@
       }
       const event=c.cmd==='labFeature'?c.show:c.cmd==='labDig'?'dig':c.cmd==='labKiss'?'kiss':c.cmd==='labAgents'&&c.value==='run'?'agent':null;
       if(event){
-        if(events.active)return;
+        if(events.active || Date.now() > (c.until ?? Infinity))return;   // (delivered too late: the server has opened the room again)
         for(const ev of afterSpecial.splice(0))applyRoomEvent(ev);
         if((c.cmd==='labFeature'&&['dig','agent','kiss'].includes(event))||!agentReady(event))return;
         specialActors = null;
@@ -5324,14 +5328,14 @@
       case 'reeducate': {
         if (pendingSnapshot) {
           updateSnapshotMember(key, { emote: ev.to, ...(ev.seat ? { seat: ev.seat } : {}) });
-          if (ev.kick) forgetSnapshotMember(ev.kick.toLowerCase());
+          if (ev.kick) forgetSnapshotMember(ev.kick.toLowerCase(), ev.kickSeed);
         }
         const early = !walkers.has(key) && arrivals.find((a) => memberMatches(a, key, ev.seed));
         if (early) {
           if (typeof ev.to === 'string') early.emote = ev.to;
-          if (typeof ev.seat === 'string') { early.seat = ev.seat; reeduLetGo({ kick: ev.kick }); }
+          if (typeof ev.seat === 'string') { early.seat = ev.seat; reeduLetGo({ kick: ev.kick, kickSeed: ev.kickSeed }); }
         } else if (ev.seed == null || walkers.get(key)?.visitSeed === ev.seed) {
-          reeducate(key, typeof ev.to === 'string' ? ev.to : null, typeof ev.seat === 'string' ? { seat: ev.seat, kick: ev.kick || null } : null);
+          reeducate(key, typeof ev.to === 'string' ? ev.to : null, typeof ev.seat === 'string' ? { seat: ev.seat, kick: ev.kick || null, kickSeed: ev.kickSeed } : null);
         }
         break;
       }

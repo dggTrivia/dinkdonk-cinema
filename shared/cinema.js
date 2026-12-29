@@ -193,8 +193,20 @@
       seed: e.seed >>> 0, seat: e.seat ?? null, steppedOut: e.steppedOut === true, place: e.place ?? null, at: e.at, follow: !!ev.follow,
       fromHall: !!ev.fromHall, carried: e.carried, rush: !!ev.rush, again: !!ev.again, say: !!ev.say, room: true };
   }
+  let held = null;   // the queue was switched: events wait until it is known again which emotes can be a body
   function roomEvent(ev) {
     if (ev.page !== ROOM_PAGE) return;
+    if (held) { held.push(ev); return; }
+    if (ev.t === 'snapshot' && !window.DD_WEB && (ev.lobbyHandoff === true) !== room.handoff) {
+      room.handoff = ev.lobbyHandoff === true;
+      held = [ev];
+      avatarPolicy = loadPolicy(); checkAvatars();
+      Promise.race([boxyCheck, new Promise((ok) => setTimeout(ok, 5000))]).catch(() => {}).then(() => {
+        const list = held; held = null;
+        for (const e of list) try { roomEvent(e); } catch (error) { console.error('[cinema] room event', error); }
+      });
+      return;
+    }
     // one place (shared/room.js letIn): an auditorium entry with e.hold is still walking the lobby to screen door 1;
     // the hall gets them in a later walk event, once they went through it
     if (ROOM_PAGE === 'auditorium') {
@@ -208,9 +220,7 @@
       return;
     }
     if (ev.t === 'snapshot') {
-      const queued = ev.lobbyHandoff === true;
-      if (queued !== room.handoff && !window.DD_WEB) { avatarPolicy = loadPolicy(); checkAvatars(); }   // the queue was switched
-      room.handoff = queued;
+      room.handoff = ev.lobbyHandoff === true;
       ev = { ...ev, roster: ev.roster.map((e) => fromEntry(e)) };
     }
     if (ev.t === 'arrivalPreview') ev = { ...ev, guests: ev.guests.map(e => roomAvatar(e)) };
@@ -222,7 +232,14 @@
     const p = new URLSearchParams({ page: ROOM_PAGE, id: room.id, obs: window.obsstudio ? '1' : '0', who: TAG || '', caps: window.DD_ROOM_CAPS || '' });
     const es = new EventSource(((p) => { const h = location.hostname, alt = h === '127.0.0.1' ? 'localhost' : h === 'localhost' ? '127.0.0.1' : null; return alt && !window.DD_WEB && location.protocol === 'http:' && new URLSearchParams(location.search).get('streamhost') !== '0' ? `http://${alt}:${location.port}${p}` : p; })(`/ctl/room?${p}`))   /* streams on the other loopback name: QA 83 */;
     let fellBack = false;
-    let fallback = setTimeout(() => { if (!room.live && !room.handoff) { localWalkIns = fellBack = true; console.warn('[cinema] room unreachable: walk-ins decided here'); } }, 10000);
+    // no room for 10 s: walk-ins are decided here, unless the server says that a queue decides
+    const alone = async (why) => {
+      if (!room.live && !room.handoff && await loadPolicy()) room.handoff = true;
+      if (room.live || room.handoff) return;
+      localWalkIns = fellBack = true;
+      console.warn(`[cinema] ${why}: walk-ins decided here`);
+    };
+    let fallback = setTimeout(() => alone('room unreachable'), 10000);
     // the room counts as live once its snapshot arrived, not when the stream opens: a proxy that holds the stream back
     // (compression, 7 Nov) opened it and then delivered nothing, and the page sat empty instead of falling back
     es.onmessage = (e) => {
@@ -240,7 +257,7 @@
       if (room.live) {
         room.live = false;
         clearTimeout(fallback);
-        fallback = setTimeout(() => { if (!room.live && !room.handoff) { localWalkIns = fellBack = true; console.warn('[cinema] room lost: walk-ins decided here'); } }, 10000);
+        fallback = setTimeout(() => alone('room lost'), 10000);
       }
       // an answer other than 200 (an old server without /ctl/room) closes the stream for good: try again later
       if (es.readyState === EventSource.CLOSED) { clearTimeout(fallback); localWalkIns = !room.handoff; setTimeout(roomConnect, 15000); }

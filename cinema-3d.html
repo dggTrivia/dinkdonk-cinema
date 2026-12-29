@@ -9309,7 +9309,7 @@ void main() {
       return [wait, ...insideSteps(w), { to: [9.5 + (nickRoll(w, 6) - 0.5), 8.55] }, { to: [9.5 + (nickRoll(w, 7) - 0.5), 9.55] }, { to: [x, 9.95] }, { call: () => cry(w, 1) }, { wait: 0.9 + 1.4 * nickRoll(w, 13) },
         { call: () => cry(w, 2) }, { to: [9.5 + (nickRoll(w, 14) - 0.5), 9.6] }, { to: [9.5 + (nickRoll(w, 15) - 0.5) * 0.9, 8.5] }, ...mill(2), ...huddle];
     }
-    if (r < 0.60) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...(r < 0.48 ? [] : mill(1)), { to: GATE_OUT }, { call: (x) => { x.doorBound = false; x.room = (quakeNow?.t ?? 0) > 36 ? 0 : Math.floor(nickRoll(x, 2) * 3); const steps = doorSteps(x); for (const s of steps) s.door = true; x.plan.unshift(...steps); } }];   // into the auditorium
+    if (r < 0.60) return [wait, { call: () => cry(w) }, ...insideSteps(w), ...(r < 0.48 ? [] : mill(1)), { to: GATE_OUT }, { call: (x) => { x.doorBound = false; x.room = (quakeNow?.t ?? 0) > 36 || Cinema.room.handoff ? 0 : Math.floor(nickRoll(x, 2) * 3); const steps = doorSteps(x); for (const s of steps) s.door = true; x.plan.unshift(...steps); } }];   // into the auditorium
     if (r < 0.76) {
       const at = QUAKE_HIDE[Math.floor(nickRoll(w, 33) * QUAKE_HIDE.length)];
       return [wait, { call: () => cry(w) }, ...insideSteps(w), { to: [at[0] + (nickRoll(w, 34) - 0.5) * 0.3, at[1]] }, { call: (x) => { x.cower = true; } }, { until: panicLeft }, { call: (x) => { x.cower = false; } }];

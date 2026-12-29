@@ -280,6 +280,7 @@ function specialActive() {
 }
 // what would pull the camera, the seats or the room away from under a show (Reset and Empty stop it instead)
 const HOLDS_FOR_SHOW = /^(house|screen|fly|flyback|scene|cut|cut-to-lobby|cut-to-cinema|kickSleepers|yeefront|phase|movie|shot|runEvent|camera|houseOut|outro|follow|remove|reeducate|intermission|crowdAction|random|wide|next|lights|director|every|zoom|phaseAuto|discussion)$/;
+const SHOW_START_MS = 8000;   // how long a start may take to reach its screen and be answered
 const SHOW_START = ['labFeature', 'labKiss', 'labDig'];
 function readJson(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -407,13 +408,14 @@ async function controlRoute(req, res, pathname) {
     // a scene setting: remembered here, and every screen of the scene gets all of that scene's settings
     const out = settings.command({ ...cmd, page }) ? { ...settings.message(page), ...(cmd.id ? { id: cmd.id } : {}) } : cmd;
     followQueueSwitch();
+    if (starting) out.until = Date.now() + SHOW_START_MS - 500;
     const line = `data: ${JSON.stringify(out)}\n\n`;
     let count = 0;
     for (const [s, target] of screens) {
       if (target.page !== page || (cmd.id && cmd.id !== target.id)) continue;
       if (sseWrite(s, line)) count++;
     }
-    if (count && starting) { showStartingUntil = Date.now() + 8000; startingScreen = cmd.id; startingRequest = cmd.request; }
+    if (count && starting) { showStartingUntil = Date.now() + SHOW_START_MS; startingScreen = cmd.id; startingRequest = cmd.request; }
     send(res, 200, TYPES['.json'], JSON.stringify({ screens: count }));
     return true;
   }

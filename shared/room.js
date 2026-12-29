@@ -623,10 +623,12 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     s.houseOut = false;
     const A = state.pages.auditorium, rep = reports.auditorium, out = A.out;
     delete A.out;
-    const shown = rep && rep.id === lead.auditorium && Date.now() - rep.at < 10000 ? new Map(rep.chatters.map((c) => [String(c.nick || '').toLowerCase(), String(c.status || '')])) : null;
+    const shown = rep && rep.id === lead.auditorium && Date.now() - rep.at < 10000 ? rep.chatters : null;
+    // one nick can be listed twice: still in the seat, and as a new visit outside
+    const where = (e) => { const all = shown.filter((c) => String(c.nick || '').toLowerCase() === e.key); return String((all.find((c) => c.seed === e.seed) || all[0])?.status || ''); };
     const back = [];
     for (const e of out?.list || []) {
-      const status = shown ? shown.get(e.key) || '' : Date.now() - out.at < LEFT_MS ? 'seat ' : '';
+      const status = shown ? where(e) : Date.now() - out.at < LEFT_MS ? 'seat ' : '';
       const inside = /^(seat |walking in|tunnel|getting popcorn)/.test(status);
       if (!inside && status !== 'waiting outside') continue;
       arrivals.delete(e.key);
@@ -1014,7 +1016,13 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
         if (pick) emit(page, { t: 'follow', nick: pick.nick, manual: true });
         break;
       }
-      case 'remove': removeEntry(page, key, 'panel'); break;
+      case 'remove': {
+        // during "Everyone leaves" the room has let them go already, but they still sit there
+        const leaving = page === 'auditorium' && P.out?.list.find((x) => x.key === key);
+        removeEntry(page, key, 'panel');
+        if (leaving) { forgetOut(key); emit(page, { t: 'remove', nick: leaving.nick, seed: leaving.seed, why: 'panel' }); }
+        break;
+      }
       case 'reentryPass': {
         const e = page === 'auditorium' && find(page, key);
         if (!e || P.show.houseOut || !e.seat || e.seat !== c.seat || typeof c.away !== 'boolean' || !!e.steppedOut === c.away) return;
@@ -1083,7 +1091,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
             const victims = roster.filter((x) => x !== e && x.seat && !x.steppedOut && !isPepeLook(x.emote) && !x.reeducated && seatOf(x.seat)?.ri !== 0);
             const v = victims[Math.floor(Math.random() * victims.length)];
             if (v) {
-              move = { seat: v.seat, kick: v.nick };
+              move = { seat: v.seat, kick: v.nick, kickSeed: v.seed };   // (that visit only: they may be back before the show is over)
               roster.splice(roster.indexOf(v), 1);   // (no remove event: the screens play the kick and walk them out)
               kickedAt.set(v.key, Date.now());
             }
