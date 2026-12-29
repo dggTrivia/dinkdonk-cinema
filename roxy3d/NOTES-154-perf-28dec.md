@@ -71,9 +71,15 @@ Live against branch, GPU ms per frame, each once, one after the other (`cache/ni
 
 Two runs to repeat: lobby filter 6 (p99 152 ms on the branch, 10 live; median the same) and the mirrorball (p99 29 against 19, median lower).
 
-## Paused 28 Dec 2026, about 09:15 (owner)
+## Last checks, 28 Dec 2026, 22:20-22:40 (all done, waits for the owner's OK to ship)
 
-Tools and data stay in `cache/night/` (local). To go on: `cache/night/up.sh` starts relay 18777, server 18778 and the old-version proxy 18775.
-Open: those two repeats, and a last check of everything together (both rooms' pictures, `room-wide.bin` against the changed code). Then ask the owner before shipping.
+- **Lobby filter 6** (live, branch, branch, live; three times in each run): p99 9.6-12.6 ms live, 11.2-14.6 on the branch, median 8.5-9.4 / 8.5-8.9. The 152 ms did not come back.
+- **Mirrorball** in a settled lobby (live, branch, branch, live): median at the start 9.5-9.7 / 9.6-9.9, after it 8.6-9.4 / 8.7-10.5, p99 26-30 / 19-31. No clear difference. One stall of 300 ms on the branch was a new
+  4096 emote sheet being set up (`gl-emotes.js`, not changed here). Right after loading, both versions stall while shaders finish.
+- **`room-wide.bin`** fits the changed code: lists and wide masks of both rooms `ready`, no warning.
+- **Pictures** of the lobby (wide, close, City view) and the auditorium (wide, close, lights down), live next to branch: same light, colors and geometry by eye. No page errors in any run.
+
+Not tried: OBS, 4K, runs of several hours, Astra's look.
+Tools and data stay in `cache/night/` (local); `up.sh` starts relay 18777, server 18778 and the old-version proxy 18775.
 Seen: after a zoom the lobby takes 12-20 s to reach its short triangle list (the camera's spring creeps under .05 px), about 1 ms a frame until then.
 Heat with the lid shut: graphics card up to 86 C at 75 W.
