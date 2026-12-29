@@ -122,7 +122,7 @@ function seatsFromLayout(file) {
  *   idleMs      no screen open for this long: the room starts over and takes nobody from chat until a screen opens
  *               (0 = never; the hosted server keeps its own clock for all its rooms), onIdle() is told
  */
-function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined, lobbyQueue = false, specialActive = () => false, idleMs = 0, onIdle = null } = {}) {
+function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set(), log = () => {}, crowd = () => undefined, lobbyQueue = false, fresh = false, specialActive = () => false, idleMs = 0, onIdle = null } = {}) {
   const arrivals = new Map();
   let nextArrivalOrder = 0;
   const missingLobbyVisits = new Map();
@@ -198,7 +198,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
     try {
       const s = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (s?.v !== 1 || !s.pages) return;
-      if (!lobbyQueue && Array.isArray(s.away)) {
+      if (!lobbyQueue && !fresh && Array.isArray(s.away)) {
         state.away = s.away;
         trimAway();
       }
@@ -209,24 +209,25 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       for (const p of PAGES) {
         const src = s.pages[p];
         if (!src) continue;
-        if (p === 'auditorium' && src.show?.houseOut && Array.isArray(src.out?.list)) {
+        if (p === 'auditorium' && !lobbyQueue && !fresh && src.show?.houseOut && Array.isArray(src.out?.list)) {
           state.pages[p].out = { at: Number(src.out.at) || 0, list: src.out.list.filter(e => e && typeof e.key === 'string') };
         }
         if (src.director) Object.assign(state.pages[p].director, src.director, { wantNext: false });
         // A fresh local movie night keeps host preferences but starts with empty rooms and the default show.
         if (lobbyQueue) {
           Object.assign(state.pages[p].director, { on: true, nextAt: freshDirector().nextAt });
-          if (p === 'auditorium' && state.pages[p].out) state.pages[p].show.houseOut = true;
           continue;
         }
-        if (Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
+        if (!fresh && Array.isArray(src.roster)) state.pages[p].roster = src.roster.filter((e) => e && typeof e.key === 'string');
         if (p === 'auditorium' && src.show) {
           const { shadowRound, singAlongAt, ...show } = src.show;   // (both retired 29 Nov 2026)
           Object.assign(state.pages[p].show, show);
+          if (fresh) state.pages[p].show.houseOut = false;
           if (!SCREENS.includes(state.pages[p].show.screen) && state.pages[p].show.screen !== 'notice') state.pages[p].show.screen = 'auto';
         }
       }
-      if (lobbyQueue) { changed(); return; }
+      if (!lobbyQueue) state.settings.joinCommand = false;   // (!cinema is a rule of the queue)
+      if (lobbyQueue || fresh) { changed(); return; }
       log(`room: loaded ${state.pages.lobby.roster.length} in the lobby, ${state.pages.auditorium.roster.length} in the auditorium`);
     } catch { /* first start */ }
   }
@@ -631,7 +632,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       arrivals.delete(e.key);
       bookings.delete(e.key);
       const queued = find('auditorium', e.key);   // they talked meanwhile: the room has them as someone waiting outside
-      if (queued) { if (inside) queued.seat = e.seat; continue; }
+      if (queued) { if (inside) { queued.seat = e.seat; queued.seed = e.seed; } continue; }   // still in the seat: the same visit goes on
       delete e.steppedOut;
       if (!inside) e.seat = null;
       back.push(e);
@@ -710,12 +711,14 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
   // Lobby door crossings transfer the existing identity, even if the auditorium has no screen open.
   function finishLobbyVisit(key, cmd) {
     const entry = find('lobby', key);
+    const elsewhere = Number.isInteger(cmd.door) && cmd.door > HALL_DOOR + 1;   // (the cataclysm sends people through any door)
     if (!entry || cmd.seed !== entry.seed) {
       return find('auditorium', key)?.seed === cmd.seed && Number.isInteger(cmd.seed) ? 'accepted' : 'stale';
     }
     if (!subs.lobby.get(cmd.screen)?.caps.has('handoff') || cmd.screen !== lead.lobby) return 'retry';
     removeEntry('lobby', key, 'left');
     if (!cmd.entered || find('auditorium', key)) return 'accepted';
+    if (elsewhere) { requeueLobbyVisit(entry, Date.now()); return 'accepted'; }
     if (entry.emote === 'MOPPING') {
       emit('auditorium', { t: 'janny', nick: entry.nick, d: entry.d });
       return 'accepted';
@@ -1257,7 +1260,7 @@ function createRoom({ file = null, layoutFile = null, emoteNames = () => new Set
       case 'litter': s.litter = !!c.on; s.fullAt = 0; checkFull(); emitShow(); break;
       case 'lights': s.lightsOn = !!c.on && s.phase === 'film'; s.house = s.lightsOn ? 'up' : ''; break;
       case 'houseOut':
-        if (c.on) startHouseOut(s); else endHouseOut(s);
+        if (c.on) { startHouseOut(s); emitShow(); } else endHouseOut(s);   // (told in order with the walk-ins that follow)
         break;
       default: break;
     }

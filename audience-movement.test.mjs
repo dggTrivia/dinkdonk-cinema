@@ -6,14 +6,14 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('./shared/three-aud-life.js', import.meta.url), 'utf8');
 const methods = [
   'isSpecialActor', 'stopForRemovedActor', 'availableGuest', 'onPurge', 'returnFromPass',
-  'waitOutside', 'stepOut', 'applyPass', 'moveSeat', 'spotVisit', 'tellRoom',
+  'waitOutside', 'stepOut', 'applyPass', 'clearExtra', 'moveSeat', 'spotVisit', 'tellRoom',
 ];
 const scripts = methods.map(name => {
   const method = source.match(new RegExp(`^  function ${name}\\([^\\n]*\\n[\\s\\S]*?^  }`, 'm'));
   assert.ok(method, name);
   return method[0];
 });
-const pauseExpression = source.match(/^  const optionalMovesPaused = .*;$/m)[0];
+const pauseExpression = [/^  const optionalMovesPaused = .*;$/m, /^  const beingKicked = .*$/m].map(re => source.match(re)[0]).join('\n');
 
 function fixture() {
   const actions = [];
@@ -71,7 +71,7 @@ test('cold Run defers a pass start and continuing an outward walk can finish at 
   assert.deepEqual(actions, ['stand', 'return']);
 });
 
-test('ordinary seat moves wait while a story seat move can proceed', () => {
+test('seat moves wait for a show', () => {
   const { walker, agents, context } = fixture();
   const original = walker.seat;
   const next = { u: 3, v: 4, z: 5, taken: false };
@@ -79,7 +79,8 @@ test('ordinary seat moves wait while a story seat move can proceed', () => {
   assert.equal(context.moveSeat(walker, next), false);
   assert.equal(walker.seat, original);
   assert.equal(next.taken, false);
-  assert.equal(context.moveSeat(walker, next, true), true);
+  agents.active = agents.castLocked = false;
+  assert.equal(context.moveSeat(walker, next), true);
   assert.equal(walker.seat, next);
   assert.equal(next.taken, true);
   assert.equal(original.taken, false);
@@ -88,7 +89,7 @@ test('ordinary seat moves wait while a story seat move can proceed', () => {
 test('guests with pending movement cannot be cast', () => {
   const { walker, context } = fixture();
   assert.equal(context.availableGuest(walker), true);
-  for (const flag of ['leaving', 'passWanted', 'passStage', 'pendingSeat', 'pendingReeducation', 'pendingReeduMove', 'reeduKickBy']) {
+  for (const flag of ['leaving', 'passWanted', 'passStage', 'pendingSeat', 'pendingReeducation', 'pendingReeduMove', 'reeduOpen']) {
     walker[flag] = true;
     assert.equal(context.availableGuest(walker), false, flag);
     delete walker[flag];
@@ -134,4 +135,17 @@ test('a delayed usher visit cannot kick during a show or after the guest rejoins
   context.walkers.set(walker.key, { ...walker, visitSeed: walker.visitSeed + 1 });
   usher.onArrive(usher);
   assert.deepEqual(actions, ['back', 'back']);
+});
+
+test('MovieCritic gives his seat to a real guest, and a Reeducate victim always leaves', () => {
+  const { walker, context } = fixture();
+  const seat = { u: 3, v: 4, z: 5, taken: true };
+  context.removeWalker = w => { context.walkers.delete(w.key); w.seat.taken = false; };
+  context.walkers.set('#moviecritic', { key: '#moviecritic', labExtra: true, sitting: true, seat });
+  assert.equal(context.moveSeat(walker, seat), true);
+  assert.equal(walker.seat, seat);
+  assert.equal(context.walkers.has('#moviecritic'), false);
+  context.walkers.set('pepe', { key: 'pepe', reeduOpen: { kick: 'Guest' } });
+  walker.sitting = true;
+  assert.equal(context.availableGuest(walker), false);
 });

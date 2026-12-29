@@ -59,14 +59,15 @@
       .then(list => Array.isArray(list) ? list : null)
       .catch(() => null)
     : Promise.resolve(null);
-  let avatarPolicy = loadPolicy(), policyNames = [];
-  avatarPolicy.then((list) => { if (list && !room.live) room.handoff = true; });
+  let avatarPolicy = loadPolicy(), policyNames = [], basePool = DEFAULT_POOL;
+  avatarPolicy.then((list) => { if (list && room.page && !room.live) room.handoff = true; });
   const checkAvatars = () => {
     boxyCheck = avatarPolicy.then(async list => {
       for (const name of policyNames) boxy.delete(name);
       policyNames = list || [];
       if (list) for (const name of list) boxy.add(name);
       else if (SB.emotes.css) await findBoxyEmotes();
+      pool = basePool;
       const eligible = pool.filter(okAvatar);
       if (eligible.length >= 4) pool = eligible;
     });
@@ -76,6 +77,7 @@
     const have = DEFAULT_POOL.filter((e) => SB.emotes.names.has(e));
     pool = have.length >= 4 ? have : [...SB.emotes.names].filter((e) => !YEE_LOOKS.has(e)).slice(0, 24);
     if (!pool.length) pool = DEFAULT_POOL;
+    basePool = pool;
     checkAvatars();
   });
   let boxyCheck = null;   // the shared room waits for avatar eligibility before subscribing

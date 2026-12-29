@@ -1660,18 +1660,11 @@
     dropBubble(w);
     w.el.remove();
     w.nm.remove();
-    if (w.seat) {
-      const victim = w.reeduVictim;
-      if (victim?.reeduKickBy === w && walkers.get(victim.key) === victim && victim.sitting && !victim.out) {
-        victim.seat = w.seat;
-        victim.reeduKickBy = null;
-        victim.pendingOut = 'kicked';   // the room let them go already
-      } else w.seat.taken = false;
-    }
+    if (w.seat) w.seat.taken = [...walkers.values()].some((o) => o !== w && o.seat === w.seat && o.sitting);   // (a Reeducate's victim may still sit there)
     walkers.delete(w.key);
     glPhase.delete(w.key);
-    reeduLetGo(w.reeduPlan || w.pendingReeduMove || w.pendingReeducation?.plan);
-    w.reeduPlan = w.pendingReeduMove = w.pendingReeducation = null;
+    reeduLetGo(w.reeduOpen || w.pendingReeduMove || w.pendingReeducation?.plan);
+    w.reeduOpen = w.pendingReeduMove = w.pendingReeducation = null;
     if (w.jan) jannies.delete(w.key);
     // a janny removed on its way to escort someone (purged, panel): they leave alone instead of waiting in their seat
     // for good (onPurge ignores anyone already on the way out; QA 05 Nov)
@@ -2029,10 +2022,11 @@
     [/^(monkaS|nathanOOO|OOOO|SWEATSTINY|Concerned)$/, 'shock']];
   let reactAt = 0;
   let reaction = null;
+  const beingKicked = (w) => [...walkers.values()].some((o) => o.reeduOpen?.kick?.toLowerCase() === w.key);   // a Reeducate's victim, until they are out
   function availableGuest(w, includeSleepers = false) {
     return w.sitting && w.seat && (includeSleepers || !w.dozing) && !w.out && !w.jan && !w.usher && !w.crew &&
       !w.leaving && !w.reeducating && !w.checkPhone && w !== hall.snacker && !w.passWanted && !w.passStage &&
-      !w.pendingSeat && !w.fallbackSeat && !w.pendingReeducation && !w.pendingReeduMove && !w.reeduKickBy && !w.reeduVictim;
+      !w.pendingSeat && !w.fallbackSeat && !w.pendingReeducation && !w.pendingReeduMove && !w.reeduOpen && !beingKicked(w);
   }
   function availableAudience(includeSleepers = false) {
     return [...walkers.values()].filter(w => availableGuest(w, includeSleepers));
@@ -2776,7 +2770,7 @@
 
   function stepOut(w) {
     if (optionalMovesPaused() || !w.sitting || w.out || w.leaving || w.reeducating || w.pendingSeat ||
-        w.pendingReeducation || w.pendingReeduMove || w.reeduKickBy || w.reeduVictim || hall.snacker === w || houseOut) return;
+        w.pendingReeducation || w.pendingReeduMove || w.reeduOpen || hall.snacker === w || houseOut) return;
     w.passStage = 'leaving';
     if (director.follow?.w === w && director.follow.manual) director.follow.endAt = 0;
     w.leaving = true;
@@ -2815,9 +2809,15 @@
 
   // Someone seated moves to another seat (the panel's "Yee to the front", owner 11 Nov 2026; the room picks the seat):
   // up, down the stair aisle to the cross-aisle, along to the new row and in. They sit down on arrival like anyone.
-  function moveSeat(t, seat, eventMove = false) {
-    if ((!eventMove && optionalMovesPaused()) || !t.sitting || !t.seat || !seat || seat.taken ||
-        t.leaving || t.out || t.reeducating || t.reeduKickBy || t.reeduVictim || hall.snacker === t) return false;
+  // MovieCritic is only on this screen: his seat belongs to whoever the room gives it to
+  function clearExtra(seat) {
+    const extra = seat?.taken && [...walkers.values()].find((o) => o.seat === seat && o.labExtra);
+    if (extra && !isSpecialActor(extra)) removeWalker(extra);
+  }
+  function moveSeat(t, seat) {
+    if (!t.labExtra) clearExtra(seat);
+    if (optionalMovesPaused() || !t.sitting || !t.seat || !seat || seat.taken ||
+        t.leaving || t.out || t.reeducating || hall.snacker === t) return false;
     const old = t.seat, n0 = L.walk_route.rear_portal_to_cross_aisle.length;
     if (t.dozing) doze(t, false);
     old.taken = false;
@@ -2840,8 +2840,6 @@
     w.roomSeat = id;
     w.pendingSeat = w.fallbackSeat = null;
     const seat = seatById(id);
-    const extra = seat?.taken && [...walkers.values()].find((o) => o.seat === seat && o.labExtra);
-    if (extra && !isSpecialActor(extra)) removeWalker(extra);
     if (seat && seat !== w.seat && !w.out && (!w.leaving || w.passStage)) {
       if (w.passStage || w.reeducating || isSpecialActor(w) || !moveSeat(w, seat)) w.pendingSeat = seat;
     }
@@ -4359,55 +4357,42 @@
     const v = vs[Math.floor(Math.random() * vs.length)];
     return v ? { seat: seatId(v.seat), kick: v.nick } : null;
   }
+  // whoever the room moved out for a Reeducate goes in any case, also when the Pepe can't come over any more
   function reeduLetGo(plan) {
-    const v = plan?.victim;
-    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
-    if (v && walkers.get(v.key) === v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
+    if (!plan?.kick) return;
+    const v = walkers.get(plan.kick.toLowerCase());
+    dropArrival(plan.kick.toLowerCase());
+    if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
   }
   function reeduMove(w, plan) {
+    if (optionalMovesPaused() && walkers.get(w.key) === w) { w.pendingReeduMove = plan; return; }   // a show is on: afterwards
     const s = plan && seatById(plan.seat);
-    // The room has moved them both already. Whoever is kicked goes in any case, also when the Pepe can't come over any
-    // more: else they stayed here for good, in a seat the room gives to someone else.
-    if (!s || walkers.get(w.key) !== w || w.out || w.leaving || w.seat === s) { reeduLetGo(plan); return; }
-    if (optionalMovesPaused() || !w.sitting) { w.pendingReeduMove = plan; return; }
-    const v = plan.victim;
-    if (plan.kick) dropArrival(plan.kick.toLowerCase());
-    const victim = v && walkers.get(v.key) === v && v.seat === s && availableGuest(v, true) ? v : null;
+    const v = plan?.kick ? walkers.get(plan.kick.toLowerCase()) : null;
+    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
+    // The room has moved them both already. Whoever can't play it now (a popcorn run, still walking in) follows once
+    // they sit: else the one kicked stayed here for good, in a seat the room gives to someone else.
+    const later = () => {
+      if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
+      if (s && walkers.get(w.key) === w && !goingAway(w) && w.seat !== s) w.pendingSeat = s;
+    };
+    if (!s || walkers.get(w.key) !== w || !w.sitting || w.out || w.leaving || w.seat === s) { later(); return; }
+    const victim = v && v.seat === s && v.sitting && !v.out && !v.leaving ? v : null;
     if (victim) s.taken = false;   // (moveSeat wants it free; the victim keeps a copy of it to walk out from)
-    if (s.taken || !moveSeat(w, s)) {
-      if (victim) s.taken = true;
-      if (v && walkers.get(v.key) === v && v.seat === s && !goingAway(v) && !v.jan && !v.usher) {
-        v.pendingOut = 'kicked';
-      }
-      w.pendingSeat = s;
-      return;
-    }
-    if (victim) {
-      victim.seat = { ...s, taken: false };
-      victim.reeduKickBy = w;
-      w.reeduVictim = victim;
-    }
+    if (s.taken || !moveSeat(w, s)) { if (victim) s.taken = true; later(); return; }
     startFollow(w, true);   // the camera goes along
     if (director.follow) director.follow.reeduWalk = true;
     const held = () => director.follow?.w === w && director.follow.reeduWalk;
     let kicked = !victim;
+    if (victim) w.reeduOpen = plan;   // (removed on the way over: the victim leaves all the same)
     const t = setInterval(() => {
-      if (walkers.get(w.key) !== w || w.out || w.leaving || w.seat !== s) {
-        clearInterval(t);
-        return;
-      }
+      if (walkers.get(w.key) !== w || w.out || w.leaving) { clearInterval(t); if (!kicked) reeduLetGo(plan); return; }
       if (!kicked) {
-        if (walkers.get(victim.key) !== victim || victim.reeduKickBy !== w || victim.out || victim.leaving || !victim.sitting) {
-          if (victim.reeduKickBy === w) victim.reeduKickBy = null;
-          w.reeduVictim = null;
-          kicked = true;
-          return;
-        }
-        if (Math.hypot(w.pos[0] - victim.pos[0], w.pos[1] - victim.pos[1]) >= 0.95) return;
+        const near = Math.hypot(w.pos[0] - victim.pos[0], w.pos[1] - victim.pos[1]) < 0.95;   // (right beside them, in their row)
+        if (!near) return;
         if (optionalMovesPaused()) { w.wait = Math.max(w.wait || 0, .2); return; }
         kicked = true;
-        victim.reeduKickBy = null;
-        w.reeduVictim = null;
+        w.reeduOpen = null;
+        if (walkers.get(victim.key) !== victim || victim.out || victim.leaving) return;
         // the kick: the Pepe stops, swings, "get out"; the one kicked jolts out of the seat and walks out of the cinema
         w.wait = 1.8;
         w.bod.classList.remove('reedu-kick'); void w.bod.offsetWidth; w.bod.classList.add('reedu-kick');
@@ -4417,8 +4402,9 @@
         goingOut(victim, '👢 KICKED OUT');
         setTimeout(() => {
           victim.bod.classList.remove('reedu-kicked');
-          if (walkers.get(victim.key) !== victim || !victim.sitting || !victim.out) return;
+          if (walkers.get(victim.key) !== victim || !victim.sitting) return;
           standUp(victim);
+          victim.seat = { ...s, taken: false };   // (their exit frees this copy, not the Pepe's new seat)
         }, 650);
         return;
       }
@@ -4431,24 +4417,23 @@
   // to: the Pepe the room chose (every screen the same); without the room (local walk-ins) this screen's map
   function reeducate(key, to, plan) {
     const w = walkers.get(key);
-    if (!w || w.out || w.reeducating) return false;
+    if (!w || w.reeducating) return false;
     const target = to || PEPE_OF[w.emName];
     if (!target) return false;
     if (plan === undefined) plan = reeduPlan(w);   // (no room: this screen picks)
-    if (plan?.kick && !Object.hasOwn(plan, 'victim')) plan = { ...plan, victim: walkers.get(plan.kick.toLowerCase()) };
-    if (optionalMovesPaused()) { w.pendingReeducation = { target, plan }; return true; }
+    if (optionalMovesPaused()) { w.pendingReeducation = { target, plan }; return true; }   // a show is on: afterwards
     w.reeducated = true;
     // the screen shots are running, or they're not in the hall right now: just the new look (and the seat change)
     if (shotsActive || shotCam || w.out || w.leaving || w.seen === false) { reeduSetEmote(w, target); reeduMove(w, plan); return true; }
     reeduStyles();
     w.reeducating = true;
-    w.reeduPlan = plan;   // (removed halfway: the one they were to kick goes all the same)
+    w.reeduOpen = plan;
     if (w.dozing) doze(w, false);
     w.lastMsg = performance.now();
     w.dozeK = 0;
     startFollow(w, true);
     if (director.follow) Object.assign(director.follow, { reedu: true, z: clamp(director.zoom * 1.35, 1.6, 4), endAt: performance.now() + REEDU.total });
-    const live = () => walkers.get(key) === w && !w.out;
+    const live = () => walkers.get(key) === w;
     setTimeout(() => {
       if (!live()) return;
       w.bod.classList.add('reedu-decay');
@@ -4470,10 +4455,8 @@
       w.reeducating = false;
       w.bod.classList.remove('reedu-arrive');
       if (director.follow?.w === w && director.follow.reedu) endFollow();
-      const open = w.reeduPlan;
-      w.reeduPlan = null;
-      if (live()) reeduMove(w, plan);
-      else if (open) reeduLetGo(open);   // out of the front row: a free seat, or someone else's
+      w.reeduOpen = null;
+      if (live()) reeduMove(w, plan);   // out of the front row: a free seat, or someone else's
     }, REEDU.total);
     return true;
   }
@@ -4735,7 +4718,11 @@
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
     const events=window.worldHall?.agents;
     // Reset all: whatever plays or loads stops at once, then everything below applies, in whatever order the two streams arrive
-    if (c.startOver && events && events.status().preload?.state !== 'idle') events.stop();
+    if (c.startOver && events && events.status().preload?.state !== 'idle') {
+      for (const ev of afterSpecial) if (ev.t === 'snapshot') ev.show = ev.director = null;   // (from before the reset)
+      for (let i = afterSpecial.length - 1; i >= 0; i--) if (afterSpecial[i].t === 'show') afterSpecial.splice(i, 1);
+      events.stop();
+    }
     if (!prepared && c.cmd === 'houseOut' && events?.active) events.stop();
     if(!prepared&&events?.castLocked && !(c.cmd==='labAgents'&&c.value==='stop') &&
        !['say','add','litter','reset','settings'].includes(c.cmd))return;
@@ -5048,7 +5035,7 @@
       // Show over: everyone stands up and leaves, new arrivals wait until the next Seating (on: false stops it)
       case 'houseOut': houseOut = !!c.on; nextLeaver = 0; if (houseOut) closeReentryPasses(); break;
       case 'reset': resetHall(); HouseNotice.apply(show, {withdraw:true}); show.intermissionUntil = 0; applyPhase(); break;
-      case 'remove': removeNick(key); break;
+      case 'remove': { const w = walkers.get(key); if (!inRoom() || (w && (w.jan || w.usher || w.visitSeed == null))) removeNick(key); break; }
       case 'reeducate': if (!inRoom()) reeducate(key); break;   // (in the room it comes back as a room event, on every screen)
       case 'add':
       case 'say': {
@@ -5339,7 +5326,11 @@
           updateSnapshotMember(key, { emote: ev.to, ...(ev.seat ? { seat: ev.seat } : {}) });
           if (ev.kick) forgetSnapshotMember(ev.kick.toLowerCase());
         }
-        if (ev.seed == null || walkers.get(key)?.visitSeed === ev.seed) {
+        const early = !walkers.has(key) && arrivals.find((a) => memberMatches(a, key, ev.seed));
+        if (early) {
+          if (typeof ev.to === 'string') early.emote = ev.to;
+          if (typeof ev.seat === 'string') { early.seat = ev.seat; reeduLetGo({ kick: ev.kick }); }
+        } else if (ev.seed == null || walkers.get(key)?.visitSeed === ev.seed) {
           reeducate(key, typeof ev.to === 'string' ? ev.to : null, typeof ev.seat === 'string' ? { seat: ev.seat, kick: ev.kick || null } : null);
         }
         break;
