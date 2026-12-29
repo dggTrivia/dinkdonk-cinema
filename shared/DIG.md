@@ -1,4 +1,4 @@
-Never Dig Straight Down — Cinema Lab only
+Never Dig Straight Down
 =========================================
 Host → Auditorium → Seating → Special Events. Run with one awake seated chatter.
 A stop before lava restores the seat. A death at 32.82 seconds releases it unless Respawn
@@ -7,8 +7,7 @@ The janitor closes the opening at 42.22 seconds. Camera control returns at 54 se
 
 The optional local track goes in shared/dig-music.mp3. Choose Mice on Venus in the host.
 Playback starts 46 seconds into the file. Allow 100 seconds for the whole cue.
-Music and effects play through the lab browser source. With event music enabled the Lab lowers configured OBS music inputs by 16 dB and restores untouched faders at the end or on Stop. No music leaves the mixer alone.
-Use Test crowd → Fill or Clear in the header. These avatars are local, yield to real arrivals and never enter the server queue.
+Music and effects play through the browser source. OBS and its audio sources are never touched.
 
 Blender build command: blender -b --factory-startup -P shared/build-dig.py
 The iron pick is based on supplied views. Cobblestone and ore sample the top faces of

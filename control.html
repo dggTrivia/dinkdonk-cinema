@@ -912,7 +912,7 @@
       if(!j.screens)$('screens').textContent=j.error||'Open the standby screen or OBS source first.';
       return j;
     })
-    .catch(()=>{const error='Cannot reach the standby server.';$('screens').textContent=error;return {error}});
+    .catch(()=>{const error='The standby server is not reachable (start-standby.bat).';$('screens').textContent=error;return {error}});
   };
   let dir = null;
   let preshow = null;

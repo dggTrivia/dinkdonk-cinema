@@ -1,6 +1,6 @@
-# Cinema Lab events
+# Special events
 
-Each folder is keyed by the ID sent by the host. Edit its event.js and private helpers here. Older shared module URLs forward to these same files for standalone previews. No second implementation is needed.
+Each folder is keyed by the ID sent by the host. Edit its event.js and private helpers here.
 
 | Folder | Contents |
 | --- | --- |
@@ -26,7 +26,7 @@ Each folder is keyed by the ID sent by the host. Edit its event.js and private h
 2. The renderer owns one event slot. shared/event-manager.js handles lazy imports, preparation, expiry, cancellation and errors. shared/double-exposure.js coordinates the camera, timing and room state.
 3. An event creates private resources per factory call. Prepare offstage, attach when playback starts, restore borrowed state in close, and release owned resources in dispose even if begin never ran. Use shared/event-dispose.js only on owned objects. Never release the auditorium renderer, room geometry or borrowed emote textures.
 4. Pass the preparation signal to `loadEventModel` or `loadEventGltf` from shared/event-model.js. Recheck the signal before attaching any resource after an await. Dispose an owned late result locally. When an event owns a texture that displays a borrowed avatar image, use `setBorrowedTextureImage` so disposal frees the texture and preserves the image.
-5. Load long tracks into seekable media elements. Use `waitForMedia` before the event clock starts and `releaseMedia` on disposal. Decode short, timed effects during preparation. Keep playback and mixer leases tied to the active event.
+5. Load long tracks into seekable media elements. Use `waitForMedia` before the event clock starts and `releaseMedia` on disposal. Decode short, timed effects during preparation. Keep playback tied to the active event.
 6. Use `world.compileEvent(stage)` to warm materials drawn by the main auditorium renderer. It compiles against the room's actual HDR pass and restores the previous render target before waiting. Warm an event-owned renderer with its own draw settings.
 
 ## Music endings
@@ -39,6 +39,6 @@ Each folder is keyed by the ID sent by the host. Edit its event.js and private h
 
 Existing GLB, texture, audio and video packs stay at their original URLs. The assetBase in relocated modules resolves paths from shared/ to preserve Blender exports, player URLs and preview tools. For new shows keep private models, textures and audio next to event.js in models/, textures/ and audio/ as needed. Use new URL with import.meta.url for those files. Keep reusable helpers in shared/.
 
-See [the lifecycle guide](../docs/lab-event-lifecycle.md) for the factory, registration and test checklist.
+See [the lifecycle guide](../docs/special-events.md) for the factory, registration and test checklist.
 
 Run `node --test event-lifecycle.test.mjs` with Node.js 24 or later. The tests resolve every registered entry through the browser import map, check that importing event modules leaves preparation idle, and exercise cancellation, expiry, media seeking and resource ownership.

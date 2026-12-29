@@ -44,7 +44,7 @@ __pycache__/
 audit/
 WORKING-ON.md
 
-# V2 local media and state
+# Music and clips of the special events that must not go into the public repo (docs/special-events.md)
 /kernel/le-festin.webm
 /oz/rainbow.webm
 /shared/dig-music.mp3
@@ -61,5 +61,4 @@ WORKING-ON.md
 /special-events/tunnel/destabilization.webm
 /special-events/tunnel/time.webm
 /tools/dune-training/kiss-the-ring.webm
-/.lab-v2/
 /kernel/media/

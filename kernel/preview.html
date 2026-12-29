@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>The First Kernel · Cinema Lab</title>
+<link rel="icon" href="data:,"><title>The First Kernel</title>
 <style>
 *{box-sizing:border-box}body{background:#100e16;color:#ffefdf;font:16px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}
 main{width:min(94vw,1440px,calc((100vh - 196px)*16/9))}
@@ -15,7 +15,7 @@ select{flex:1;min-width:0}button{cursor:pointer;background:#fac784;color:#23160e
 @media(max-width:720px){main{width:95vw}select{flex-basis:100%}}
 </style>
 <main>
-<header><h1>The First Kernel</h1><span id="status" role="status">Cinema Lab rehearsal</span></header>
+<header><h1>The First Kernel</h1><span id="status" role="status">Rehearsal</span></header>
 <section><div id="stage"></div></section>
 <footer><select id="clip" aria-label="Flashback clip"></select><label><input type="checkbox" id="fx" checked> Effects</label><label><input id="music" type="checkbox" checked> Music</label><label><input id="voice" type="checkbox" checked> Voice</label><button disabled>Play</button></footer>
 </main>
@@ -39,7 +39,7 @@ function stop(){
   event.close();
   button.textContent='Play';
   menu.disabled=document.querySelector('#voice').disabled=document.querySelector('#music').disabled=document.querySelector('#fx').disabled=false;
-  status.textContent='Cinema Lab rehearsal';
+  status.textContent='Rehearsal';
 }
 function update(now){
   const t=(now-start)/1000;
