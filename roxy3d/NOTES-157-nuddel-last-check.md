@@ -57,3 +57,19 @@ STATUS: FIX — Hold the merge.
 All 20 selected tests and nine syntax checks passed. In-memory replays used controlled timing and stubbed rendering.
 
 STATUS: FIX — Hold the default merge.
+
+## Third pass
+
+29 Dec 2026 · `07643ef0` against `036fa646` and main `b8480631`
+
+**Hold the default merge.** Both reported seating faults passed twice. The 136th guest waited, and canceling Everyone leaves preserved the Yee’s seat, seed and avatar on both screens.
+
+**High · Another Reeducate case is worse than main.** Hall 1663, 4406–4412. In a full hall, use panel Remove on the incoming Pepe during the 650 ms between the kick and the victim standing. The victim still holds the seat, so removal leaves it marked taken. The victim then switches to a copy and never frees the original. The server assigned C:main:4.5 to the next non-Yee, who stayed outside through reconnect and six retries. This also failed at `036fa646`. Main seated them. Removing Pepe after stand-up passed. Recheck ownership when detaching the victim.
+
+**Policy · Cinema 56–60, 236–266.** Switches and successful retries now filter AYAYA correctly. Two failed lookups still permit local admission with a managed queue. A failed switch lookup also let AYAYA through. With the queue off, a closed stream now waits up to two seconds for policy before local arrivals resume. Main resumes immediately.
+
+**Start lock · Server 411–428, Hall 5399–5433.** The 7,400 ms replay passed. Delivery after eight seconds was rejected. With no active report, a start accepted at 7,999 ms allowed queue switching and cataclysm at 12,001 ms.
+
+20 selected tests passed. Timing was forced in memory.
+
+STATUS: FIX — Hold the default merge.

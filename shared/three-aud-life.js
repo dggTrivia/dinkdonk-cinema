@@ -4409,6 +4409,7 @@
           if (walkers.get(victim.key) !== victim || !victim.sitting) return;
           standUp(victim);
           victim.seat = { ...s, taken: false };   // (their exit frees this copy, not the Pepe's new seat)
+          s.taken = [...walkers.values()].some((o) => o.seat === s);   // (free again if the Pepe was removed meanwhile)
         }, 650);
         return;
       }
