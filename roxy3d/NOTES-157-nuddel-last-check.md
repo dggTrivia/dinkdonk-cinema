@@ -73,3 +73,15 @@ STATUS: FIX — Hold the default merge.
 20 selected tests passed. Timing was forced in memory.
 
 STATUS: FIX — Hold the default merge.
+
+## Fourth pass
+
+29 Dec 2026 · `27f90878` against `07643ef0` · queue off, no show
+
+**High fixed.** Hall 1663, 4407–4413. In a full hall, I replayed panel Remove on the incoming Pepe at every millisecond from 0 through 649 after the kick began. On the parent commit, all 650 runs stranded the next non-Yee through reconnect and six retries. With the fix, the seat stayed reserved until the victim stood. The next guest claimed C:main:4.5 on the first retry in all 650 runs.
+
+Remove after stand-up at 650 and 651 ms also passed. Without Remove, Pepe kept the seat through the victim’s exit. Two Reeducates 20 ms apart took distinct seats. Removing one Pepe left the other seat reserved. A repeat on the same guest had no effect. Guest 136 waited until eligible space opened.
+
+No new seating fault found. Replays used the room and hall code in memory with controlled timing and stubbed movement and rendering. Queue policy and start lock remain accepted.
+
+STATUS: PASS — May merge with the queue off.
