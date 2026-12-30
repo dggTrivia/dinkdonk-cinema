@@ -20,7 +20,7 @@ function loadScore(win,s,signal){
   return waitForMedia(track,s.signal,'Could not load the Oz soundtrack. Retry or turn Music off.');
 }
 async function portrait(T,win,name,signal) {
-  const job=await win.GLEmotes.emoteFrames(name);
+  const job=await win.GLEmotes.emoteFrames(name)||await win.GLEmotes.emoteFrames('PEPE');   // (an emote DGG has dropped)
   signal.throwIfAborted();
   if(!job?.frames.length)throw Error('Could not load '+name+' for Oz');
   const {frames,w,h}=job;

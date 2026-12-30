@@ -31,9 +31,10 @@
   // the back and "Yee to the front" skipped them. Same list as room.js / auditorium.html YEE_EMOTES.
   const YEE_LOOKS = new Set(['YEE', 'diNoThanks', 'YeeMODS', 'YeeLaugh', 'YeeSmug', 'nathanYee', 'TeddYEE', 'ComfYEE',
     'diNOWAY', 'YEEHAW', 'FeelsPeekMan', 'KYEK', 'YAM']);
-  // (FeelsOkayMan took YEE's place in the list, so everyone else keeps the look they had: the pick is a hash of the name)
+  // (FeelsOkayMan took YEE's place in the list, so everyone else keeps the look they had: the pick is a hash of the name.
+  // Only emotes DGG still serves: whoever walked in before its list arrived wore GIMI or SoSad and had no picture, 29 Dec 2026)
   const DEFAULT_POOL = ['PEPE', 'FeelsOkayMan', 'AYAYA', 'FeelsGoodMan', 'Wowee', 'NOBULLY', 'Klappa', 'PepeLaugh',
-    'WEOW', 'GIMI', 'monkaS', 'SoSad', 'AngelThump', 'DuckerZ', 'BINGQILIN', 'AlienPls'];
+    'WEOW', 'monkaS', 'AngelThump', 'DuckerZ', 'BINGQILIN', 'AlienPls'];
   const PLACEHOLDER = ['Feature Presentation', 'Midnight Matinee', 'Coming Soon', 'Double Feature', 'Sneak Preview']
     .map((title) => ({ title, year: '', poster: null, rating: null, votes: null, watchedTs: null, conductor: '', method: '' }));
 

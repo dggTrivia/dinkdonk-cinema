@@ -120,9 +120,9 @@
 
   // ---------- emotes ----------
   const FALLBACK_EMOTES = ['PEPE', 'YEE', 'AYAYA', 'LUL', 'OMEGALUL', 'monkaS', 'Klappa', 'FeelsGoodMan',
-    'FeelsBadMan', 'SoSad', 'Kappa', 'NOBULLY', 'DuckerZ', 'Wowee', 'GIMI', 'PepeLaugh', 'WEOW',
-    'BINGQILIN', 'AngelThump', 'Abathur', 'AlienPls', 'Aware', 'Askers', 'COGGERS', 'ASLAN', 'WAYTOODANK',
-    'PepoTurkey', 'Hhhehhehe', 'OOOO', 'SPY', 'MiyanoHype', 'DANKMEMES', 'POTATO', 'CuckCrab', 'GODSTINY'];
+    'FeelsBadMan', 'Kappa', 'NOBULLY', 'DuckerZ', 'Wowee', 'PepeLaugh', 'WEOW',
+    'BINGQILIN', 'AngelThump', 'Abathur', 'AlienPls', 'Aware', 'Askers', 'COGGERS', 'ASLAN',
+    'PepoTurkey', 'OOOO', 'MiyanoHype', 'DANKMEMES', 'POTATO', 'CuckCrab', 'GODSTINY'];
   const emotes = { names: new Set(), css: false, sizes: new Map(), imageUrls: new Map() };
   // Emotes of our own, next to DGG's (owner, 11 Nov 2026): MOPPING is the cpMOP penguin with mop and bucket (what DGG
   // called the emote), so "Add a chatter" can dress someone in it and chat that types it gets it too. Drawn like a DGG
