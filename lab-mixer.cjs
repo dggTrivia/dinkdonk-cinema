@@ -31,7 +31,7 @@ async function mixer(restore){
  const {req,ws}=await open();
  try{
   if((await req('GetSceneCollectionList')).currentSceneCollectionName!=='DGG Cinema 3D')throw Error('collection');
-  if(!restore&&(await req('GetCurrentProgramScene')).currentProgramSceneName!=='Cinema Lab - Preview')throw Error('preview inactive');
+  if(!restore&&!['DinkDonk Cinema','DinkDonk Lobby'].includes((await req('GetCurrentProgramScene')).currentProgramSceneName))throw Error('Cinema inactive');
   const inputs=(await req('GetInputList')).inputs;
   if(restore)for(const id of changed.keys())if(!inputs.some(i=>i.inputUuid===id))changed.delete(id);
   for(const {inputName,inputUuid} of inputs){

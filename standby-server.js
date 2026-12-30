@@ -487,7 +487,7 @@ async function controlRoute(req, res, pathname) {
     for (const [id, s] of states) if (Date.now() - s.at > 10000) states.delete(id);   // closed screens drop out
     send(res, 200, TYPES['.json'], JSON.stringify({ controlVersion: 2,
       releaseId: production ? process.env.CINEMA_RELEASE_ID : '', pid: process.pid,
-      specialEventLocked: specialActive(), capabilities: { specialEvents: true, obsBridge, eventMixer },
+      relayEnabled: RELAY === '127.0.0.1:18865', specialEventLocked: specialActive(), capabilities: { specialEvents: true, obsBridge, eventMixer },
       screens: [...states.values()].map((s) => ({ ...s.state, page: s.state.page || 'lobby' })) }));
     return true;
   }
