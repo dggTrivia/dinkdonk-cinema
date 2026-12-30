@@ -30,6 +30,9 @@ this PC's own server only: the hosted edition has no show files and hides the ca
 - **Sound.** The shows only play their own sound; they never touch OBS or its audio sources. 16 music tracks and 6 clips are not in
   the public repo (`shared/local-scores.json`, `shared/local-clips.json`, git-ignored). The server plays silence or a test card for
   exactly those files; a real file at the same path is used instead.
+- **Levels** (owner, 30 Dec 2026). Effects and voices of every show sit around -22 to -28 LUFS, measured from a recording of the page, so nobody
+  reaches for the volume between two shows and a streamer can talk over them. Aim there with a new show. The music keeps the level its author
+  gave it; check the balance once the files are there.
 - **MovieCritic** (Ratatouille) stays in his seat after the show. The panel's "Release MovieCritic" sends him away.
 - Code: `shared/event-manager.js` (registry, one slot), `shared/double-exposure.js` (camera, timing), `special-events/<id>/event.js`,
   cast and seats in `shared/three-aud-life.js` (`labFeature`, `labKiss`, `labDig`, `labAgents`). See
