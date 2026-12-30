@@ -149,6 +149,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     const parked=flight.part==='aud';
     const moving = !!flight.direction;
     if (moving !== travelling) {
+      if (!moving && room()) api.flightLanded?.(room());
       travelling=moving;
       win.DD_AUD.camera(moving?'wide':null);
     }

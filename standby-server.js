@@ -18,6 +18,10 @@ const { createSettings } = require('./shared/settings');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.STANDBY_PORT || 18770);
 const ROOT = __dirname;
+// Only the MovieStream launcher enables local production integrations.
+const production = PORT === 19170 && process.env.CINEMA_RELEASE_ID === 'dinkdonk-cinema-next';
+const obsBridge = production && process.env.OBS_BRIDGE_PORT === '19190' ? 'http://127.0.0.1:19190' : null;
+const eventMixer = !!obsBridge && process.env.CINEMA_OBS_MIXER === '1';
 const SCORES = new Set(require('./shared/local-scores.json')), CLIPS = new Set(require('./shared/local-clips.json'));
 const CDN = 'https://r2cdn.destiny.gg';   // DGG's emote CDN since Dec 2026 (see EMOTE_IMG)
 const CACHE_MS = 10 * 60 * 1000;
@@ -49,7 +53,7 @@ const TYPES = {
 // /STANDB~1.JS opened standby-server.js; audit 15 Nov 2026, F5/F8).
 const ROOT_REAL = (() => { try { return fs.realpathSync.native(ROOT); } catch { return ROOT; } })();
 const PRIVATE_FILES = new Set(['standby-server.js', 'dinkdonk.js', 'lan-proxy.js', 'poll-draft.js', 'movie-suggest.js', 'movie-test-list.js']);
-const PRIVATE_DIRS = ['cache', 'audit', 'backup', 'backups', '.git', path.join('roxy3d', 'cloud'), path.join('roxy3d', 'qa-night')]
+const PRIVATE_DIRS = ['.private', 'local-carryover', 'cache', 'audit', 'backup', 'backups', '.git', path.join('roxy3d', 'cloud'), path.join('roxy3d', 'qa-night')]
   .map((d) => path.join(ROOT_REAL, d).toLowerCase());
 function servable(asked) {
   let real;
@@ -199,7 +203,7 @@ async function refreshEmoteNames() {
 }
 // scene settings the panel changes live (shared/settings.js); the screens' URL options are the defaults
 const settings = createSettings({
-  queue: ROOM_ON,
+  queue: ROOM_ON, queueDefault: production && process.env.CINEMA_LOBBY_QUEUE === '1',
   file: path.join(ROOT, 'cache', PORT === 18770 ? 'ctl-settings.json' : `ctl-settings-${PORT}.json`),
   log: (m) => console.log(m),
 });
@@ -400,7 +404,20 @@ async function controlRoute(req, res, pathname) {
       send(res,error ? 409 : 200,TYPES['.json'],JSON.stringify(error ? {error} : {ok:true}));
       return true;
     }
-    if (cmd.cmd === 'resetAll') { send(res, 200, TYPES['.json'], JSON.stringify({ reset: true, screens: startOver() })); return true; }
+    if (cmd.cmd === 'resetAll') {
+      const result = { reset: true, screens: startOver() };
+      if (obsBridge) {
+        try {
+          const response = await fetch(obsBridge + '/preshow/queue', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reset' }), signal: AbortSignal.timeout(1500)
+          });
+          if (!response.ok) result.projectorWarning = true;
+        } catch { result.projectorWarning = true; }
+      }
+      send(res, 200, TYPES['.json'], JSON.stringify(result));
+      return true;
+    }
     if (cmd.cmd !== 'cataclysm') try { room?.command(cmd); } catch (e) { console.error('Room:', e); }
     // the lobby's roll-up poll screen: remembered here, so a reload or a second viewer sees it the same way
     if (cmd.cmd === 'pollscreen' && page === 'lobby') pollDraft.setScreen(!!cmd.on);
@@ -469,6 +486,8 @@ async function controlRoute(req, res, pathname) {
   if (pathname === '/ctl/state' && req.method === 'GET') {
     for (const [id, s] of states) if (Date.now() - s.at > 10000) states.delete(id);   // closed screens drop out
     send(res, 200, TYPES['.json'], JSON.stringify({ controlVersion: 2,
+      releaseId: production ? process.env.CINEMA_RELEASE_ID : '', pid: process.pid,
+      specialEventLocked: specialActive(), capabilities: { specialEvents: true, obsBridge, eventMixer },
       screens: [...states.values()].map((s) => ({ ...s.state, page: s.state.page || 'lobby' })) }));
     return true;
   }
@@ -495,11 +514,30 @@ function checkPollResults() {
 // DNS rebinding (audit 15 Nov 2026, F15): a web page whose own name was pointed at 127.0.0.1 would reach this server as its
 // own origin, past every Origin check; it still sends its own name as Host, so only our own names are answered. (The LAN
 // proxy rewrites Host to 127.0.0.1:PORT.)
+let lease;
+function labMusic(req,res){
+ const id=req.headers['x-lab-session'],cmd=req.headers['x-lab-action'];
+ const reply=n=>send(res,n,'text/plain',n===200?'ok':'unavailable');
+ if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||!/^[a-f0-9-]{36}$/.test(id||''))return reply(403);
+ if(!['start','duck','beat','stop'].includes(cmd))return reply(400);
+ if(!eventMixer) return reply(200);
+ if((cmd==='start'||cmd==='duck')&&!lease){
+  const child=require('node:child_process').fork(require.resolve('./lab-mixer.cjs'),[cmd],{windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
+  lease={id,child};let replied=false;
+  child.once('message',()=>{replied=true;reply(200)});
+  child.on('error',()=>{});
+  child.once('exit',()=>{lease=null;if(!replied)reply(503)});
+  return
+ }
+ if(!lease||lease.id!==id||!lease.child.connected||!['beat','stop'].includes(cmd))return reply(409);
+ lease.child.send(cmd);reply(200)
+}
 const OWN_HOSTS = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`]);
 const server = http.createServer(async (req, res) => {
   try {
     if (!OWN_HOSTS.has(String(req.headers.host || '').toLowerCase())) { send(res, 421, 'text/plain', 'Unknown host name'); return; }
     const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+    if (url.pathname === '/lab-music') return labMusic(req,res);
     if (url.pathname.startsWith('/ctl/') && await controlRoute(req, res, url.pathname)) return;
     // the DinkDonk poll being built: sent by the poll builder's userscript (userscripts/dinkdonk-poll-draft.user.js).
     // JSON + a custom header, so an ordinary web page can't post here (that needs a CORS preflight, never answered)
@@ -603,8 +641,15 @@ const server = http.createServer(async (req, res) => {
     if (redirectCinema(url, res)) return;
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const asked = path.resolve(ROOT, rel);
+    // The public film plates are video-only. Keep the original soundtracks private.
+    if (rel === 'shared/horizon-tv.webm' || rel === 'special-events/tunnel/plate.mp4') {
+      const original = path.join(ROOT, '.private', 'originals', rel);
+      if (fs.existsSync(original)) return sendVideo(req, res, original, TYPES[path.extname(rel)]);
+      if (production) return send(res, 503, 'text/plain', 'Private soundtrack missing');
+    }
     // Music and clips that aren't in the public repo: silence and a test card, for exactly the listed files.
     if ((SCORES.has(rel) || CLIPS.has(rel)) && !fs.existsSync(asked)) {
+      if (production) return send(res, 503, 'text/plain', 'Private media missing');
       return CLIPS.has(rel) ? sendVideo(req, res, path.join(ROOT, 'shared', 'review-clip.mp4'), 'video/mp4')
         : sendVideo(req, res, path.join(ROOT, 'shared', 'review-silence.webm'), 'audio/webm');
     }

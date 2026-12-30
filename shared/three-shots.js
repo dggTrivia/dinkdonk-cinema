@@ -89,6 +89,7 @@ function cast(win) {
 
 export function connectShots(world,hall,clock=()=>performance.now()) {
   const {api,win}=hall, page=win.DD_AUD, {flight}=world;
+  const production=()=>page.productionBridge?.()===true;
   const ref=world.audRoot.getObjectByName('RoomCamera');
   const home={matrix:ref.matrix.clone(),projection:ref.projectionMatrix.clone(),near:ref.near,far:ref.far};
   const auto=ref.matrixAutoUpdate, read=api.read, draw=hall.draw;
@@ -141,6 +142,11 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
   }
   async function begin(name,my) {
     state='prep'; note='Preparing '+name;
+    if (name === 'T1' && production()) {
+      const ready = await ask('check-film');
+      if (my !== gen) return;
+      if (!ready.ok) { finish(false, 'Movie capture check failed: ' + ready.error); return; }
+    }
     await prepare();
     if (my!==gen) return;
     page.shotsOn(true);
@@ -151,7 +157,7 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
   }
   async function returnFromFilm(my) {
     state='t2wait'; note='Bringing the cinema back';
-    if (page.inObs() && shot==='T1') {
+    if (page.inObs() && (shot==='T1'||(shot==='T2r' && production()))) {
       const warm=await ask('warm');
       if (my!==gen) return;
       await wait(warm.ok ? 2500 : 300);
@@ -183,7 +189,17 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
       const my=++gen;
       begin(s==='t1'?'T1':'T3r',my).catch(e=>{if(my===gen) finish(false,'Shot failed: '+e.message);});
     } else if (state==='film' && s==='t2') returnFromFilm(++gen);
-    else if (state==='hold' && (s==='t3'||s==='t2r')) play(s==='t3'?'T3':'T2r');
+    else if (state==='hold' && s==='t3') play('T3');
+    else if (state==='hold' && s==='t2r') {
+      if (!production()) { play('T2r'); return true; }
+      const my=++gen;
+      state='checking';note='Checking Movie capture';
+      ask('check-film').then(result=>{
+        if(my!==gen)return;
+        if(!result.ok){state='hold';note=result.error;return;}
+        play('T2r');
+      });
+    }
     else return false;
     return true;
   }
@@ -209,13 +225,20 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     if (!shot || state!==shot.toLowerCase() || index+1!==tracks[shot.slice(0,2)]) return;
     if (shot==='T3') finish(true);
     else if (shot==='T2'||shot==='T3r') {state='hold';note='Live over the seats';}
-    else {
+    else if (!production()) {
       state='film'; note='Film fullscreen';
-      // Only T1 hands the picture to OBS. A reversed T2 stays in this scene.
       if (shot==='T1') {
         const my=gen;
-        ask('cut-film').then(r=>{if (my===gen&&!r.ok) note='Fullscreen cut failed: '+r.error;});
+        ask('cut-film').then(result=>{if (my===gen&&!result.ok) note='Fullscreen cut failed: '+result.error;});
       }
+    } else {
+      state='cutting'; note='Switching to Movie';
+      const my=gen;
+      ask('cut-film').then(result=>{
+        if(my!==gen)return;
+        if(!result.ok){finish(false,'Fullscreen cut failed: '+result.error);return;}
+        state='film';note='Film fullscreen';
+      });
     }
   };
   const prepareHall=hall.prepare;
@@ -228,6 +251,7 @@ export function connectShots(world,hall,clock=()=>performance.now()) {
     state:()=>{
       const reason=readiness(), blocked=!!reason && ['idle','film','hold'].includes(state);
       return {active:state!=='idle', phase:state, state:blocked?'blocked':state, ready:!reason && ['idle','film','hold'].includes(state),
+        movieReady: production() ? page.movieCaptureReady() : undefined,
         reason,note:blocked?'Needs '+reason:note,shot,frame:shot?index+1:0,frames:shot?tracks[shot.slice(0,2)]:0};
     }};
 

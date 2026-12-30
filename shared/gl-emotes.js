@@ -11,6 +11,25 @@
   const LOCAL_IMG = { cpMOP: 'assets/cpMOP.webp', MOPPING: 'assets/cpMOP.webp' };
 
   // ---------- emote sampling (shared by every atlas on the page) ----------
+  const pack = q.get('avatar4x') === '0' ? Promise.resolve(new Map())
+    : fetch('/avatar-4x/manifest.json').then(async response => {
+    if (!response.ok) throw new Error('4× avatar pack unavailable');
+    return new Map((await response.json()).map(asset => [
+      asset.sourceFile, { ...asset, src: '/avatar-4x/' + asset.file }
+    ]));
+  }).catch(error => {
+    console.warn(error);
+    return new Map();
+  });
+  const qa = q.has('avatarqa') ? window.avatarPlaybackQA = { assets: {}, rooms: {} } : null;
+  async function scaledAsset(url) {
+    if (!url) return null;
+    const parsed = new URL(url, location.href);
+    const original = parsed.pathname === '/dgg/emote-img' && parsed.searchParams.get('u');
+    const file = new URL(original || parsed, location.href).pathname.split('/').pop();
+    return (await pack).get(file);
+  }
+
   let versionedP = null;
   function versioned() {
     versionedP ||= fetch('/dgg/emotes.json', { cache: 'force-cache' }).then((r) => r.json()).then((list) => {
@@ -50,15 +69,16 @@
       inLine--;
     });
   };
-  async function decodeFrames(src, type) {
+  async function decodeFrames(src, type, asset = null) {
     if (typeof ImageDecoder === 'undefined') return null;
     let dec;
     try {
       const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
-      dec = new ImageDecoder({ data: await res.arrayBuffer(), type });
+      if (!res.ok) return null;
+      dec = new ImageDecoder({ data: await res.arrayBuffer(), type, preferAnimation: true });
       await dec.tracks.ready;
       const count = dec.tracks.selectedTrack.frameCount;
-      if (!(count > 1)) return null;
+      if (!(count > 1) || (asset && count !== asset.frames)) return null;
       const out = [];
       for (let i = 0; i < count; i++) {
         const { image } = await dec.decode({ frameIndex: i });
@@ -69,8 +89,9 @@
           c.width = image.displayWidth; c.height = image.displayHeight;
           c.getContext('2d', { willReadFrequently: q.get('cpuFrames') !== '0' }).drawImage(image, 0, 0);
           // Chrome substitutes 100 ms for GIF delays of zero or one centisecond.
-          const ms = image.duration / 1000;
-          out.push({ src: c, ms: ms > 10 ? ms : 100 });
+          const ms = asset ? asset.delaysMs[i] : image.duration / 1000;
+          const gifTiming = !asset || asset.sourceFormat === 'GIF';
+          out.push({ src: c, ms: gifTiming && ms <= 10 ? 100 : ms });
         } finally { image.close(); decodeMs += performance.now() - from; }
       }
       return out;
@@ -236,15 +257,22 @@
       return { url, w, h, origin, samples, intro, once };
     } finally { if (!kept) wrap.remove(); }
   }
-  async function plainFrames(src, type) {
-    let frames = type ? await decodeFrames(src, type) : null;
+  async function plainFrames(src, type, still = false) {
+    let scaled = await scaledAsset(src);
+    let frames = !still && scaled?.kind === 'animation'
+      ? await decodeFrames(scaled.src, 'image/png', scaled) : null;
+    if (!frames && !still && scaled?.kind === 'animation') scaled = null;
+    if (!frames && !still && type) frames = await decodeFrames(src, type);
     if (!frames?.length) {
-      const img = await loadImg(src);
+      const img = await loadImg(scaled?.src || src);
       if (!img) return null;
       frames = [{ src: img, ms: 1000 }];
     }
-    const w = frames[0].src.naturalWidth || frames[0].src.width, h = frames[0].src.naturalHeight || frames[0].src.height;
-    return { w, h, sync: true, origin: [w / 2, h / 2], frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: w, sh: h, tf: 'none', op: 1, ms: f.ms })) };
+    const nw = frames[0].src.naturalWidth || frames[0].src.width, nh = frames[0].src.naturalHeight || frames[0].src.height;
+    const [w, h] = scaled?.sourceSize || [nw, nh];
+    return { w, h, scaled, sync: !scaled?.plays, plays: scaled?.plays,
+      origin: [w / 2, h / 2],
+      frames: frames.map((f) => ({ src: f.src, sx: 0, sy: 0, sw: nw, sh: nh, tf: 'none', op: 1, ms: f.ms })) };
   }
   async function emoteFrames(name, still = false, pos = null) {
     // The janitor always uses the local WebP. Walkers use DGG's current MOPPING when available.
@@ -252,24 +280,30 @@
     const s = sampleEmote(name, still, pos);
     if (!s && LOCAL_IMG[name]) {
       if (!still) return plainFrames(LOCAL_IMG[name], 'image/webp');
-      const job = await plainFrames(LOCAL_IMG[name]);
+      const job = await plainFrames(LOCAL_IMG[name], null, true);
       return job && { ...job, w: 36, h: 32, url: LOCAL_IMG[name] };
     }
     if (!s) return null;
-    const src = (still && window.SB?.sleepSource?.(s.url)) || await proxied(s.url);
+    const original = (still && window.SB?.sleepSource?.(s.url)) || await proxied(s.url);
+    let scaled = await scaledAsset(s.url);
+    let src = scaled?.src || original;
     if (!src) return null;
     // The local fallback's background shorthand leaves a 36px background-size
     // behind when DGG supplies its own 32px GIF. Use the actual chat image.
-    if (!still && name === 'MOPPING' && /\.gif(?:\?|$)/i.test(s.url)) return plainFrames(src, 'image/gif');
+    if (!still && name === 'MOPPING' && /\.gif(?:\?|$)/i.test(s.url)) return plainFrames(original, 'image/gif');
     const frame = still && window.SB?.sleepInfo?.(name, s.url)?.frame;
     const selected = frame && await window.SB?.sleepFrame?.(src, frame);
-    // (queue 107, 20 Dec 2026: DGG serves most animated emotes as animated PNGs now (catJAM, DinkDonk, COPIUM, ...);
-    // only GIF/WebP/AVIF were decoded, so they stood still on frame zero. A still PNG decodes to one frame and falls
-    // back to the plain picture below. A file animation under a CSS track that leaves the picture's position alone
-    // (SHROOMSTINY's colour cycle) keeps both: each file frame takes the CSS sample for its moment.)
-    const type = /\.(gif|webp|avif|png)(?:\?|$)/i.exec(s.url)?.[1]?.toLowerCase();
     const flat = s.samples.length > 1 && !s.intro && !s.once && s.samples.every((p) => p.pos === s.samples[0].pos && p.bs === s.samples[0].bs);
-    const gif = !still && type && !s.tick && (s.samples.length === 1 || flat) ? await decodeFrames(src, 'image/' + type) : null;
+    const cssMotion = !!s.tick || s.samples.length > 1;
+    const canDecode = !still && (scaled?.kind === 'animation' || (!cssMotion || flat));
+    let gif = canDecode && scaled?.kind === 'animation'
+      ? await decodeFrames(src, 'image/png', scaled) : null;
+    if (canDecode && scaled?.kind === 'animation' && !gif) {
+      scaled = null;
+      src = original;
+    }
+    const type = /\.(gif|webp|avif|png)(?:\?|$)/i.exec(s.url)?.[1]?.toLowerCase();
+    if (!gif && !scaled && type && !still && (!cssMotion || flat)) gif = await decodeFrames(src, 'image/' + type);
     // Canvas drawImage freezes animated images on frame zero unless a different still was selected.
     const base = gif ? null : selected || await loadImg(src);
     if (!gif && !base) return null;
@@ -283,7 +317,7 @@
         if (!d && /\s/.test(ch)) { if (cur) out.push(cur); cur = ''; } else cur += ch; }
         if (cur) out.push(cur); return out; };
       const bs = parts(smp.bs), pos = parts(smp.pos);
-      let kx = 1, ky = 1;
+      let kx = scaled ? .25 : 1, ky = kx;
       if (bs[0] && bs[0] !== 'auto' && parseFloat(bs[0])) { kx = parseFloat(bs[0]) / nw; ky = bs[1] && bs[1] !== 'auto' ? parseFloat(bs[1]) / nh : kx; }
       // a length, a percentage (of box - picture, as CSS positions do) or a calc() sum of them
       const off = (v, box, size) => {
@@ -302,26 +336,45 @@
     };
     const cssFrame = smp => ({ src: base, ...rect(base, smp), repeat: smp.repeat, hue: smp.hue, tf: smp.tf, op: smp.op, ms: smp.ms });
     const live = s.tick ? liveSample(name, pos) : null;
-    const seek = live && (time => cssFrame(live(time) || s.samples[0]));
-    const gifFrames = () => {
-      if (s.samples.length === 1) return gif.map((g) => ({ src: g.src, ...rect(g.src, s.samples[0]), hue: s.samples[0].hue, tf: s.samples[0].tf, op: s.samples[0].op, ms: g.ms }));
-      // whole file loops until the CSS loop is covered too (or ~12 s), each frame with the CSS sample of its moment
-      const loop = s.samples.reduce((a, p) => a + p.ms, 0), fileLen = gif.reduce((a, g) => a + g.ms, 0);
-      const out = [];
-      for (let t = 0; t < loop || (out.length % gif.length); ) {
-        const g = gif[out.length % gif.length];
-        let at = (t + g.ms / 2) % loop, k = 0;
-        while (k < s.samples.length - 1 && at >= s.samples[k].ms) { at -= s.samples[k].ms; k++; }
-        const smp = s.samples[k];
-        out.push({ src: g.src, ...rect(g.src, smp), hue: smp.hue, tf: smp.tf, op: smp.op, ms: g.ms });
-        t += g.ms;
-        if (t > 12000 && !(out.length % gif.length)) break;
-        if (out.length > 2000) break;
-      }
-      return fileLen > 0 ? out : [];
-    };
-    const frames = gif ? gifFrames() : s.samples.map(cssFrame);
-    return { w: s.w, h: s.h, origin: s.origin, frames, seek, tick: s.tick, intro: s.intro, offset: s.offset, once: s.once, sync: !!gif, url: s.url, skipLids: frame && !selected };
+    const animatedFrame = (image, sample) => ({
+      src: image.src, ...rect(image.src, sample), repeat: sample.repeat,
+      hue: sample.hue, tf: sample.tf, op: sample.op, ms: image.ms,
+    });
+    let seek = s.tick ? time => cssFrame(live(time) || s.samples[0]) : null;
+    const frames = gif ? gif.map(image => animatedFrame(image, s.samples[0])) : s.samples.map(cssFrame);
+    const combined = gif && cssMotion;
+    let tick = s.tick, imageIndex = null;
+    if (combined) {
+      // Some APNGs and AVIFs also use CSS for transforms. Keep both clocks:
+      // CSS chooses the pose while the image chooses its intrinsic frame.
+      const ends = arcs => {
+        let total = 0;
+        return arcs.map(frame => total += frame.ms);
+      };
+      const indexAt = (timeline, time) => {
+        let lo = 0, hi = timeline.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (time < timeline[mid]) hi = mid;
+          else lo = mid + 1;
+        }
+        return lo;
+      };
+      const imageEnds = ends(gif), imageCycle = imageEnds.at(-1);
+      const cssEnds = ends(s.samples), cssIntro = s.intro || 0, cssCycle = cssEnds.at(-1) - cssIntro;
+      tick = Math.min(1000 / 60, s.tick || Infinity, ...gif.map(image => image.ms || Infinity));
+      imageIndex = time => indexAt(imageEnds, scaled?.plays && time >= imageCycle * scaled.plays
+        ? imageCycle : time % imageCycle);
+      seek = time => {
+        const cssTime = !s.once && cssCycle > 0 && time >= cssIntro
+          ? cssIntro + (time - cssIntro + (s.offset || 0)) % cssCycle : time;
+        const sample = s.tick ? live(time) : s.samples[indexAt(cssEnds, cssTime)];
+        return animatedFrame(gif[imageIndex(time)], sample || s.samples[0]);
+      };
+    }
+    return { w: s.w, h: s.h, origin: s.origin, frames, seek, tick, imageIndex,
+      intro: s.intro, offset: s.offset, once: s.once, sync: !!gif && !combined && !scaled?.plays,
+      plays: gif && !combined ? scaled?.plays : null, scaled, url: s.url, skipLids: frame && !selected };
   }
 
   // ---------- enlarge poses on the GPU (perf, 21 Dec 2026) ----------
@@ -592,6 +645,12 @@
         const [boxW, boxH] = size ? size(w, h, item) : [height * w / h, height];
         const cellW = Math.ceil(boxW * (1 + 2 * mx)), cellHt = Math.ceil(boxH * (1 + mt));
         const list = job?.frames?.length ? job.frames : [null];
+        if (qa && job) qa.assets[tag + ':' + key] = {
+          file: job.scaled?.file || null, kind: job.scaled?.kind || null,
+          frames: list.length, size: [list[0].src.width, list[0].src.height],
+          distinctSpriteCells: new Set(list.map(frame => frame.sx + ',' + frame.sy)).size,
+          delays: list.map(frame => frame.ms), plays: job.plays,
+        };
         // Keep short loops resident so the most common faces incur no per-draw
         // uploads. Longer loops use only as many cells as are on screen at once.
         const dynamic = !!job?.seek || list.length > RESIDENT_FRAMES || (list.length > 1 && ay + rowH > 3000);
@@ -789,7 +848,9 @@
               }
               time = Math.max(0, now - starts.get(phase));
             }
-            if (!job.seek && !job.once && time >= intro) time = intro + (time - intro + (job.offset || 0)) % loop;
+            if (job.plays && time >= loop * job.plays) time = info.total;
+            else if (!job.seek && !job.once && time >= intro && loop > 0)
+              time = intro + (time - intro + (job.offset || 0)) % loop;
             let lo = 0, hi = list.length - 1;
             while (lo < hi) {
               const mid = (lo + hi) >> 1;
@@ -797,6 +858,14 @@
               else lo = mid + 1;
             }
             if (job.seek) lo = Math.floor(time / job.tick);
+            if (qa && job.scaled) {
+              const item = (qa.rooms[tag] ||= {})[key] ||= { draws: 0, frames: [], wraps: 0, last: null };
+              item.draws++;
+              const imageFrame = job.imageIndex ? job.imageIndex(lo * job.tick) : lo;
+              if (item.last !== null && imageFrame < item.last) item.wraps++;
+              item.last = imageFrame;
+              if (!item.frames.includes(imageFrame)) item.frames.push(imageFrame);
+            }
             if (!dynamic) return info.frames[lo];
             // Never overwrite a cell referenced by another quad in this draw.
             let slot = byIndex.get(lo);
@@ -809,7 +878,7 @@
               }
               byIndex.delete(slot.index);
               byIndex.set(lo, slot);
-              paint(slot, lo, job.seek ? job.seek(time) : list[lo]);
+              paint(slot, lo, job.seek ? job.seek(job.imageIndex ? lo * job.tick : time) : list[lo]);
             }
             slot.used = now;
             return slot;
@@ -900,5 +969,5 @@
     }
     return { checked: n, bothEmpty: empty, compared: n - empty, differ: bad.length, probeIsIframe: true, bad: bad.slice(0, 10) };
   }
-  window.GLEmotes = { create, emoteFrames, probeCheck, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
+  window.GLEmotes = { create, scaledAsset, emoteFrames, probeCheck, sample: (name, still) => sampleEmote(name, still), frames: (name) => emoteFrames(name).then((j) => j && { w: j.w, h: j.h, frames: j.frames.map((f) => ({ sx: f.sx, sy: f.sy, sw: f.sw, sh: f.sh, nw: f.src.naturalWidth || f.src.width, nh: f.src.naturalHeight || f.src.height, tf: f.tf, op: f.op })) }) };
 })();

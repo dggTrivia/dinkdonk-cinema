@@ -134,7 +134,7 @@
   let ballot = null, lastProjectorPhase = '';
   show.intermissionUntil = 0;
   let roomHasBreakClock = false;
-  const filmOnScreen = () => !show.intermissionUntil && (show.screen === 'film' || (show.screen === 'auto' && show.phase === 'film'));
+  const filmOnScreen = () => !show.intermissionUntil && (show.screen === 'film' || (show.screen === 'auto' && (show.phase === 'film' || (bridge.linked && bridge.projector))));
   function breakSeconds() {
     return show.intermissionUntil ? Math.max(0, Math.ceil((show.intermissionUntil - Date.now()) / 1000)) : null;
   }
@@ -601,33 +601,58 @@
     // An even-odd path also works when a zoom pushes a corner off the stage.
     return 'path(evenodd, "M-10000 -10000H10000V10000H-10000Z M' + points.map(p => p.join(' ')).join(' L') + 'Z")';
   }
+  const bridgeEnabled = !!window.obsstudio && q.get('bridge') !== '0' && (location.port !== '19170' || q.has('bridge'));
   const bridge = { ws: null, linked: false, key: '', keyed: false };
   function bridgeConnect() {
-    if (!window.obsstudio || q.get('bridge') === '0' || bridge.ws) return;
-    const ws = new WebSocket(`ws://${q.get('bridge') || `${location.hostname}:18790`}`);
+    if (!bridgeEnabled || bridge.ws) return;
+    const ws = new WebSocket(`ws://${(q.get('bridge') === '1' ? '' : q.get('bridge')) || `${location.hostname}:18790`}`);
     bridge.ws = ws;
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (!m) return;
-      if (m.scene || m.cut) window.worldHall.scene(m.scene || m.cut);
+      // A manual OBS return can bypass T2 and strand the camera on the film quad.
+      // T2 itself switches OBS during t2wait. Leave that shot in control.
+      if (m.programReturn) {
+        const shots = window.DD_SHOTS;
+        const phase = shots?.state?.().phase;
+        if (phase === 't2wait' || phase === 't2') return;
+        if (phase === 'film' || phase === 'cutting') shots.command('stop');
+        window.worldHall.scene('cut-to-cinema');
+        return;
+      }
+      if (m.scene || m.cut) {
+        if (m.manualRoom) window.DD_SHOTS?.command?.('stop');
+        window.worldHall.scene(m.scene || m.cut);
+      }
       if (Array.isArray(m.glow)) { filmColour(m.glow); return; }   // queue 58: the film's average colour
       if (m.rid) { window.DD_SHOTS?.onBridge?.(m); return; }      // Brief 102: the bridge's answer to a shot request
       if (typeof m.obs !== 'boolean') return;
+      const wasFilm = filmOnScreen();
       bridge.linked = m.obs;
+      if (typeof m.projector === 'boolean') bridge.projector = m.projector;
+      if (Object.hasOwn(m, 'projectorSource')) bridge.projectorSource = m.projectorSource;
       bridge.keyed = m.obs && m.keyed === true;
       bridge.key = '';
-      screenFill();
-      sendScreen();
+      if (wasFilm !== filmOnScreen()) applyPhase();
+      else { screenFill(); sendScreen(); }
     };
-    ws.onclose = () => { bridge.ws = null; bridge.linked = false; bridge.keyed = false; screenFill(); setTimeout(bridgeConnect, 3000); };
+    ws.onclose = () => {
+      const wasFilm = filmOnScreen();
+      bridge.ws = null;
+      bridge.linked = false;
+      bridge.keyed = false;
+      if (wasFilm !== filmOnScreen()) applyPhase();
+      else screenFill();
+      setTimeout(bridgeConnect, 3000);
+    };
   }
   // The world supplies the exact mesh projection, including the perspective leg.
   function sendScreen() {
     const {film,quad} = window.worldHall;
     const ws = bridge.ws;
-    if (!bridge.linked || ws?.readyState !== 1 || !quad || innerWidth !== viewportW || innerHeight !== viewportH) return;
-    const key = [film,innerWidth,innerHeight,...quad.flat()].join(' ');
+    if (!bridge.linked || ws?.readyState !== 1 || (film && !quad) || innerWidth !== viewportW || innerHeight !== viewportH) return;
+    const key = [film,innerWidth,innerHeight,...(quad?.flat() || [])].join(' ');
     if (bridge.key === key) return;
     bridge.key = key;
     ws.send(JSON.stringify({film,w:innerWidth,h:innerHeight,quad}));
@@ -5442,7 +5467,9 @@
       cam: [Math.round(cam.x), Math.round(cam.y), +cam.z.toFixed(3)],
       list: [...jannies.values()].map((j) => ({ nick: j.nick, auto: !!j.auto, spot: j.spot, leaving: !!j.leaving, mopping: !!j.mopUntil,
         at: toScreen(...P(...j.pos)).map(Math.round) })) }),
-    inObs: () => !!window.obsstudio && q.get('bridge') !== '0',
+    inObs: () => bridgeEnabled,
+    productionBridge: () => bridgeEnabled && location.port === '19170',
+    movieCaptureReady: () => !bridgeEnabled || location.port !== '19170' || bridge.projectorSource === 'mpvCinema',
     bridgeReady: () => bridge.linked && bridge.ws?.readyState === 1,
     filmVisible: filmOnScreen,
     // T1 only from the Film phase with the house lights down (the shots are rendered in the dark room)
@@ -6422,6 +6449,9 @@
   }
   // Keep the frame timestamp in this document (the parent has a different time origin).
   window.worldHall.send = sendScreen;
+  window.worldHall.flightLanded = room => {
+    if (bridge.linked && bridge.ws?.readyState === 1) bridge.ws.send(JSON.stringify({ flightLanded: room }));
+  };
   window.worldHall.fade = () => dimFade.level;
   window.worldHall.cart = () => cart.u;
   window.worldHall.read = () => {

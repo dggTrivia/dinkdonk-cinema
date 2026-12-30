@@ -62,3 +62,7 @@ WORKING-ON.md
 /special-events/tunnel/time.webm
 /tools/dune-training/kiss-the-ring.webm
 /kernel/media/
+
+# Production-only media and verification data
+/local-carryover/media/
+/.private/

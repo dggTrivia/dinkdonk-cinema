@@ -151,9 +151,9 @@ function normalize(def, value) {
 // The arrivals queue with its join overlay and guest tools (nuddel's Cinema Lab, 29 Dec 2026): the local server only.
 const QUEUE = { ...bool('queue', 'Arrivals queue', false, 'People', 'guests sign up and wait until you let them in; off = everybody walks in on their own'), card: 'queue' };
 
-function createSettings({ file = null, log = () => {}, queue = false } = {}) {
+function createSettings({ file = null, log = () => {}, queue = false, queueDefault = false } = {}) {
   const SCHEMA = queue ? { ...BASE_SCHEMA, lobby: [...BASE_SCHEMA.lobby, QUEUE] } : BASE_SCHEMA;
-  const values = { lobby: {}, auditorium: {} };
+  const values = { lobby: queue && queueDefault ? { queue: true } : {}, auditorium: {} };
   if (file) {
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));

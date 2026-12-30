@@ -40,8 +40,11 @@ const zlib = require('node:zlib');
 const CinemaOldLooks = require('./shared/old-obs-looks.js');
 
 const PORT = Number(process.env.OBS_BRIDGE_PORT || 18790);
+const releaseId = process.env.CINEMA_RELEASE_ID || '';
+const localWorldSwitching = PORT === 19190 && releaseId === 'dinkdonk-cinema-next';
 const OBS_URL = process.env.OBS_WS || 'ws://127.0.0.1:4455';
 const SCENE = 'DinkDonk Cinema';
+const COLLECTION = process.env.OBS_CINEMA_COLLECTION || (localWorldSwitching ? 'DGG Cinema 3D' : '');
 const LOBBY_SCENE = process.env.OBS_LOBBY_SCENE || 'DinkDonk Lobby';
 const FILM = 'Film screen (src)';
 const FILM_SCENE = process.env.OBS_FILM_SCENE || 'Film fullscreen';   // Brief 102: the fullscreen film scene
@@ -54,12 +57,44 @@ const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 const obs = { ws: null, ready: false, keyed: false, itemId: null, pending: new Map(), seq: 0, setupAt: 0 };
 const cinemaPort = Number(process.env.STANDBY_PORT || 18770);
 let lookGeneration = 0;
+let programScene = null;
+const cinemaOrigin = 'http://127.0.0.1:' + cinemaPort;
+const bridgeOrigin = 'http://127.0.0.1:' + PORT;
+const loopback = address => ['127.0.0.1', '::1'].includes((address || '').replace(/^::ffff:/, ''));
+
+async function checkCinemaSwitch() {
+  if (!localWorldSwitching) return;
+  const state = await fetch(cinemaOrigin + '/ctl/state', { signal: AbortSignal.timeout(1500) })
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  if (!state || state.releaseId !== releaseId || typeof state.specialEventLocked !== 'boolean') {
+    throw new Error('Cannot verify the selected Cinema server.');
+  }
+  if (state.specialEventLocked) throw new Error('Stop the special event first.');
+}
+
+function productionWorld(cfg) {
+  if (cfg.is_local_file || !URL.canParse(cfg.url)) return false;
+  const url = new URL(cfg.url);
+  return LOCAL_PAGE.test(url.origin) && worldPage.test(url.pathname);
+}
+function rememberProgram(sceneName, followScene = false) {
+  const previous = programScene;
+  programScene = sceneName;
+  if (!localWorldSwitching || !obs.ready || !followScene || !driver) return;
+  if (sceneName === LOBBY_SCENE) wsSend(driver, { cut: 'cut-to-lobby', manualRoom: true });
+  if (sceneName === SCENE && previous && previous !== SCENE) {
+    if (previous === LOBBY_SCENE) wsSend(driver, { cut: 'cut-to-cinema', manualRoom: true });
+    else wsSend(driver, { programReturn: true });
+  }
+}
 function cleanLegacyLooks(ws) {
   const generation = ++lookGeneration;
   const current = () => generation === lookGeneration && obs.ws === ws && ws.readyState === WebSocket.OPEN;
   async function clean() {
     if (!current()) return;
     try {
+      if (COLLECTION && (await request('GetSceneCollectionList')).currentSceneCollectionName !== COLLECTION) return;
+      if (!current()) return;
       await CinemaOldLooks.disableLegacy({ request, current,
         matchSource: url => CinemaOldLooks.localRoom(url, cinemaPort, ownAddresses()) });
     } catch (error) {
@@ -84,7 +119,7 @@ function obsConnect() {
     try { m = JSON.parse(ev.data); } catch { log('OBS sent a message that is not JSON: ignored'); return; }   // (audit 15 Nov 2026, F13)
     if (m.op === 0) {   // Hello
       const a = m.d.authentication;
-      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 32 };   // Config: scene collection switches
+      const identify = { rpcVersion: 1, eventSubscriptions: 2 | 4 | 32 | 128 };   // Config: scene collection switches
       if (a) identify.authentication = sha256b64(sha256b64(obsPassword() + a.salt) + a.challenge);
       ws.send(JSON.stringify({ op: 1, d: identify }));
     } else if (m.op === 2) {   // Identified
@@ -93,14 +128,26 @@ function obsConnect() {
       cleanLegacyLooks(ws);
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanging') {
       forgetWarm();
+      ++setupRun;
+      clearTimeout(setupRetry);
+      setReady(false);
+      selectedProjector = null;
+      programScene = null;
       lookGeneration++;
     } else if (m.op === 5 && m.d.eventType === 'CurrentSceneCollectionChanged') {
       setReady(false);
       lookGeneration++;
       setup();
       cleanLegacyLooks(ws);
+    } else if (m.op === 5 && m.d.eventType === 'CurrentProgramSceneChanged') {
+      rememberProgram(m.d.eventData.sceneName, true);
     } else if (m.op === 5 && obs.ready && ['SourceFilterEnableStateChanged', 'SourceFilterCreated', 'SourceFilterRemoved'].includes(m.d.eventType)) {
       refreshLayer();
+    } else if (m.op === 5 && obs.ready && preshow && m.d.eventType === 'SceneItemEnableStateChanged' && m.d.eventData.sceneName === FILM) {
+      queueMediaWrite(() => syncProjectorEyes(m.d.eventData)).catch(e => log('projector sync:', e.message));
+    } else if (m.op === 5 && localWorldSwitching && obs.ready && eyeLinks.size &&
+        m.d.eventType === 'SceneItemEnableStateChanged' && EYE_ROOMS.includes(m.d.eventData.sceneName)) {
+      queueEyeWork(() => mirrorEye(m.d.eventData)).catch(e => log('linked visibility:', e.message));
     } else if (m.op === 7 || m.op === 9) {   // RequestResponse or RequestBatchResponse
       const p = obs.pending.get(m.d.requestId);
       if (!p) return;
@@ -118,7 +165,11 @@ function obsConnect() {
     setupError = '';
     forgetWarm();
     lookGeneration++;
+    ++setupRun;
+    clearTimeout(setupRetry);
     setReady(false);
+    selectedProjector = null;
+    programScene = null;
     for (const p of obs.pending.values()) p.reject(new Error('OBS closed'));
     obs.pending.clear();
     setTimeout(obsConnect, 3000);
@@ -152,36 +203,66 @@ function sendRequest(op, data, label) {
 let setupRun = 0, setupRetry = 0, setupError = '';
 async function setup() {
   const run = ++setupRun, ws = obs.ws;
+  const current = () => run === setupRun && obs.ws === ws;
   clearTimeout(setupRetry);
   obs.setupAt = Date.now();
   try {
+    if (COLLECTION && (await request('GetSceneCollectionList')).currentSceneCollectionName !== COLLECTION) return;
+    if (!current()) return;
+    if (localWorldSwitching && !(await roomBrowser(SCENE))?.world) {
+      throw new Error('Cinema 3D World must use the selected Cinema URL in DinkDonk Cinema.');
+    }
+    if (!current()) return;
     const { sceneItemId } = await request('GetSceneItemId', { sceneName: SCENE, sourceName: FILM });
     const { filters } = await request('GetSourceFilterList', { sourceName: FILM });
+    if (!current()) return;
     if (!filters.some((f) => f.filterName === FILTER)) {
       await request('CreateSourceFilter', { sourceName: FILM, filterName: FILTER, filterKind: 'shader_filter',
         filterSettings: { from_file: true, shader_file_name: SHADER, Antialias_Edges: true } });
       log(`created filter "${FILTER}" on "${FILM}"`);
     }
+    if (!current()) return;
+    const pin = filters.find(f => f.filterName === FILTER);
+    if (pin && (!pin.filterSettings?.from_file || pin.filterSettings.shader_file_name !== SHADER)) {
+      await request('SetSourceFilterSettings', { sourceName: FILM, filterName: FILTER,
+        filterSettings: { from_file: true, shader_file_name: SHADER, Antialias_Edges: true }, overlay: true });
+    }
     for (const f of filters) {
+      if (!current()) return;
       if (f.filterName !== FILTER && f.filterEnabled && /corner pin/i.test(f.filterName)) {
         await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: f.filterName, filterEnabled: false });
       }
     }
+    if (!current()) return;
     await request('SetSourceFilterEnabled', { sourceName: FILM, filterName: FILTER, filterEnabled: true });
+    if (!current()) return;
     const keyed = await keyedSetup().catch(() => false);
+    if (!current()) return;
     await recoverWarm();
-    if (run !== setupRun || obs.ws !== ws) return;   // the collection changed or OBS went away meanwhile
+    if (!current()) return;
     obs.itemId = sceneItemId;
     obs.keyed = keyed;
     setupError = '';
     sent.quad = null;
     sent.film = null;
+    const { currentProgramSceneName } = (localWorldSwitching || preshow) ? await request('GetCurrentProgramScene') : {};
+    if (!current()) return;
     setReady(true);
-    for (const c of pages) wsSend(c, { obs: true, keyed: obs.keyed });
+    rememberProgram(currentProgramSceneName, true);
+    if (preshow) await queueMediaWrite(async () => {
+      const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+      if (!current() || !obs.ready) return;
+      const items = projectorSceneItems(sceneItems);
+      const target = items.find(item => item.sceneItemEnabled);
+      await setProjectorItems(items, target);
+      preshow.syncSelection(selectedProjector === 'commercials');
+    }).catch(e => log('projector setup:', e.message));
+    if (!current()) return;
+    for (const c of pages) wsSend(c, { obs: true, keyed: obs.keyed, projector: !!selectedProjector, projectorSource: selectedProjector });
     log(`ready: "${FILM}" is item ${sceneItemId} in "${SCENE}"${obs.keyed ? ' (film under the keyed auditorium)' : ''}`);
     pump();
   } catch (e) {
-    if (run !== setupRun || obs.ws !== ws) return;
+    if (!current()) return;
     if (setupError !== e.message) log(`not ready (${e.message}); is the cinema's scene collection loaded? Looking again every ${SETUP_RETRY_MS / 1000} s`);
     setupError = e.message;
     setupRetry = setTimeout(() => { if (obs.ws === ws && !obs.ready) setup(); }, SETUP_RETRY_MS);
@@ -191,7 +272,7 @@ async function setup() {
 function setReady(on) {
   if (obs.ready === on) return;
   obs.ready = on;
-  for (const c of pages) wsSend(c, { obs: on, keyed: on && obs.keyed });
+  for (const c of pages) wsSend(c, { obs: on, keyed: on && obs.keyed, projector: on && !!selectedProjector, projectorSource: on ? selectedProjector : null });
 }
 // Brief 102: the auditorium's browser source in SCENE has an enabled colour key, and the film item is in SCENE too
 const worldPage = /(?:^|[\\/])cinema-3d\.html$/i;
@@ -203,6 +284,7 @@ async function keyedSetup() {
   for (const item of items.filter(i => i.inputKind === 'browser_source')) {
     const { inputSettings } = await request('GetInputSettings', { inputName: item.sourceName });
     const page = inputSettings.is_local_file ? inputSettings.local_file : new URL(inputSettings.url || 'about:blank').pathname;
+    if (localWorldSwitching && !productionWorld(inputSettings)) continue;
     if (!worldPage.test(page) && !/(?:^|[\\/])auditorium(?:-qa)?\.html$/i.test(page || '')) continue;
     if (aud) return false; // Multiple auditorium items: preserve the collection's order.
     aud = { ...item, world: worldPage.test(page) };
@@ -223,7 +305,7 @@ function refreshLayer() {
     const keyed = await keyedSetup();
     if (!obs.ready || obs.keyed === keyed) return;
     obs.keyed = keyed;
-    for (const c of pages) wsSend(c, { obs: true, keyed });
+    for (const c of pages) wsSend(c, { obs: true, keyed, projector: !!selectedProjector, projectorSource: selectedProjector });
   }).catch(e => log('film layer check failed:', e.message));
 }
 // One hard cut to a scene: the transition is a Cut for this one switch and is put back 1.5 s later. A second cut inside
@@ -234,11 +316,14 @@ async function transitionToRestore() {
   return cutBack || (await request('GetCurrentSceneTransition')).transitionName;
 }
 async function hardCut(sceneName, after) {
+  await checkCinemaSwitch();
   const back = await transitionToRestore();
   cutBack = back;
   if (after) cutAfter.push(after);
   try {
     try { await request('SetCurrentSceneTransition', { transitionName: 'Cut' }); } catch (e) { log(`no Cut transition (${e.message}): using ${back}`); }
+    await checkCinemaSwitch();
+    if (!obs.ready) throw new Error('OBS not ready');
     await request('SetCurrentProgramScene', { sceneName });
   } finally {
     clearTimeout(cutBackTimer);
@@ -254,6 +339,10 @@ async function hardCut(sceneName, after) {
 // T1's end (Brief 102): one hard cut to the fullscreen film scene; T1's last frame shows the film filling the frame
 async function cutToFilm(dry) {
   const plan = { scene: FILM_SCENE, transition: await transitionToRestore() };
+  if (!dry) {
+    await checkCinemaSwitch();
+    await checkMovieMpv();
+  }
   if (dry) return { dry: true, ...plan };
   await hardCut(FILM_SCENE);
   return plan;
@@ -263,7 +352,7 @@ async function onShot(socket, m) {
   const reply = (o) => wsSend(socket, { rid: String(m.rid || ''), ...o });
   if (!obs.ready) return reply({ ok: false, error: 'OBS not ready' });
   try {
-    const r = m.shot === 'cut-film' ? await cutToFilm(!!m.dry) : m.shot === 'warm' ? await warmCinema() : m.shot === 'cut-cinema' ? await cutToCinema(!!m.dry) : null;
+    const r = m.shot === 'check-film' ? (await checkMovieMpv(), { scene: FILM_SCENE }) : m.shot === 'cut-film' ? await cutToFilm(!!m.dry) : m.shot === 'warm' ? await warmCinema() : m.shot === 'cut-cinema' ? await cutToCinema(!!m.dry) : null;
     if (!r) return reply({ ok: false, error: `unknown shot request ${m.shot}` });
     log(`shot ${m.shot}: ${JSON.stringify(r)}`);
     reply({ ok: true, ...r });
@@ -315,6 +404,10 @@ async function roomBrowser(target) {
       if (item.inputKind !== 'browser_source') continue;
       const { inputSettings: cfg } = await request('GetInputSettings', { inputName: item.sourceName });
       const page = cfg.is_local_file ? cfg.local_file : URL.canParse(cfg.url) ? new URL(cfg.url).pathname : '';
+      if (localWorldSwitching) {
+        if (productionWorld(cfg)) return { ...item, home: sceneName, world: true };
+        continue;
+      }
       if (worldPage.test(page)) return { ...item, home: sceneName, world: true };
       if (match.test(page || '')) return { ...item, home: sceneName };
       // Older cinema collections can use a custom URL. Exclude an off-canvas lobby reference.
@@ -453,7 +546,74 @@ async function cleanupLeftovers() {
     }
   }
 }
-const LOCAL_PAGE = /^http:\/\/(127\.0\.0\.1|localhost):187\d\d$/;   // the standby screens (18770 live, 18771 test)
+const LOCAL_PAGE = { test(origin) {
+  try {
+    const url = new URL(origin);
+    const local = /^(127\.0\.0\.1|localhost|[a-z0-9-]+\.localhost)$/i.test(url.hostname);
+    return url.protocol === 'http:' && local &&
+      (+url.port === cinemaPort || (!localWorldSwitching && /^187\d\d$/.test(url.port)));
+  } catch { return false; }
+}};
+const EYE_ROOMS = [LOBBY_SCENE, SCENE];
+const eyeLinksFile = path.join(__dirname, 'cache', 'eye-links-' + PORT + '.json');
+let eyeLinks = new Set();
+try {
+  const saved = JSON.parse(fs.readFileSync(eyeLinksFile, 'utf8'));
+  if (Array.isArray(saved)) eyeLinks = new Set(saved.filter(id => typeof id === 'string'));
+} catch { /* first run */ }
+let eyeWork = Promise.resolve();
+function queueEyeWork(work) {
+  const result = eyeWork.then(work);
+  eyeWork = result.catch(() => {});
+  return result;
+}
+async function eyePairs() {
+  if (obs.ws?.readyState !== WebSocket.OPEN) throw new Error('Open OBS to configure linked eyes.');
+  const { currentSceneCollectionName } = await request('GetSceneCollectionList');
+  if (currentSceneCollectionName !== COLLECTION) throw new Error('Select DGG Cinema 3D in OBS.');
+  const [{sceneItems:lobby}, {sceneItems:auditorium}] = await Promise.all(
+    EYE_ROOMS.map(sceneName => request('GetSceneItemList', {sceneName})));
+  const pairs = [];
+  for (const item of lobby) {
+    if (!/^(wasapi_process_output_capture|browser_source|ffmpeg_source|vlc_source|text_gdiplus(?:_v\d+)?|text_ft2_source(?:_v\d+)?)$/.test(item.inputKind || '') || !item.sourceUuid) continue;
+    if (item.sourceName === 'Cinema 3D World' || /^(?:Fresh|Christmas) Cinema (?:Lobby|Auditorium) Browser$/.test(item.sourceName)) continue;
+    const peers = auditorium.filter(peer => peer.sourceUuid === item.sourceUuid);
+    if (peers.length !== 1 || lobby.filter(peer => peer.sourceUuid === item.sourceUuid).length !== 1) continue;
+    pairs.push({id:item.sourceUuid,name:item.sourceName,items:[item,peers[0]]});
+  }
+  return pairs;
+}
+async function writeEye(index, item, enabled) {
+  if (item.sceneItemEnabled !== enabled) await request('SetSceneItemEnabled', {
+    sceneName:EYE_ROOMS[index], sceneItemId:item.sceneItemId, sceneItemEnabled:enabled,
+  });
+}
+async function mirrorEye(event) {
+  const index = EYE_ROOMS.indexOf(event.sceneName);
+  const pairs = await eyePairs();
+  const pair = pairs.find(p => p.items[index].sceneItemId === event.sceneItemId && eyeLinks.has(p.id));
+  if (!pair || pair.items[index].sceneItemEnabled !== event.sceneItemEnabled) return;
+  await writeEye(1-index, pair.items[1-index], event.sceneItemEnabled);
+}
+async function configureEyes(command) {
+  const pairs = await eyePairs();
+  if ('id' in command) {
+    const pair = pairs.find(p => p.id === command.id);
+    if (!pair || typeof command.linked !== 'boolean') throw new Error('Choose a shared browser, text, or audio/video source from the list.');
+    const next = new Set(eyeLinks);
+    if (command.linked) {
+      const {currentProgramSceneName} = await request('GetCurrentProgramScene');
+      const current = currentProgramSceneName === SCENE ? 1 : 0;
+      await writeEye(1-current, pair.items[1-current], pair.items[current].sceneItemEnabled);
+      next.add(pair.id);
+    } else next.delete(pair.id);
+    fs.mkdirSync(path.dirname(eyeLinksFile), {recursive:true});
+    fs.writeFileSync(eyeLinksFile + '.tmp', JSON.stringify([...next]));
+    fs.renameSync(eyeLinksFile + '.tmp', eyeLinksFile);
+    eyeLinks = next;
+  }
+  return {sources:pairs.map(({id,name}) => ({id,name,linked:eyeLinks.has(id)}))};
+}
 function cutRoute(req, res, what = 'cut') {
   const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const origin = req.headers.origin || '';
@@ -469,6 +629,10 @@ function cutRoute(req, res, what = 'cut') {
     let b = {};
     try { b = body ? JSON.parse(body) : {}; } catch { /* empty */ }
     if (!obs.ready) return reply(503, { error: 'OBS not ready' });
+    if (what === 'eyes') {
+      try { return reply(200, await queueEyeWork(() => configureEyes(b || {}))); }
+      catch (error) { return reply(409, { error: error.message }); }
+    }
     if (what === 'film') {
       try {
         const r = await cutToFilm(!!b.dry);
@@ -487,10 +651,26 @@ function cutRoute(req, res, what = 'cut') {
         if (what === 'warm' || what === 'warm-lobby') return reply(200, { already: true });
         if (!b.dry && !driver) return reply(503, { error: 'World page disconnected' });
         const cut = what === 'lobby' ? 'cut-to-lobby' : 'cut-to-cinema';
-        if (!b.dry) wsSend(driver, { cut });
-        return reply(200, { scene: SCENE, cut, dry: !!b.dry });
+        const target = localWorldSwitching && what === 'lobby' ? LOBBY_SCENE : SCENE;
+        if (!b.dry) {
+          if (localWorldSwitching) {
+            await queueWarm(async () => {
+              if (!obs.ready || !driver || driver.destroyed) throw new Error('3D cinema source is disconnected');
+              const { currentProgramSceneName } = await request('GetCurrentProgramScene');
+              if (currentProgramSceneName !== target) await hardCut(target);
+              else await checkCinemaSwitch();
+              if (!driver || driver.destroyed) throw new Error('3D cinema source is reconnecting. Try again shortly.');
+              wsSend(driver, { cut, manualRoom: true });
+            });
+          } else wsSend(driver, { cut });
+        }
+        return reply(200, { scene: target, cut, dry: !!b.dry });
       }
-    } catch (e) { log('world discovery:', e.message); }
+    } catch (e) {
+      log('world room switch:', e.message);
+      if (localWorldSwitching) return reply(503, { error: e.message });
+    }
+    if (localWorldSwitching) return reply(503, { error: 'The 3D browser source is missing from DinkDonk Cinema.' });
     if (what === 'warm' || what === 'warm-lobby') {
       try {
         const r = what === 'warm-lobby' ? await queueWarm(() => warmRoom(LOBBY_SCENE)) : await warmCinema();
@@ -512,8 +692,183 @@ function cutRoute(req, res, what = 'cut') {
   });
 }
 
+const projectorInputs = {
+  mpvCinema: localWorldSwitching ? 'MPV2' : 'Fresh Cinema mpv',
+  firefoxBrowserCinema: 'Fresh Cinema Firefox',
+  commercials: 'Fresh Cinema Commercials',
+};
+const media = localWorldSwitching && process.env.CINEMA_PRESHOW_ROOT ? require('./local-carryover/preshow-media') : null;
+let selectedProjector = null;
+const projectorKey = item => Object.keys(projectorInputs).find(key => item?.sourceName === projectorInputs[key]);
+const projectorSceneItems = items => items.filter(projectorKey);
+const mpvAudio = 'MPV NET';
+
+// In the 3D collection the same existing Movie inputs are used in the
+// corner-pinned scene. Only the nested scene has a corner-pin filter.
+async function configureMovieMpv(windowValue) {
+  if (!localWorldSwitching) return;
+  const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM_SCENE });
+  const video = sceneItems.find(item => item.sourceName === projectorInputs.mpvCinema);
+  const audio = sceneItems.find(item => item.sourceName === mpvAudio);
+  if (!video || !audio) throw new Error('Movie needs its original MPV2 video and MPV NET audio inputs.');
+  if (windowValue) {
+    const { inputSettings } = await request('GetInputSettings', { inputName: mpvAudio });
+    if (inputSettings.window !== windowValue) {
+      await request('SetInputSettings', { inputName: mpvAudio, inputSettings: { window: windowValue }, overlay: true });
+    }
+  }
+  for (const item of [video, audio]) {
+    if (!item.sceneItemEnabled) await request('SetSceneItemEnabled', {
+      sceneName: FILM_SCENE, sceneItemId: item.sceneItemId, sceneItemEnabled: true
+    });
+  }
+}
+async function checkMovieMpv() {
+  if (!localWorldSwitching) return;
+  await checkCinemaSwitch();
+  if (selectedProjector !== 'mpvCinema') throw new Error('Select Play mpv before transitioning to Movie.');
+  const { configured, available } = await playerWindow({ sourceName: projectorInputs.mpvCinema }, 'mpvCinema');
+  if (!available.length) throw new Error('Open the mpv.net movie window first.');
+  const chosen = available.includes(configured) ? configured : available.length === 1 ? available[0] : null;
+  if (!chosen) throw new Error('Choose the movie window in MPV2 properties.');
+  if (chosen !== configured) await request('SetInputSettings', {
+    inputName: projectorInputs.mpvCinema, inputSettings: { window: chosen }, overlay: true
+  });
+  await configureMovieMpv(chosen);
+}
+async function setProjectorItems(items, target) {
+  const key = projectorKey(target);
+  let audio;
+  if (localWorldSwitching) {
+    const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+    audio = sceneItems.find(item => item.sourceName === mpvAudio);
+    if (!audio && key === 'mpvCinema') throw new Error('MPV NET audio is missing from Film screen (src).');
+  }
+  for (const item of items) {
+    if (item !== target && item.sceneItemEnabled) {
+      await request('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: item.sceneItemId, sceneItemEnabled: false });
+    }
+  }
+  if (target && !target.sceneItemEnabled) {
+    await request('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: target.sceneItemId, sceneItemEnabled: true });
+  }
+  if (localWorldSwitching) {
+    if (audio && audio.sceneItemEnabled !== (key === 'mpvCinema')) {
+      await request('SetSceneItemEnabled', { sceneName: FILM, sceneItemId: audio.sceneItemId, sceneItemEnabled: key === 'mpvCinema' });
+    }
+  } else {
+    const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM_SCENE });
+    for (const item of projectorSceneItems(sceneItems)) {
+      const enabled = !!key && projectorKey(item) === key;
+      if (item.sceneItemEnabled !== enabled) {
+        await request('SetSceneItemEnabled', { sceneName: FILM_SCENE, sceneItemId: item.sceneItemId, sceneItemEnabled: enabled });
+      }
+    }
+  }
+  selectedProjector = key ?? null;
+  for (const socket of pages) wsSend(socket, { obs: obs.ready, keyed: obs.keyed, projector: !!selectedProjector, projectorSource: selectedProjector });
+}
+
+async function playerWindow(input, key) {
+  const exe = key === 'mpvCinema' ? /:(mpvnet|mpv)\.exe$/i : /:firefox\.exe$/i;
+  const inputName = input.sourceName;
+  const [{ propertyItems }, { inputSettings }] = await Promise.all([
+    request('GetInputPropertiesListPropertyItems', { inputName, propertyName: 'window' }),
+    request('GetInputSettings', { inputName }),
+  ]);
+  const available = propertyItems.filter(item => item.itemEnabled && exe.test(item.itemValue));
+  return { configured: inputSettings.window, available: available.map(item => item.itemValue) };
+}
+
+async function chooseProjector(key) {
+  if (!obs.ready) return false;
+  const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+  const inputs = projectorSceneItems(sceneItems);
+  const target = inputs.find(item => projectorKey(item) === key);
+  if (key !== 'none' && !target) return false;
+  if (key === 'mpvCinema' || key === 'firefoxBrowserCinema') {
+    const label = key === 'mpvCinema' ? 'mpv.net' : 'Firefox';
+    const { configured, available } = await playerWindow(target, key);
+    if (!available.length) throw new Error('Open a visible ' + label + ' window before selecting it.');
+    let chosen = configured;
+    if (!available.includes(configured)) {
+      if (available.length > 1) throw new Error('Select the ' + label + ' window in OBS properties for ' + target.sourceName + '.');
+      chosen = available[0];
+      await request('SetInputSettings', { inputName: target.sourceName, inputSettings: { window: chosen }, overlay: true });
+    }
+    if (key === 'mpvCinema') await configureMovieMpv(chosen);
+  }
+  await setProjectorItems(inputs, target);
+  pump();
+  return true;
+}
+
+async function syncProjectorEyes(event) {
+  if (!obs.ready) return;
+  const { sceneItems } = await request('GetSceneItemList', { sceneName: FILM });
+  const inputs = projectorSceneItems(sceneItems);
+  const changed = inputs.find(item => item.sceneItemId === event.sceneItemId);
+  if (!changed || changed.sceneItemEnabled !== event.sceneItemEnabled) return;
+  const selected = inputs.find(item => item.sceneItemEnabled && projectorKey(item) === selectedProjector);
+  const target = changed.sceneItemEnabled ? changed : selected ?? inputs.find(item => item.sceneItemEnabled);
+  if (projectorKey(target) === (selectedProjector ?? undefined) && inputs.filter(item => item.sceneItemEnabled).length <= 1) return;
+  await setProjectorItems(inputs, target);
+  preshow.syncSelection(selectedProjector === 'commercials');
+  pump();
+}
+
+const preshow = media?.createPreshowMedia({
+  port: PORT, isReady: () => obs.ready,
+  selectedSource: () => selectedProjector,
+  async selectSource(key) {
+    if (!await chooseProjector(key)) return false;
+    preshow.syncSelection(false);
+    return true;
+  },
+  select: on => on || selectedProjector === 'commercials' ? chooseProjector(on ? 'commercials' : 'none') : true,
+});
+let mediaWrite = Promise.resolve();
+function queueMediaWrite(work) {
+  const result = mediaWrite.then(work);
+  mediaWrite = result.catch(() => {});
+  return result;
+}
+
 const server = http.createServer((req, res) => {
+  if (localWorldSwitching && req.headers.host !== '127.0.0.1:' + PORT) return res.writeHead(403).end();
+  if (req.method === 'GET' && req.url === '/healthz' && loopback(req.socket.remoteAddress)) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ service: 'cinema-obs-bridge', pid: process.pid, releaseId,
+      obsReady: obs.ready, preshow: !!preshow }));
+  }
+  if (preshow && req.url.startsWith('/preshow/')) {
+    const origin = req.headers.origin;
+    if (!loopback(req.socket.remoteAddress) || (origin && origin !== bridgeOrigin)) {
+      res.writeHead(403).end();
+      return;
+    }
+    const route = () => preshow.route(req, res).catch(error => {
+      log('Pre-show:', error.message);
+      if (res.headersSent) return res.destroy();
+      res.writeHead(500, {'Content-Type':'application/json'}).end(JSON.stringify({error:'Pre-show unavailable.'}));
+    });
+    if (req.method === 'POST') queueMediaWrite(route);
+    else route();
+    return;
+  }
   if (req.method === 'GET' && /^\/film-frame(\?|$)/.test(req.url)) { filmFrameRoute(req, res); return; }
+  if (req.method === 'GET' && req.url === '/program-scene' && localWorldSwitching) {
+    const origin = req.headers.origin || '';
+    const from = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    if (!['127.0.0.1', '::1'].includes(from) || (origin && !LOCAL_PAGE.test(origin))) {
+      return res.writeHead(403).end();
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+      ...(origin ? { 'Access-Control-Allow-Origin': origin } : {}) });
+    const page = programScene === SCENE ? 'auditorium' : programScene === LOBBY_SCENE ? 'lobby' : null;
+    return res.end(JSON.stringify({ ready: obs.ready, worldConnected: !!driver && !driver.destroyed, scene: programScene, page }));
+  }
+  if (localWorldSwitching && req.method === 'POST' && req.url === '/linked-eyes') { cutRoute(req, res, 'eyes'); return; }
   if (req.method === 'POST' && req.url === '/cut-to-cinema') { cutRoute(req, res); return; }
   if (req.method === 'POST' && req.url === '/warm-cinema') { cutRoute(req, res, 'warm'); return; }
   if (req.method === 'POST' && req.url === '/warm-lobby') { cutRoute(req, res, 'warm-lobby'); return; }
@@ -530,13 +885,17 @@ server.on('upgrade', (req, socket) => {
   // ... and only the standby pages: any other web page open on this PC could connect, become the driver and cut the
   // stream's scene (audit 15 Nov 2026, F4). Browsers always send Origin; the same rule as the HTTP routes (cutRoute).
   const origin = req.headers.origin || '';
-  if (!ownAddresses().has(from) || !key || (origin && !LOCAL_PAGE.test(origin))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+  if ((localWorldSwitching && (req.headers.host !== '127.0.0.1:' + PORT || !LOCAL_PAGE.test(origin))) ||
+      !ownAddresses().has(from) || !key || (origin && !LOCAL_PAGE.test(origin))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   socket.setNoDelay(true);
   pages.add(socket);
   driver = socket;
-  wsSend(socket, { obs: obs.ready, keyed: obs.ready && obs.keyed });
+  wsSend(socket, { obs: obs.ready, keyed: obs.ready && obs.keyed, projector: !!selectedProjector, projectorSource: selectedProjector });
+  if (localWorldSwitching && obs.ready && EYE_ROOMS.includes(programScene)) {
+    wsSend(socket, { cut: programScene === LOBBY_SCENE ? 'cut-to-lobby' : 'cut-to-cinema' });
+  }
   // (Brief 102) the scene may have been rearranged since setup: look again whenever a page connects
   if (obs.ready) refreshLayer();
   log(`page connected (${pages.size} open)`);
@@ -591,6 +950,14 @@ const wsSend = (socket, obj) => { if (!socket.destroyed) socket.write(frame(Buff
 function onPage(text, socket) {
   let m;
   try { m = JSON.parse(text); } catch { return; }
+  if (localWorldSwitching && ['lobby', 'aud'].includes(m.flightLanded)) {
+    const destination = m.flightLanded === 'lobby' ? LOBBY_SCENE : SCENE;
+    const origin = destination === SCENE ? LOBBY_SCENE : SCENE;
+    queueWarm(async () => {
+      if (obs.ready && socket === driver && programScene === origin) await hardCut(destination);
+    }).catch(error => log('flight scene switch:', error.message));
+    return;
+  }
   if (typeof m.shot === 'string') { onShot(socket, m); return; }
   const ok = Array.isArray(m.quad) && m.quad.length === 4 && m.w > 0 && m.h > 0
     && m.quad.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
@@ -609,7 +976,7 @@ function onPage(text, socket) {
 async function pump() {
   if (busy || !obs.ready) return;
   const quadKey = want.quad && JSON.stringify(want.quad);
-  const film = want.film && !!want.quad;
+  const film = want.film && !!want.quad && (!media || !!selectedProjector);
   if (quadKey === sent.quad && film === sent.film) return;
   busy = true;
   try {
@@ -729,5 +1096,7 @@ function filmFrameRoute(req, res) {
   });
 }
 
-server.listen(PORT, '0.0.0.0', () => log(`obs-bridge on :${PORT} (pages on this PC only), OBS at ${OBS_URL}`));
-obsConnect();
+server.listen(PORT, localWorldSwitching ? '127.0.0.1' : '0.0.0.0', () => {
+  log('obs-bridge on :' + PORT + ' (pages on this PC only), OBS at ' + OBS_URL);
+  obsConnect();
+});

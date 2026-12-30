@@ -9481,7 +9481,11 @@ void main() {
     if (k[0] || k[1]) { cam.key = `translate(${(960 - cam.x * cam.z).toFixed(2)}px, ${(540 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`; camEl.style.transform = cam.key; }
   }
   // ===== end CATACLYSM ============================================================================================
+  const backgroundCinema = () => bothRooms && !loading && hall?.ready() &&
+    (document.hidden || !sourceVisible || !sourceActive) && !hall.status().direction;
   function frame(t) {
+    const background = backgroundCinema();
+    if (background && t - last < 90) return;
     measurePending();
     const dt = clamp((t - last) / 1000, 0, 0.1);
     last = t;
@@ -9492,7 +9496,7 @@ void main() {
     cam.x -= quakeShift[0]; cam.y -= quakeShift[1]; quakeShift = [0, 0];
     stepCamera(dt);
     stepQuake(dt);
-    threeWorld?.update?.(cam,t);
+    if (!background) threeWorld?.update?.(cam,t);
     glWorld?.collectVisibility?.();   // share the latest depth result between names and speech
     if (!quakePanicking) {
       serveQueue(dt);
@@ -9548,7 +9552,8 @@ void main() {
     stepLobbyLife(dt);
     stepProps(dt, t);
     if (modelRoom) stepWeather(dt);
-    if (glWorld) drawWorld(t);
+    if (background) hall.api.tick?.(t + performance.timeOrigin - hall.win.performance.timeOrigin);
+    else if (glWorld) drawWorld(t);
     if (loading && lobbyReady && (!bothRooms || hall?.reveal()) && !glFailed && !glFlying && Object.keys(staff).length &&
         (!lobbyItems || document.body.classList.contains('lobby-items-ready')) &&
         (wantWorld ? glDraws && (threeWorld.aud || hall?.active || crowdReady() &&
@@ -9560,6 +9565,7 @@ void main() {
       window.DD_FLY_PLAY(pendingFlight);
       pendingFlight = null;
     }
+    if (background) return;
     if (rainOn) drawRain(dt);
     if (mist && MIST) drawGL(mist, t, 1000);
     if (rain2) {
@@ -9588,7 +9594,7 @@ void main() {
   function loop(t) {
     // Yield to the compositor under GPU pressure. Keep the camera, DOM and
     // GL on one simulation step. The next frame includes the elapsed time.
-    if (glWorld && !threeWorld?.lost && !glFlying && !glFailed && glWorld.gpuBusy()) {
+    if (!backgroundCinema() && glWorld && !threeWorld?.lost && !glFlying && !glFailed && glWorld.gpuBusy()) {
       setTimeout(() => requestAnimationFrame(loop), 0);
       return;
     }
@@ -9597,8 +9603,17 @@ void main() {
   }
   // fallback for throttled/background tabs (headless screenshots): drive the loop if rAF stalls
   setInterval(() => {
-    if (performance.now() - lastFrame <= 150) return;
-    try { frame(performance.now()); } catch (error) { console.error('[lobby] frame', error); }
+    const now = performance.now();
+    if (now - lastFrame <= 150) return;
+    try {
+      if (backgroundCinema()) {
+        // Browser timers may be throttled when OBS shows Movie. Preserve
+        // guest movement at small simulation steps, with bounded catch-up.
+        const start = Math.max(last, now - 1000);
+        last = start;
+        for (let t = start + 100; t <= now; t += 100) frame(t);
+      } else frame(now);
+    } catch (error) { console.error('[lobby] frame', error); }
   }, 40);
 
   // ---------- art: pre-rendered layers from roxy3d/out (Blender), flat canvas art as fallback ----------
