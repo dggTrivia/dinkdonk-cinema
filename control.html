@@ -20,6 +20,9 @@
 <script src="./shared/house-notice.js"></script>
 <script src="./shared/tunnel-fit.js"></script>
 <script src="./shared/nope-fit.js"></script>
+<script src="./shared/whiplash-fit.js"></script>
+<script src="./shared/whiplash-guide.js"></script>
+<script src="./shared/lotr-fit.js"></script>
 <script src="./concepts/cinema-mods/cue-desk.js"></script>
 <script defer src="./concepts/seating-plan/plan.js"></script>
 <style>
@@ -412,8 +415,6 @@
 #feature[data-show=kernel] .sp-feature{background:linear-gradient(90deg,#171420 24%,#171420df 52%,transparent),url('kernel/poster.webp') right center/auto 100% no-repeat #171420}
 #feature[data-show=kernel] #feature-blurb{max-width:60%}
 #feature[data-show=nope] .sp-feature{background:linear-gradient(115deg,#1a1516,#563425)}
-#tunnel-eligible summary {cursor:pointer}
-#tunnel-eligible p {margin:6px 0 0}
 #feature[data-show=ufo] .sp-feature{background:linear-gradient(115deg,#161923,#10463e)}
 #feature[data-show=cctv] .sp-feature{background:linear-gradient(115deg,#161923,#384535)}
 #feature select{flex:1;min-width:130px;max-width:100%}
@@ -738,7 +739,7 @@
            <button id="dig-retry" hidden>Retry assets</button><button id="dig-run" disabled>▶ Run event</button><button id="dig-stop" disabled>■ &nbsp;Stop</button></div>
         </div>
         <div id="feature" hidden>
-         <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option></select></div>
+         <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option><option value="whiplash">Whiplash</option><option value="lotr">Two Knocks</option></select></div>
          <div class="sp-feature"><div class="sp-meta" id="feature-meta"></div><h3 id="feature-title"></h3><div id="feature-blurb"></div></div>
          <a hidden id="kernel-preview" style="display:inline-block;margin-top:12px;color:#ffd398" href="kernel/preview.html" target="kernel-preview">Rehearse without an audience ↗</a>
          <select id="kernel-clip" aria-label="Flashback clip" hidden style="width:100%;margin-top:12px">
@@ -762,11 +763,16 @@
           <small id="tunnel-search-status" class="sp-hint" role="status" hidden></small>
          </div>
          <div id="tunnel-cast" hidden>
+          <div id="tunnel-preview" hidden>
+           <span id="tunnel-preview-art" aria-hidden="true" hidden></span>
+           <div><strong class="tunnel-preview-name"></strong><small class="tunnel-preview-meta"></small></div>
+          </div>
           <label title="Turn off for an unrestricted random draw"><input type="checkbox" id="tunnel-cinematic-fit" checked> Prefer top tiers for random picks</label>
           <div id="tunnel-tiers" role="group" aria-label="Random casting tiers" aria-describedby="tunnel-tier-hint">
            <div id="tunnel-tier-options"></div>
            <small id="tunnel-tier-hint" class="sp-hint">Random uses the highest checked tier with guests. Manual picks ignore these checks.</small>
           </div>
+          <p id="lotr-cast-policy" class="sp-hint" hidden>Random picks from the highest seated tier available, S+ first, then S, then A. Pick any guest manually.</p>
           <details id="tunnel-fit-details">
            <summary><span id="tunnel-fit-title">Guest tier list</span> <span id="tunnel-fit-count" class="sp-hint"></span></summary>
            <div class="tunnel-fit-content">
@@ -781,11 +787,45 @@
             </div>
            </div>
           </details>
+          <details id="nope-guide" hidden>
+           <summary>Target tier list · 349 emotes</summary>
+           <div class="drum-sheet">
+            <p class="sp-hint">Graded for panic, upward glances and how clearly the face reads inside the creature.</p>
+            <div class="drum-filter">
+             <input id="nope-query" type="search" placeholder="Find an emote" aria-label="Search target emotes" autocomplete="off">
+             <select id="nope-grade" aria-label="Browse target tier"></select>
+            </div>
+            <select id="nope-choice" aria-label="Target emotes"></select>
+            <span id="nope-art" aria-hidden="true" hidden></span>
+            <div id="nope-seats" class="drum-guests"></div>
+           </div>
+          </details>
+          <details id="lotr-emote-fits" hidden>
+           <summary>All rated emotes <span id="lotr-emote-count" class="sp-hint"></span></summary>
+           <div class="tunnel-fit-content">
+            <div class="lotr-fit-controls">
+             <input type="search" id="lotr-emote-search" aria-label="Search rated emotes" aria-controls="lotr-emote-list" placeholder="Emote or tier" autocomplete="off" spellcheck="false">
+             <select id="lotr-emote-sort" aria-label="Sort rated emotes"><option value="score">Tier &amp; score</option><option value="name">Emote A–Z</option></select>
+            </div>
+            <small id="lotr-emote-status" class="sp-hint" role="status"></small>
+            <ul id="lotr-emote-list" aria-label="Emote fit scores out of 100"></ul>
+           </div>
+          </details>
+          <details id="drum-guide" hidden>
+           <summary>Drummer tier list <span id="drum-total"></span></summary>
+           <div class="drum-sheet">
+            <div class="drum-filter">
+             <input id="drum-query" type="search" placeholder="Find an emote" aria-label="Search all drummer emotes" autocomplete="off" spellcheck="false">
+             <select id="drum-grade" aria-label="Browse drummer tier"></select>
+            </div>
+            <select id="drum-choice" aria-label="Drummer emote examples"></select>
+            <p id="drum-note" role="status"></p>
+            <img id="drum-contact" alt="" hidden>
+            <p id="drum-caption" class="sp-hint">Kit and recovery · Recoil and shout · Slump and reply</p>
+            <div class="drum-guests" id="drum-seated"></div>
+           </div>
+          </details>
          </div>
-         <details id="tunnel-eligible" class="sp-hint" hidden>
-          <summary>Eligible emotes (34)</summary>
-          <p id="tunnel-emotes">AlienPls · Aware · BINGQILIN · CHILLS · COPIUM · Cucked · Dancer · DankWave · EatFresh · FishShy · FiveHead · FLIPMYBURGER · GAMBA · GatoPls · mhm · monkaSMEGA · monkaVIRUS · NAILS · NODDERS · NOPERS · OOOO · PepegaCredit · PepeSteer · POPPERS · PoroPls · RainbowPls · SHROOMSTINY · SideEye · Skip · ThisIsFine · TINYING · VeryPog · VIDEOGAMES · YAP</p>
-         </details>
          <div id="feature-options" class="sp-options"><select id="feature-winner" aria-label="Winner"><option value="-1">Random winner</option><option value="0">Pepe wins</option><option value="1">Yee wins</option></select>
           <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
          <div id="tunnel-options" class="sp-options" hidden>
@@ -1254,10 +1294,12 @@
     kernel:['FLASHBACK   /   57–84 SEC','One bite of popcorn sends MovieCritic back to a classic DGG clip.'],
     oz:['THE WIZARD OF OZ   /   1 MIN 30 SEC','A guest brings back a poster that transforms the cinema into Oz.'],
     'dune-training':['DUNE   /   1 MIN 34 SEC','A trainee learns how a slow blade slips through a shield.'],
+    whiplash:['WHIPLASH   /   3 MIN','A seated guest follows a cue through the left door and takes the drum stool.'],
+    lotr:['LOTR   /   3 MIN 13 SEC','A seated guest finds a bridge beneath the cinema and faces what answers two knocks.'],
     tunnel:['ROTATING CORRIDOR   /   ABOUT 70 SEC','The cinema doors reopen onto a rotating hotel corridor. One guest has to find the way back.'],
     horizon:['SKY EXIT   /   2 MIN 32 SEC','A guest spots a hidden camera and escapes through the sky.'],
     western:['WESTERN   /   75 SEC','PEPE and YEE face off in a quick-draw duel.'],
-    nope:['CREATURE HORROR   /   1 MIN 22 SEC','A creature unfolds overhead and devours a guest in a bloody attack.'],
+    nope:['CREATURE HORROR   /   1 MIN 40 SEC','Director’s Cut. A cloud opens over the cinema. One guest is eaten and leaves an empty seat. Includes blood and claustrophobic scenes. Stop restores the guest.'],
     ufo:['SCI-FI   /   33 SEC','A UFO beams up a guest and sends them back as Glorp.'],
     cctv:['CCTV   /   NIGHT VISION','Night vision catches an unseen force dragging a guest into the tunnel.']
   };
@@ -1273,7 +1315,7 @@
     catalog.set(option.value,[option.text,option.value==='cctv'?'37 sec':meta.split('/').pop().trim().toLowerCase(),summary]);
   }
   const groups={
-    'Movies':['dune-training','tunnel','heist','sorting','agent','nope','cctv','kernel','horizon','oz','western'],
+    'Movies':['dune-training','tunnel','heist','whiplash','lotr','sorting','agent','nope','cctv','kernel','horizon','oz','western'],
     'Games':['dig'],
     'Cinema originals':['kiss','ufo']
   };
@@ -1288,7 +1330,7 @@
   const eventRows=new Map();
   const eventOrder=Array.from(pickerEvent.options,o=>o.value);
   const browse=$('sp-browse'),library=$('sp-library'),search=$('sp-search'),list=$('sp-list');
-  const aliases={agent:'mib men in black',dig:'minecraft',ufo:'alien glorp',nope:'alien abduction sky air dancers horror',western:'pepe yee',kernel:'moviecritic dgg flashbacks popcorn',sorting:'harry potter',heist:'mission impossible vault golden glorp',cctv:'security camera',tunnel:'inception rotating tunnel hotel lift '+$('tunnel-emotes').textContent};
+  const aliases={agent:'mib men in black',dig:'minecraft',ufo:'alien glorp',nope:'alien abduction sky air dancers horror',western:'pepe yee',kernel:'moviecritic dgg flashbacks popcorn',sorting:'harry potter',heist:'mission impossible vault golden glorp',cctv:'security camera',tunnel:'inception rotating tunnel hotel lift',whiplash:'jazz drums drummer rehearsal',lotr:'lord of the rings bridge'};
   function showLibrary(open){
     browse.setAttribute('aria-expanded',String(open));
     browse.textContent=open?'Close list':'Browse events';
@@ -1376,7 +1418,7 @@
       $('feature-show').value=id;
     }
     $('sp-length').textContent=catalog.get(id)[1];
-    $('sp-cast').textContent=({sorting:'1–3 guests',agent:'No guests required',dig:'1 miner',kiss:'2 guests, up to 6 on camera',western:'2 guests',ufo:'1 guest',nope:'1 guest · leaves seat',tunnel:'1 seated guest',cctv:'1 guest',horizon:'1 guest',oz:'1 guest','dune-training':'2 roles',heist:'2 seated guests',kernel:'0 or 1 guest'})[id]||'Auto cast';
+    $('sp-cast').textContent=({sorting:'1–3 guests',agent:'No guests required',dig:'1 miner',kiss:'2 guests, up to 6 on camera',western:'2 guests',ufo:'1 guest',nope:'1 guest · leaves seat',tunnel:'1 seated guest',whiplash:'1 seated drummer',lotr:'1 seated guest',cctv:'1 guest',horizon:'1 guest',oz:'1 guest','dune-training':'2 roles',heist:'2 seated guests',kernel:'0 or 1 guest'})[id]||'Auto cast';
     drawEventArt($('sp-artwork'),id);
     $('sp-desc').textContent=catalog.get(id)[2];
   }
@@ -1403,7 +1445,7 @@
     const ticket=prepTicket=crypto.randomUUID();
     const preloadRequest=cancel?worldHall.agents?.preload?.request:undefined;
     const audio=cancel?{}:show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
-      show==='nope'?{music:$('nope-music').checked}:{};
+      show==='nope'?{music:$('nope-music').checked}:['whiplash','lotr'].includes(show)?{sound:$('feature-fx').checked}:{};
     const result=await send({cmd:cancel?'labUnload':'labPrepare',show,page:'auditorium',id,request:ticket,preloadRequest,...audio});
     if(ticket===prepTicket&&id===worldHall?.id&&!result?.screens)$('sp-feedback').textContent=result?.error||'Waiting for the auditorium';
   }
@@ -1505,9 +1547,12 @@
     return (key,grade) => (!tier || (grade||'unrated').toLowerCase()===tier[1]) &&
       terms.every(term=>key.includes(term));
   }
-  // The V2 renderer reports eligible guests as [name, row, emote, ...].
-  // Keep the two shows' filters independent and never reorder the live roster.
-  const fitRules={tunnel:window.TunnelFit,nope:window.NopeFit};
+  // Keep each show's picker preferences independent.
+  const lotrFit=window.LotrFit;
+  const fitRules={tunnel:window.TunnelFit,nope:window.NopeFit,whiplash:window.WhiplashFit,
+    lotr:{grade:emote=>lotrFit.get(emote)?.tier}};
+  const fitTitles={tunnel:'Eligible chatters by hallway fit',nope:'Seated targets',
+    whiplash:'Seated drummers by scene fit',lotr:'Seated guests and bridge fit scores'};
   const castSettings=new Map(), castSort=$('cast-sort'), searchCast=$('tunnel-search');
   const castList=$('tunnel-fit-list'), castDetails=$('tunnel-fit-details');
   const preferTiers=$('tunnel-cinematic-fit'), listSearch=$('tunnel-fit-search');
@@ -1521,9 +1566,18 @@
     listKey='';
     for(const el of [$('cast-heading'),castSort,searchCast,$('tunnel-cast')])el.hidden=!id;
     $('tunnel-search-status').hidden=true;
+    const lotr=id==='lotr';
+    $('drum-guide').hidden=id!=='whiplash';
+    $('nope-guide').hidden=id!=='nope';
+    $('lotr-emote-fits').hidden=$('lotr-cast-policy').hidden=!lotr;
+    $('tunnel-preview').hidden=true;
     if(!id)return;
     const rule=fitRules[id];
-    const prefs=castSettings.get(id)||{sort:'tier',best:true,tiers:rule.defaults};
+    const prefs=castSettings.get(id)||{sort:'tier',best:true,tiers:rule.defaults||[],open:lotr};
+    $('tunnel-fit-column').textContent=lotr?'Tier · fit':'Tier';
+    $('tunnel-fit-help').textContent=lotr?'Select any seated guest. Fit scores are out of 100.':'Select a row to cast that guest.';
+    castList.setAttribute('aria-label',fitTitles[id]);
+    if(lotr)updateLotrEmoteList();
     castSort.value=prefs.sort;
     searchCast.value=prefs.search||'';
     listSearch.value=prefs.filter||'';
@@ -1531,7 +1585,7 @@
     preferTiers.checked=prefs.best;
     const holder=$('tunnel-tier-options');
     holder.replaceChildren();
-    tierControls=rule.priority.map(tier=>{
+    tierControls=(rule.priority||[]).map(tier=>{
       const label=document.createElement('label'),input=document.createElement('input');
       input.type='checkbox';input.value=tier;input.checked=prefs.tiers.includes(tier);
       input.setAttribute('aria-label','Tier '+tier);
@@ -1542,29 +1596,50 @@
     });
   }
   const compareFitNames=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:'base'});
-  function sortGuests(players,rule){
-    const rank=p=>{const i=rule.priority.indexOf(rule.grade(p[2]));return i<0?rule.priority.length:i};
-    const field={seat:1,emote:2,name:0}[castSort.value];
-    return players.slice().sort((a,b)=>(field===undefined?rank(a)-rank(b):compareFitNames(a[field],b[field]))||
-      compareFitNames(a[0],b[0]));
+  function tunnelSeat([,row,,,,,block,number]) {
+    if (!block || !number) return 'Row ' + row;
+    return row + ' · ' + block[0].toUpperCase() + block.slice(1) + ' ' + number;
+  }
+  function compareGuests(a,b){
+    let order;
+    if(castSort.value==='tier'){
+      const rule=fitRules[fitShow];
+      const rank=guest=>{
+        const index=rule.priority.indexOf(rule.grade(guest[2]));
+        return index<0?rule.priority.length:index;
+      };
+      order=fitShow==='lotr'?lotrFit.compare(lotrFit.get(a[2]),lotrFit.get(b[2])):rank(a)-rank(b);
+    }else if(castSort.value==='seat')order=compareFitNames(tunnelSeat(a),tunnelSeat(b));
+    else if(castSort.value==='emote')order=compareFitNames(a[2],b[2]);
+    return order||compareFitNames(a[0],b[0]);
+  }
+  function guestFit(guest,rule){
+    const grade=rule.grade(guest[2]);
+    const rating=fitShow==='lotr'?lotrFit.get(guest[2]):null;
+    return {grade, label:rating?grade+' · '+rating.score:grade||'—'};
   }
   function matchingGuests(players,rule,query){
     if(!query.trim())return players;
     const match=guestFilter(query);
-    return players.filter(([name,row,emote])=>{
-      const tier=rule.grade(emote);
-      return match([name,emote,'row '+row,tier].join(' ').toLowerCase(),tier);
+    return players.filter(guest=>{
+      const {grade,label}=guestFit(guest,rule);
+      return match([guest[0],guest[2],'row '+guest[1],tunnelSeat(guest),label].join(' ').toLowerCase(),grade);
     });
   }
   function fillGuestPicker(el,players,selected,rule){
-    const matches=matchingGuests(sortGuests(players,rule),rule,searchCast.value);
+    const matches=matchingGuests(players.slice().sort(compareGuests),rule,searchCast.value);
     const status=$('tunnel-search-status');
     status.hidden=!searchCast.value.trim();
     status.textContent=matches.length?matches.length+' matching guests':'No matching guests';
     const picked=players.find(p=>p[0]===selected);
     if(picked&&!matches.includes(picked))matches.unshift(picked);
-    el.replaceChildren(new Option('Random seated guest',''),...matches.map(([nick,row,emote])=>
-      new Option([rule.grade(emote)||'Unrated',nick,emote,'Row '+row].join(' · '),nick)));
+    const random=({lotr:'Random · S+ → S → A',nope:'Random target',whiplash:'Random drummer'})[fitShow]||'Random seated guest';
+    el.replaceChildren(new Option(random,''),...matches.map(guest=>{
+      const [nick,,emote,asleep]=guest;
+      const {grade,label}=guestFit(guest,rule);
+      return new Option([grade?label:'Unrated',nick,emote,tunnelSeat(guest),
+        typeof asleep==='boolean'&&asleep?'Asleep':''].filter(Boolean).join(' · '),nick);
+    }));
   }
   function drawGuestList(players,rule,selected,busy){
     $('tunnel-fit-count').textContent='('+players.length+')';
@@ -1572,27 +1647,22 @@
     const key=JSON.stringify([fitShow,players,castSort.value,listSearch.value]);
     if(listKey!==key){
       listKey=key;
-      const matches=matchingGuests(sortGuests(players,rule),rule,listSearch.value);
+      const matches=matchingGuests(players.slice().sort(compareGuests),rule,listSearch.value);
       $('tunnel-fit-results').hidden=!!matches.length;
       $('tunnel-fit-results').textContent=players.length?'No matching guests':'No eligible guests seated';
       $('tunnel-fit-scroll').hidden=!matches.length;
-      castList.replaceChildren(...matches.map(([nick,row,emote])=>{
+      castList.replaceChildren(...matches.map(guest=>{
+        const [nick,,emote]=guest;
         const li=document.createElement('li'),btn=document.createElement('button');
         btn.type='button';btn.className='fit-line';btn.dataset.nick=nick;
-        const grade=rule.grade(emote)||'—';
-        for(const [part,value] of [['grade',grade],['nick',nick],['emote',emote],['seat',row]]){
+        const {grade,label}=guestFit(guest,rule);
+        for(const [part,value] of [['grade',label],['nick',nick],['emote',emote],['seat',tunnelSeat(guest)]]){
           const span=document.createElement('span');
           span.className='fit-'+part;span.textContent=value;
-          if(part==='grade')span.dataset.grade=grade;
+          if(part==='grade'&&grade)span.dataset.grade=grade;
           btn.append(span);
         }
-        btn.onclick=()=>{
-          const picker=$('feature-a');
-          if(picker.disabled||picker.dataset.event!==fitShow)return;
-          searchCast.value='';updateOnStream();
-          if(!Array.from(picker.options).some(o=>o.value===nick))return;
-          picker.value=nick;picker.onchange();
-        };
+        btn.onclick=()=>selectFitGuest(guest);
         li.append(btn);return li;
       }));
     }
@@ -1602,11 +1672,165 @@
     }
   }
   function eligibleCast(id,a){
-    return id==='tunnel'?(a?.tunnelPlayers||[]):(a?.players||[]).filter(p=>!/^glorp$/i.test(p[2]));
+    return a?.[id+'Players']||[];
   }
   function drawPool(rule,players){
-    return rule.randomPool(players,selectedTiers(),p=>p[2]);
+    return fitShow==='lotr'?lotrFit.randomPool(players):rule.randomPool(players,selectedTiers(),p=>p[2]);
   }
+  function selectFitGuest(guest){
+    const picker=$('feature-a'),[nick,,emote,,,seed]=guest;
+    const current=eligibleCast(fitShow,worldHall?.agents);
+    if(picker.disabled||picker.dataset.event!==fitShow||
+        !current.some(p=>p[0]===nick&&p[2]===emote&&p[5]===seed))return;
+    searchCast.value='';
+    updateOnStream();
+    picker.value=nick;
+    picker.onchange();
+  }
+  const drumGuide=window.makeDrummerGuide($,selectFitGuest);
+  function updateLotrEmoteList() {
+    const details=$('lotr-emote-fits');
+    if(!details.open || details.closest('[hidden]'))return;
+    const query=$('lotr-emote-search').value.trim().toLowerCase();
+    const byScore=$('lotr-emote-sort').value==='score';
+    const catalog=lotrFit.entries;
+    const entries=catalog.filter(({name,score,tier})=>[name,'tier '+tier,score].join(' ').toLowerCase().includes(query));
+    entries.sort((a,b)=>(byScore?lotrFit.compare(a,b):0)||compareFitNames(a.name,b.name));
+    const rows=entries.map(({name,score,tier})=>{
+      const row=document.createElement('li'), badge=document.createElement('span'), emote=document.createElement('span');
+      badge.className='fit-grade';
+      badge.dataset.grade=tier;
+      badge.textContent=tier+' · '+score;
+      emote.textContent=name;
+      row.append(badge,emote);
+      return row;
+    });
+    $('lotr-emote-list').replaceChildren(...rows);
+    $('lotr-emote-status').textContent=entries.length?entries.length+' of '+catalog.length+' rated emotes':catalog.length?'No matching emotes.':'No emote ratings available.';
+  }
+  $('lotr-emote-count').textContent='('+lotrFit.entries.length+')';
+  $('lotr-emote-fits').ontoggle=$('lotr-emote-search').oninput=$('lotr-emote-sort').onchange=updateLotrEmoteList;
+  let tunnelEmoteStyles, tunnelPreviewPack;
+  function loadTunnelEmoteStyles() {
+    tunnelEmoteStyles ??= new Promise(resolve => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/dgg/emotes.css';
+      link.onload = () => resolve(true);
+      link.onerror = () => {
+        link.remove();
+        tunnelEmoteStyles = null;
+        resolve(false);
+      };
+      document.head.append(link);
+    });
+    return tunnelEmoteStyles;
+  }
+  async function previewTunnelEmote(emote, art = $('tunnel-preview-art')) {
+    if (art.dataset.emote === emote) return;
+    art.dataset.emote = emote;
+    art.hidden = true;
+    art.replaceChildren();
+    if (!emote) return;
+    const drawImage = src => {
+      if (!src || art.dataset.emote !== emote) return;
+      const image = new Image();
+      image.alt = '';
+      image.onload = () => {
+        if (art.dataset.emote !== emote) return;
+        art.replaceChildren(image);
+        art.hidden = false;
+      };
+      image.src = src;
+    };
+    tunnelPreviewPack ??= fetch('/avatar-4x/manifest.json').then(r=>r.json())
+      .then(list=>new Map(list.map(item=>[item.sourceFile,item]))).catch(()=>new Map());
+    const pack = await tunnelPreviewPack;
+    if (art.dataset.emote !== emote) return;
+    const local = item => '/avatar-4x/' + item.file;
+    if (emote === 'cpMOP') return drawImage('assets/cpMOP.webp');
+    if (emote === 'coMMMMfy' && pack.has('66fbbbad234ed.png')) return drawImage(local(pack.get('66fbbbad234ed.png')));
+    // The same sprite stylesheet as the auditorium keeps the preview to one
+    // frame at a time for emotes whose source image is a horizontal strip.
+    const styles = await loadTunnelEmoteStyles();
+    if (art.dataset.emote !== emote) return;
+    if (styles && !/\s/.test(emote)) {
+      const frame = document.createElement('span');
+      const sprite = document.createElement('span');
+      if (emote === 'Chatting') frame.className = 'text';
+      sprite.classList.add('emote', emote);
+      frame.append(sprite);
+      art.append(frame);
+      art.hidden = false;
+      const {offsetWidth:width, offsetHeight:height} = sprite;
+      const style = getComputedStyle(sprite);
+      if (width && height && style.backgroundImage !== 'none') {
+        const file = style.backgroundImage.match(/\/([^/?"')]+)(?:\?[^"']*)?["']?\)$/)?.[1];
+        const item = pack.get(file);
+        if (item) {
+          if (style.backgroundSize === 'auto') sprite.style.backgroundSize = item.sourceSize.join('px ') + 'px';
+          sprite.style.backgroundImage = 'url("' + local(item) + '")';
+        }
+        sprite.style.animationIterationCount = 'infinite';
+        frame.style.transform = 'scale(' + Math.min(48 / width, 40 / height) + ')';
+        return;
+      }
+      art.replaceChildren();
+      art.hidden = true;
+    }
+    if (emote === 'MOPPING') return drawImage('assets/cpMOP.webp');
+    const images = await panelEmotes;
+    drawImage(images.get(emote));
+  }
+  function updateCastPreview(guest,nick,rule){
+    const preview=$('tunnel-preview');
+    preview.hidden=!nick;
+    if(nick){
+      preview.querySelector('.tunnel-preview-name').textContent=nick;
+      const {grade,label}=guest?guestFit(guest,rule):{};
+      preview.querySelector('.tunnel-preview-meta').textContent=guest?
+        [guest[2],tunnelSeat(guest),grade&&'Fit '+label,guest[3]===true&&'Asleep'].filter(Boolean).join(' · '):
+        'Unavailable';
+    }
+    previewTunnelEmote(guest?.[2]||'');
+  }
+  const targetGrade=$('nope-grade'), targetChoice=$('nope-choice');
+  const {tiers:targetTiers,priority:targetPriority}=window.NopeFit;
+  targetGrade.add(new Option('All tiers',''));
+  for(const t of targetPriority)targetGrade.add(new Option(t+' · '+targetTiers[t].length,t));
+  let targetKey='';
+  function updateNopeGuide(players,busy) {
+    const guide=$('nope-guide');
+    if(!guide.open || guide.closest('[hidden]') || fitShow!=='nope')return;
+    const name=targetChoice.value;
+    const seats=players.filter(p=>(p[2]==='cpMOP'?'MOPPING':p[2])===name).sort(compareGuests);
+    const key=JSON.stringify([name,seats,busy]);
+    if(key===targetKey)return;
+    targetKey=key;
+    previewTunnelEmote(name,$('nope-art'));
+    const holder=$('nope-seats');
+    holder.replaceChildren();
+    if(!seats.length)holder.textContent=name?'No seated targets with this emote.':'No matching emotes.';
+    for(const guest of seats){
+      const button=document.createElement('button');
+      button.type='button';
+      button.disabled=busy;
+      button.textContent=guest[0]+' · '+tunnelSeat(guest);
+      button.onclick=()=>selectFitGuest(guest);
+      holder.append(button);
+    }
+  }
+  function browseTargets(){
+    const q=$('nope-query').value.trim().toLowerCase();
+    const previous=targetChoice.value;
+    const options=targetPriority.filter(t=>!targetGrade.value||t===targetGrade.value)
+      .flatMap(t=>targetTiers[t].filter(n=>n.toLowerCase().includes(q)).map(n=>new Option(t+' · '+n,n,false,n===previous)));
+    targetChoice.replaceChildren(...options);
+    updateNopeGuide(eligibleCast('nope',worldHall?.agents),!!worldHall?.agents?.active||labPending);
+  }
+  $('nope-query').oninput=targetGrade.onchange=$('nope-guide').ontoggle=browseTargets;
+  targetChoice.onchange=()=>updateNopeGuide(eligibleCast('nope',worldHall?.agents),!!worldHall?.agents?.active||labPending);
+
   castSort.onchange=preferTiers.onchange=castDetails.ontoggle=()=>updateOnStream();
   searchCast.oninput=listSearch.oninput=()=>updateOnStream();
   searchCast.onkeydown=e=>{
@@ -1623,7 +1847,7 @@
 
   function updateFeature(a,msg){
     const menu=$('feature-show'),id=menu.value,tunnel=id==='tunnel',western=id==='western',dune=id==='dune-training',heist=id==='heist',dual=western||dune||heist;
-    const rule=fitRules[id];
+    const rule=fitRules[id],lotr=id==='lotr',whiplash=id==='whiplash';
     configureFit(rule?id:'');
     const players=rule?eligibleCast(id,a):heist?(a?.heistPlayers||[]):
       ((dune?a?.dunePlayers:western?a?.westernPlayers:null)||a?.players||[]).filter(p=>!['ufo','nope'].includes(id)||!/^glorp$/i.test(p[2]));
@@ -1636,7 +1860,6 @@
     second.hidden=!dual;
     const sorting=id==='sorting';
     $('sorting-options').hidden=!sorting;
-    $('tunnel-eligible').hidden=!tunnel;
     $('feature-options').hidden=tunnel;
     $('tunnel-options').hidden=!tunnel;
     first.parentElement.style.display=sorting?'none':'';
@@ -1668,6 +1891,7 @@
     $('nope-music').parentElement.hidden=id!=='nope';
     $('feature-voice').parentElement.hidden=!sorting&&!dune&&id!=='kernel'&&id!=='horizon';
     $('feature-voice').parentElement.lastChild.textContent=id==='kernel'?' Voice':' Dialogue';
+    $('feature-fx').parentElement.lastChild.textContent=lotr||whiplash?' Sound':' Sound effects';
     $('night-bed').parentElement.hidden=id!=='cctv';$('feature-scare').parentElement.hidden=id!=='cctv';
     for(const el of $('feature').querySelectorAll('select,input'))el.disabled=busy;
     const teams=dune?['Trainee','Instructor']:heist?['Operative','Accomplice']:['Pepe','Yee'];
@@ -1678,7 +1902,7 @@
     for(const el of [first,second]){
       const i=el===first?0:1,pool=pools[i];
       el.disabled=busy||(!pool.length&&!el.value);
-      el.setAttribute('aria-label',dual?teams[i]:tunnel?'Tunnel guest':'Guest');
+      el.setAttribute('aria-label',dual?teams[i]:tunnel?'Tunnel guest':lotr?'Bridge defender':whiplash?'Drummer':id==='nope'?'Target':'Guest');
       if(!busy&&el.dataset.names!==key){
         el.savedGuests??=new Map();
         if(el.dataset.event)el.savedGuests.set(el.dataset.event,el.value);
@@ -1717,24 +1941,31 @@
     const tunnelIssue=!a?.canTunnel?'Wait for the tunnel to become available':bad?'Choose another eligible guest':!players.length?'Needs a seated guest with an eligible emote':'';
     let castIssue='',castStatus='';
     if(rule){
-      const ranked=!first.value&&preferTiers.checked;
-      preferTiers.parentElement.hidden=!!first.value;
-      $('tunnel-tiers').hidden=!ranked;
+      const ranked=!first.value&&(lotr||preferTiers.checked);
+      preferTiers.parentElement.hidden=lotr||!!first.value;
+      $('tunnel-tiers').hidden=lotr||!ranked;
       if(ranked){
         const pool=drawPool(rule,players);
         for(const {tier,count} of tierControls){
           const value=String(pool.counts[tier]);
           if(count.textContent!==value)count.textContent=value;
         }
-        if(players.length&&!pool.tier)castIssue='Choose a seated tier or pick a guest manually';
+        if(players.length&&!pool.tier)castIssue=lotr?'No seated S+, S or A guests. Pick any seated guest manually.':'Choose a seated tier or pick a guest manually';
         if(pool.tier)castStatus='Tier '+pool.tier+' · '+pool.players.length+' in draw';
       }else if(first.value)castStatus='Cast · '+first.value;
-      drawGuestList(players,rule,first.value,busy);
+      const listed=whiplash||tunnel?players.filter(p=>p[4]&&rule.grade(p[2])):players;
+      drawGuestList(listed,rule,first.value,busy);
+      if(whiplash)drumGuide.update(players,busy,first.value);
+      if(id==='nope')updateNopeGuide(players,busy);
+      if(!busy&&!$('feature').hidden)updateCastPreview(players.find(p=>p[0]===first.value),first.value,rule);
     }
-    const ready=heist?a?.canPlayHeist:a?.canPlay;
-    const unavailable=heist&&a?.ready&&world?.room==='aud'&&!busy
-      ? ['seating','dim'].includes(a.phase)?'Wait for the current event or camera move':'Choose Seating or Pre-show first'
-      : msg;
+    const ready=heist?a?.canPlayHeist:whiplash?a?.canPlayWhiplash:lotr?a?.canPlayLotr:a?.canPlay;
+    let unavailable=msg;
+    if(a?.ready&&world?.room==='aud'&&!busy){
+      if(heist)unavailable=['seating','dim'].includes(a.phase)?
+        'Wait for the current event or camera move':'Choose Seating or Pre-show first';
+      else if(lotr&&a.canPlay)unavailable='Wait for the auditorium to be ready';
+    }
     const heistIssue=bad?'Choose an available seated guest':players.length<2?'Needs two seated guests':
       first.value&&first.value===second.value?'Choose two different guests':'';
     const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':tunnel?tunnelIssue||castIssue:castIssue?castIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
@@ -1748,22 +1979,18 @@
   };
   $('feature-run').onclick=()=>{
     const show=$('feature-show').value;
-    let first=$('feature-a').value;
-    // Send the chosen name through the existing V2 guest validation path.
-    // Recompute at click time. An empty ranked pool must never become unrestricted.
-    if(fitRules[show]&&!first&&preferTiers.checked){
-      const pool=drawPool(fitRules[show],eligibleCast(show,worldHall?.agents)).players;
-      if(!pool.length){updateOnStream();return}
-      first=pool[Math.floor(Math.random()*pool.length)][0];
-    }
-    if(show==='tunnel'){
-      const guest=worldHall?.agents?.tunnelPlayers?.find(([nick])=>nick===first);
+    const first=$('feature-a').value;
+    const ranked=fitRules[show]&&!first&&show!=='lotr';
+    const draw=ranked?{cinematicFit:preferTiers.checked,fitTiers:selectedTiers()}:{};
+    if(fitRules[show]){
+      const guest=eligibleCast(show,worldHall?.agents).find(([nick])=>nick===first);
       if(first&&!guest){updateOnStream();return}
-      return labCommand('labFeature',{
-        show,first,emote:guest?.[2]||'',music:$('tunnel-music').checked,track:$('tunnel-track').value
-      });
+      const sound=$('feature-fx').checked;
+      const audio=show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
+        show==='nope'?{music:$('nope-music').checked,sound}:{sound};
+      return labCommand('labFeature',{show,first,emote:guest?.[2]||'',seed:guest?.[5],...draw,...audio});
     }
-    const music={oz:'oz-music',western:'western-music',cctv:'night-bed',horizon:'sky-music',nope:'nope-music','dune-training':'dune-music'};
+    const music={oz:'oz-music',western:'western-music',cctv:'night-bed',horizon:'sky-music','dune-training':'dune-music'};
     const sorting=show==='sorting'?{
       sortChange:$('sort-change').checked,sortSlots:Array.from({length:Number($('sort-count').value)},(_,i)=>({name:$('sort-guest'+i).value,house:$('sort-house'+i).value}))
     }:{};
@@ -2585,9 +2812,10 @@
     $('text').value = '';
   };
   // the "looks like" list: the emote names the screens know
-  fetch('/dgg/emotes.json', { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).then((list) => {
+  const panelEmotes = fetch('/dgg/emotes.json', { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).then((list) => {
     $('looks').replaceChildren(...[...list.map((e) => e.prefix), 'MOPPING'].filter(Boolean).sort((a, b) => a.localeCompare(b)).map((n) => { const o = document.createElement('option'); o.value = n; return o; }));
-  }).catch(() => {});
+    return new Map(list.map(emote=>[emote.prefix,emote.image?.[0]?.url]));
+  }).catch(()=>new Map());
   // the Yee emotes that have a Pepe version (shared/room.js PEPE_OF): only these get the Reeducate button
   const YEE_LOOKS = new Set(['YEE', 'diNoThanks', 'YeeMODS', 'YeeLaugh', 'YeeSmug', 'nathanYee', 'TeddYEE', 'ComfYEE', 'diNOWAY',
     'YEEHAW', 'FeelsPeekMan', 'KYEK', 'YAM']);

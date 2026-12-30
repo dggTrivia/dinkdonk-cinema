@@ -44,7 +44,7 @@ async function controller(api) {
   `;
   doc.head.append(css);
   await Promise.all(['fps-cap','house-notice','look-director','page-look','core','cinema',
-    'auditorium-items','gl-emotes','three-aud-life','scene-filter-menu'].map(name => new Promise((resolve,reject) => {
+    'auditorium-items','gl-emotes','tunnel-fit','whiplash-fit','lotr-fit','nope-fit','three-aud-life','scene-filter-menu'].map(name => new Promise((resolve,reject) => {
     const script = doc.createElement('script');
     script.src = 'shared/'+name+'.js';
     script.async = false;
@@ -226,7 +226,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
       renderer.autoClear=false;
       try { renderer.render(aperture,camera); } finally { renderer.autoClear=clear; }
     }
-    cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'});
+    cards.draw(api.state,camera,Math.min(1,2**flight.stops),{sort:flight.part!=='aud'||!!api.state.lotrPerspective});
     looks?.crowd(cards.cover);
     // Over the parked room view only, like the page's light layers. Its level fades out by itself before a shot plays or
     // when the film goes.

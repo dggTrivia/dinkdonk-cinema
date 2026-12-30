@@ -34,7 +34,7 @@ for (const line of fs.readFileSync(path.join(__dirname, 'package/avatar-4x.sha25
   const [, digest, file] = /^([a-f0-9]{64})  (.+)$/.exec(line);
   check(file, digest);
 }
-for (const file of ['shared/tunnel-fit.js','shared/nope-fit.js','shared/special-desk.css','lab-mixer.cjs',
+for (const file of ['shared/lotr-fit.js','shared/whiplash-fit.js','shared/whiplash-guide.js','shared/tunnel-fit.js','shared/nope-fit.js','shared/special-desk.css','lab-mixer.cjs',
     'local-carryover/cinema-chat-relay.py','local-carryover/preshow-media.js','local-carryover/video-response.js',
     'local-carryover/media/Commercials/player.html','local-carryover/media/Commercials/playlist.js']) check(file);
 console.log('Checked %d art hashes, %d avatar paths and %d local media paths plus two original film soundtracks.', art, avatars.length, local.length);

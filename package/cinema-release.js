@@ -4,6 +4,7 @@
 // are created by the modules from the live room geometry and guest sprites.
 // Shared dependencies of the world, panel and servers. Keep local QA copies out of both builds.
 const sharedFiles = [
+  'tunnel-fit.js', 'nope-fit.js', 'whiplash-fit.js', 'whiplash-guide.js', 'lotr-fit.js',
   'auditorium-items.js', 'base.css', 'cinema-redirect.js', 'cinema.js',
   'core.js', 'discussion.js', 'emote-facing.json', 'emote-sleep.json',
   'flight-paths/fly-3.js', 'fps-cap.js', 'gl-emotes.js', 'gl-lobby-emotes.js',

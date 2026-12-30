@@ -131,7 +131,7 @@ export function createEvent({T, root, world, win, signal}) {
       world.compileEvent(stage),
       waitForMedia(video,signal,'The corridor film is unavailable.'),
       prepareScore(options),
-      openTunnelPortrait(canvas,signal,asset).then(value=>{
+      openTunnelPortrait(canvas,signal,asset,win).then(value=>{
         if(disposed||signal.aborted)value.dispose();
         else renderer=value;
       })
@@ -146,8 +146,8 @@ export function createEvent({T, root, world, win, signal}) {
   async function begin(options) {
     signal.throwIfAborted();
     if(failure)throw failure;
-    const [chosen]=await Promise.all([renderer.choose(options.emote),prepareScore(options)]);
-    if(!chosen)throw Error('Guest atlas unavailable.');
+    const [chosen]=await Promise.all([renderer.choose(options.emote,options.tint,options.position),prepareScore(options)]);
+    if(!chosen)throw Error('Guest portrait unavailable. Retry with the guest still seated.');
     signal.throwIfAborted();
     renderer.draw(video,0);
     guest=options;

@@ -1,8 +1,9 @@
 import {createNeutralShell} from '../../shared/auditorium-neutral-shell.js';
 import {disposeOwned} from '../../shared/event-dispose.js';
+import {NOPE_CLOUD_DIRECTION} from './predator.js';
 
 const ROOM_OPENS = 1.12;
-const ROOM_CLOSES = 78.6;
+const ROOM_CLOSES = 96.6;
 const TAU = Math.PI * 2;
 
 function randomGenerator(seed) {
@@ -56,6 +57,15 @@ function createSky(T) {
       void main() {
         vec3 d = normalize(skyRay);
         const vec3 sun = vec3(-.53, .376, .76);
+        const vec3 still = vec3(${NOPE_CLOUD_DIRECTION.join(', ')});
+        const vec3 across = vec3(.929, 0., -.371);
+        const vec3 upslope = vec3(-.298, .596, -.746);
+        vec2 stillUV = vec2(dot(d, across), dot(d, upslope)) * vec2(4.3, 7.4);
+        float stillDistance = length(stillUV);
+        float bankBearing = dot(d, still);
+        #ifdef NOPE_CLOUD_MIST
+          if (bankBearing < .63 || stillDistance > 3.2) discard;
+        #endif
         float sunAngle = max(0., dot(d, sun));
         float height = max(0., d.y);
         float haze = (1. - smoothstep(.04, .65, height));
@@ -72,17 +82,12 @@ function createSky(T) {
         vec3 veilColor = mix(vec3(.285, .298, .325), vec3(.76, .49, .25), .2 + .8 * glow);
         sky = mix(sky, veilColor, .53 * veil);
 
-        const vec3 still = vec3(.221, .803, .553);
-        const vec3 across = vec3(.929, 0., -.371);
-        const vec3 upslope = vec3(-.298, .596, -.746);
-        vec2 stillUV = vec2(dot(d, across), dot(d, upslope)) * vec2(4.3, 7.4);
-        float stillDistance = length(stillUV);
-        float clearing = (1. - smoothstep(.75, 1.75, stillDistance)) * smoothstep(.55, .87, dot(d, still));
+        float clearing = (1. - smoothstep(.75, 1.75, stillDistance)) * smoothstep(.55, .87, bankBearing);
 
         vec2 low = mat2(.91, -.41, .41, .91) * plane * vec2(4.7, 7.6)
           + vec2(9.4, 58.1) - time * vec2(.089, -.026);
-        vec2 curl = vec2(noise(low * .43 + 32.), noise(low * .48 + 15.8)) - .5;
-        vec2 cloudP = low + 1.26 * curl;
+        vec2 cloudWarp = vec2(noise(low * .43 + 32.), noise(low * .48 + 15.8)) - .5;
+        vec2 cloudP = low + 1.26 * cloudWarp;
         float bank = billows(cloudP);
         float depth = smoothstep(.435, .7, bank);
         float bankMask = smoothstep(.385, .59, bank) * smoothstep(.015, .18, height)
@@ -98,14 +103,40 @@ function createSky(T) {
         vec2 stillP = stillUV * 2.25 + vec2(75.3, 23.1);
         float stillGrain = billows(stillP);
         float form = 1. - stillDistance + .76 * (stillGrain - .4);
-        float scallop = smoothstep(-.15, .29, form) * smoothstep(.55, .87, dot(d, still));
+        float scallop = smoothstep(-.15, .29, form) * smoothstep(.55, .87, bankBearing);
         float cap = smoothstep(-.32, .72, stillUV.y + (stillGrain - .5) * 1.6);
         float fringe = (1. - smoothstep(.07, .54, form)) * (.46 + .54 * cap);
         vec3 stillColor = mix(vec3(.085, .088, .118), vec3(.39, .29, .211),
           .35 * cap + .65 * fringe);
         sky = mix(sky, stillColor, .94 * scallop);
         sky += .004 * (noise(d.xz * 290. + 84.1) - .5);
-        gl_FragColor = vec4(sky, 1.);
+        float opacity = 1.;
+        #ifdef NOPE_CLOUD_MIST
+          // Near layers part and roll off the disc. The bank underneath
+          // remains in the same direction before and after the encounter.
+          bool returning = time > 81.;
+          float age = time - (returning ? 85.35 : 21.4);
+          vec2 peel = stillUV - clamp(age, -.7, 3.3) * vec2(-.37, -.20);
+          vec2 shear = vec2(noise(peel * 1.9 + age * .74 + 32.4),
+            noise(peel * 1.77 - age * .8 + 18.4)) - .5;
+          float mist = billows(3.35 * peel + 1.8 * shear + vec2(36.2, 77.7));
+          float curl = billows(2.4 * peel + 2.5 * shear - age * vec2(.77, .34) + 16.2);
+          float raggedEdge = 1.8 * (mist - .46) + .57 * (curl - .44) + .18 * stillUV.x;
+          float bankFront = smoothstep(-.42, -.06, form);
+          float passingThrough = returning
+            ? smoothstep(-.70, 1.22, age + raggedEdge)
+            : 1. - smoothstep(.10, 2.65, age + raggedEdge);
+          float plumeLifetime = returning
+            ? smoothstep(-1.22, -.14, age) * (1. - smoothstep(.67, 1.89, age))
+            : smoothstep(-.05, .73, age) * (1. - smoothstep(1.54, 3.38, age));
+          float shreds = (1. - smoothstep(.45, 1.61, length(peel + .6 * shear)))
+            * smoothstep(.45, .67, curl) * smoothstep(.34, .64, mist) * plumeLifetime;
+          float silver = smoothstep(.12, .27, curl - mist) * shreds;
+          sky += vec3(.29, .177, .098) * shreds + vec3(.29, .19, .11) * silver;
+          opacity = max(bankFront * passingThrough, shreds * .62);
+          if (opacity < .006) discard;
+        #endif
+        gl_FragColor = vec4(sky, opacity);
         #include <colorspace_fragment>
       }
     `
@@ -113,13 +144,11 @@ function createSky(T) {
   sky.name = 'Late afternoon · drifting cloud banks';
   sky.frustumCulled = false;
   sky.renderOrder = 50;
-  // Reproject the same sky in front of the climbing disc. Turbulent,
-  // direction-dependent extinction keeps the cloud fixed across the cut.
+  // Reproject only the bank and its condensate in front of the disc.
   const fog = new T.Mesh(sky.geometry, new T.ShaderMaterial({
-    uniforms:sky.material.uniforms,side:T.BackSide,depthTest:false,depthWrite:false,
+    defines:{NOPE_CLOUD_MIST:1},uniforms:sky.material.uniforms,side:T.BackSide,depthTest:false,depthWrite:false,
     transparent:true,toneMapped:false,vertexShader:sky.material.vertexShader,
-    fragmentShader:sky.material.fragmentShader.replace('vec4(sky, 1.)',
-      'vec4(sky, smoothstep(72.15,74.32,time + 2.6*(stillGrain-.45) + .54*(bank-.5)))')
+    fragmentShader:sky.material.fragmentShader
   }));
   fog.frustumCulled=false;fog.renderOrder=500;
   sky.add(fog);
@@ -133,12 +162,13 @@ const roomVertex = /* glsl */ `
 
 const roomFragment = /* glsl */ `
   uniform vec3 weatherShadowCenter;
+  uniform vec2 weatherShadowScale;
   uniform float weatherDark, weatherShadow;
   varying vec3 weatherPoint;
   vec3 weatherLight(vec3 color) {
     vec2 offset = weatherPoint.xz - weatherShadowCenter.xz - weatherPoint.y * vec2(-.21, .14);
     vec2 rotated = vec2(.92 * offset.x + .39 * offset.y, -.39 * offset.x + .92 * offset.y);
-    vec2 footprint = rotated * vec2(.151, .27);
+    vec2 footprint = rotated * weatherShadowScale;
     footprint.y += .13 * sin(footprint.x * 5.);
     float shade = weatherShadow * (1. - smoothstep(.25, 1.26, length(footprint)));
     float spill = smoothstep(.5, 6.9, weatherPoint.y) * (1. - .42 * smoothstep(2.5, 13., weatherPoint.x));
@@ -319,7 +349,7 @@ function createDebris(T, group, time) {
       const drawn = i >= gustCount;
       return {
         drawn,
-        start: drawn ? 36.2 + random() * 5.7 : 23.8 + random() * 12.3,
+        start: drawn ? 43.6 + random() * 5.7 : 25.7 + random() * 17.75,
         duration: drawn ? 3.15 + random() * 1.25 : 2.6 + random() * 2.4,
         radius: 1.2 + random() * (drawn ? 2.8 : 4.1),
         angle: random() * TAU,
@@ -383,7 +413,7 @@ function createDebris(T, group, time) {
     group.visible = true;
     group.position.copy(seat);
     dustUniforms.air.value = wind;
-    dustUniforms.pull.value = smooth(t, 35.9, 39.3) * (1 - smooth(t, 44.4, 48.1));
+    dustUniforms.pull.value = smooth(t, 43.9, 46.25) * (1 - smooth(t, 50.7, 53.1));
     dustUniforms.top.value.subVectors(mouth, seat);
     const top = dustUniforms.top.value;
     for (const {mesh, items} of batches) {
@@ -436,6 +466,7 @@ export async function createWeather(T, root, stage, signal) {
     const uniforms = {
       weatherWorldToRoom: {value: new T.Matrix4()},
       weatherShadowCenter: {value: new T.Vector3()},
+      weatherShadowScale: {value: new T.Vector2(.151, .27)},
       weatherDark: {value: 0},
       weatherShadow: {value: 0}
     };
@@ -476,28 +507,38 @@ export async function createWeather(T, root, stage, signal) {
       if (!weather.visible) bakedRoom.show();
       weather.visible = true;
       time.value = t;
-      fog.visible=t>=71 && t<76.4;
+      fog.visible = t < 1.28 || (t >= 21 && t < 25.2) || (t >= 83.85 && t < 88.15);
       uniforms.weatherDark.value = dark;
       uniforms.weatherWorldToRoom.value.copy(root.matrixWorld).invert();
-      const passage = smooth(t, 16.5, 25.8);
+      const passage = smooth(t, 22.55, 25.85);
+      const lock = smooth(t, 25.7, 29.12);
+      const leave = smooth(t, 81.9, 86.2);
+      const spread = smooth(t, 29, 39) * (1 - smooth(t, 78, 82));
+      uniforms.weatherShadowScale.value.set(.171 - .05 * spread, .263 - .067 * spread);
       const shadow = uniforms.weatherShadowCenter.value;
       if (mouth) {
-        shadow.copy(mouth);
-        shadow.x += .21 * mouth.y - 9.2 * (1 - passage);
-        shadow.z += -.14 * mouth.y - 4.1 * (1 - passage);
+        const {lerp} = T.MathUtils;
+        // The bank first crosses the spectators and only then settles onto
+        // the seat. Draw the same projected oval on the room and its cards.
+        shadow.set(
+          lerp(lerp(2.1, 16.5, passage), mouth.x + .24 * (1 - leave), lock) + 12 * leave,
+          0,
+          lerp(lerp(-2, 11.5, passage), mouth.z - .54 * (1 - leave), lock) + 9 * leave
+        );
       }
       uniforms.weatherShadow.value = mouth
-        ? smooth(t, 16.1, 18.6) * (1 - smooth(t, 66.8, 71.2)) * (1 - .38 * passage) : 0;
+        ? smooth(t, 22.25, 23.32) * (1 - smooth(t, 83.15, 86.15)) * (1 - .27 * lock) : 0;
       animateDebris(t, mouth, seat, wind, lift);
     }
 
     // Cards are rendered separately from the baked seat materials.
     function shadowAt(x, z, y = 0) {
       const center = uniforms.weatherShadowCenter.value;
+      const scale = uniforms.weatherShadowScale.value;
       const dx = x - center.x + .21 * y;
       const dz = z - center.z - .14 * y;
-      const lateral = (.92 * dx + .39 * dz) * .151;
-      const longitudinal = (-.39 * dx + .92 * dz) * .27 + .13 * Math.sin(lateral * 5);
+      const lateral = (.92 * dx + .39 * dz) * scale.x;
+      const longitudinal = (-.39 * dx + .92 * dz) * scale.y + .13 * Math.sin(lateral * 5);
       return uniforms.weatherShadow.value * (1 - smooth(Math.hypot(lateral, longitudinal), .25, 1.26));
     }
 

@@ -109,26 +109,47 @@ export async function createDancers(T, signal) {
     const moving = mixer.clipAction(clip).play();
     const resting = mixer.clipAction(folded).play();
     const cloth = model.getObjectByName('InflatableMotion');
-    return {mixer, moving, resting, cloth, phase, speed, duration: clip.duration};
+    const arms=[];
+    model.traverse(child=>{if(child.isBone&&child.name.startsWith('Arm_'))arms.push({child,pose:child.quaternion.clone()})});
+    return {mixer,moving,resting,cloth,phase,speed,duration:clip.duration,x,z,index,arms,base:cloth.quaternion.clone(),vinyl,tint:new T.Color(tint)};
   });
   disposeOwned(...originalMaterials);
 
-  function update(time, pressure) {
-    const fullness = T.MathUtils.clamp(pressure, 0, 1);
-    for (const {mixer, moving, resting, cloth, phase, speed, duration} of dancers) {
-      const p = fullness + (speed - .94) * 3 * fullness * (1 - fullness);
-      const live = T.MathUtils.smoothstep(p, .09, .88);
-      moving.time = T.MathUtils.euclideanModulo(time * speed + phase, duration);
+  function update(time, mouth) {
+    const sm=(a,b)=>T.MathUtils.smoothstep(time,a,b);
+    const suction=sm(42.8,48.3)*(1-sm(51.4,53.8));
+    for(const {mixer,moving,resting,cloth,phase,speed,duration,x,z,index,base,arms,vinyl,tint} of dancers){
+      const delay=.134*(x-3.47)+.095*(z-1.38);
+      const last=index===3;
+      const loss=23.24+delay+(last?1.17:0);
+      const residual=last?.33*sm(25.56,25.94)*(1-sm(26,26.43)):0;
+      const recover=87.76+.73*delay+(last?2.76:0);
+      const p=T.MathUtils.clamp(1-sm(loss,loss+(last?.81:1.31))+residual+sm(recover,recover+2.25),0,1);
+      const live=T.MathUtils.smoothstep(p,.09,.88);
+      const flutter=sm(loss,loss+1)*(1-sm(loss+1.1,loss+2.4));
+      moving.time=T.MathUtils.euclideanModulo(time*speed+phase,duration);
       moving.setEffectiveWeight(live);
-      resting.setEffectiveWeight(1 - live);
+      resting.setEffectiveWeight(1-live);
+      for(const {child,pose} of arms)child.quaternion.copy(pose);
       mixer.update(0);
-      const height = .085 + .915 * p ** 1.28;
-      const breadth = .46 + .54 * Math.sqrt(p);
-      cloth.scale.set(breadth, height, breadth);
-      cloth.position.y = COLLAR * (1 - height);
+      for(const {child,pose} of arms)pose.copy(child.quaternion);
+      const height=.085+.915*p**1.28+.06*flutter+suction*(.22+.045*Math.sin(time*6+phase));
+      const breadth=.46+.54*Math.sqrt(p)+.26*suction;
+      cloth.scale.set(breadth,height,breadth);
+      cloth.position.y=COLLAR*(1-height);
+      cloth.quaternion.copy(base);
+      if(suction&&mouth){
+        cloth.rotateZ(-.048*suction*(mouth.x-x)*Math.cos(MARKS[index][4]));
+        cloth.rotateX(.048*suction*(mouth.z-z)*Math.cos(MARKS[index][4]));
+      }
+      const wobble=flutter*.53+suction*.24;
+      if(wobble)for(let i=0;i<arms.length;i++){
+        const arm=arms[i].child;
+        arm.rotateZ(wobble*Math.sin(time*10.4+phase+i*.51));
+      }
+      vinyl.color.copy(tint).multiplyScalar(.54+.46*p);
     }
   }
-
-  update(0, 0);
-  return {object, update};
+  update(0);
+  return {object,update};
 }

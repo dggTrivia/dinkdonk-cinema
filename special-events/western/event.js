@@ -1,9 +1,11 @@
 const assetBase = new URL('../../shared/', import.meta.url);
 import {camera} from './western-camera.js';
 import {makeHolster} from './western-holster.js';
+import {cockChecks,lateChecks,leatherChecks,makeSidearms,saluteAt,sidearmMotion,westernStance} from './western-performance.js';
 import {createNeutralShell} from '../../shared/auditorium-neutral-shell.js';
 import {frontRowMask} from './western-row.js';
 import {prepareBudget} from './prepare-budget.js';
+import {createWesternEnvironment,shadowSlope} from './western-environment.js';
 import {disposeOwned} from '../../shared/event-dispose.js';
 import {loadEventModel,primeEventTextures} from '../../shared/event-model.js';
 import {emoteFramesSoon,registerScore,releaseMedia,waitForMedia} from '../../shared/feature-media.js';
@@ -53,7 +55,7 @@ async function landscape(T,ground,signal){
  g.fillStyle='#fff';g.fillRect(0,0,4096,1152);
  const meshes=[];
  ground.traverse(m=>{if(m.isMesh)meshes.push(m)});
- g.fillStyle='#bb9685';
+ g.fillStyle='#a693a2';
  for(const m of meshes){
   if(m.material.name==='earth')continue;
   const p=m.geometry.attributes.position,id=m.geometry.index.array;
@@ -64,7 +66,7 @@ async function landscape(T,ground,signal){
     if(p.getY(id[k])<.434&&p.getY(id[k+1])<.434&&p.getY(id[k+2])<.434)continue;
     g.beginPath();
     for(let j=0;j<3;j++){
-     const n=id[k+j],h=p.getY(n)-.43,x=(p.getX(n)+h*.87-.04)*4096/17.42,y=(p.getZ(n)+h*.49-.34)*1152/4.84;
+     const n=id[k+j],h=p.getY(n)-.43,x=(p.getX(n)+h*shadowSlope.x-.04)*4096/17.42,y=(p.getZ(n)+h*shadowSlope.z-.34)*1152/4.84;
      if(j)g.lineTo(x,y);else g.moveTo(x,y);
     }
     g.closePath();g.fill();
@@ -92,11 +94,10 @@ async function landscape(T,ground,signal){
 }
 
 function portrait(T,win,job) {
-
-
   const {frames,w,h}=job;
   const canvas=win.document.createElement('canvas'),ctx=canvas.getContext('2d');
-  const size=canvas.width=canvas.height=Math.min(1024,Math.max(256,Math.ceil(Math.max(frames[0].sw,frames[0].sh))));
+  const sourceSize=Math.ceil(Math.max(frames[0].sw,frames[0].sh));
+  const size=canvas.width=canvas.height=Math.min(1024,Math.max(256,sourceSize));
   const scale=size/Math.max(w,h);
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
@@ -129,7 +130,7 @@ function portrait(T,win,job) {
     ctx.restore();texture.needsUpdate=true;
   }
   update(0);
-  return {guest,update,texture};
+  return {guest,update,texture,detailStep:1.65/Math.max(96,Math.min(size,sourceSize))};
 }
 
 const fire=62,duration=75,victoryAt=67.35,floor=.43;
@@ -189,12 +190,12 @@ function makeVictoryTitle(winner,nick){
  g.restore();
  const brass=g.createLinearGradient(0,-60,0,42);
  brass.addColorStop(0,'#fff0bc');brass.addColorStop(.42,'#ffdd8b');brass.addColorStop(1,'#ce914b');
- g.font='900 92px Georgia, serif';g.textAlign='center';
- g.fillStyle='#190f0a';g.fillText(victoryTitle(winner),0,27,535);
- g.fillStyle=brass;g.fillText(victoryTitle(winner),0,20,535);
- g.fillStyle='#dcb475';g.font='bold 26px Georgia, serif';g.fillText(nick,0,65,365);
+ g.font='900 84px Georgia, serif';g.textAlign='center';
+ g.fillStyle='#190f0a';g.fillText(victoryTitle(winner),0,14,535);
+ g.fillStyle=brass;g.fillText(victoryTitle(winner),0,8,535);
+ g.fillStyle='#fff1ce';g.font='bold 48px Georgia, serif';g.fillText(nick,0,65,492);
  for(const sign of [-1,1]){
-  g.strokeStyle='#bf8d4d';g.beginPath();g.moveTo(sign*202,56);g.lineTo(sign*280,56);g.stroke();
+  g.strokeStyle='#bf8d4d';g.beginPath();g.moveTo(sign*258,49);g.lineTo(sign*288,49);g.stroke();
   g.fillStyle=brass;g.beginPath();
   for(let tip=0;tip<12;tip++){
    const theta=tip*Math.PI/6-Math.PI/2,r=tip%2?5:13;
@@ -244,19 +245,11 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
  const V=T.Vector3,stage=new T.Group(),g=canvas(1920,1080),map=soft(T);
  g.canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
  const sm=(a,b,t)=>T.MathUtils.smoothstep(t,a,b);
- const makeSprite=(color,opacity=1)=>{
-  const m=new T.Sprite(new T.SpriteMaterial({map,color,transparent:true,depthWrite:false,opacity}));
-  stage.add(m);return m;
- };
- const dust=Array.from({length:52},()=>makeSprite(0xffd08a));
- const impactDust=Array.from({length:12},()=>makeSprite(0xdb9d6c,0));
- const haze=Array.from({length:14},()=>makeSprite(0xffe4bd));
- const flash=makeSprite(0xffe193);flash.material.blending=T.AdditiveBlending;
- const rim=new T.DirectionalLight(0xffbb65,3.2),fill=new T.HemisphereLight(0xffebd5,0xba7755,1.55);
- rim.position.set(-4,6,-3);stage.add(rim,fill);
- const blast=new T.PointLight(0xffbb55,0,2);stage.add(blast);
- const shotOrigin=new V(),groundUp=new V(),hipAnchor=new V(),inverseRotation=new T.Quaternion();
+ const environment=createWesternEnvironment(T,stage,floor,map);
+ const shotOrigin=new V(),liveMuzzle=new V(),groundUp=new V(),hipAnchor=new V(),inverseRotation=new T.Quaternion();
+ const hatAnchor=new V(),saluteOrigin=new V();
  let actors,cast,winner,mask,audio,home,music,victoryGraphic,playFoley,model,shell,preparing;
+ let saluteSmoke;
  let disposed=false,active=false;
  const ref=root.getObjectByName('RoomCamera');
  function originalCamera(){
@@ -268,6 +261,9 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   const western=await loadEventModel(new URL('./western.glb',assetBase),signal,'Western Showdown');
   if(signal.aborted){disposeOwned(western);signal.throwIfAborted()}
   model=western;
+  const shrub=await loadEventModel(new URL('./tumbleweed.glb',import.meta.url),signal,'Desert thistle');
+  if(signal.aborted){disposeOwned(shrub);signal.throwIfAborted()}
+  environment.weed.add(shrub);
   const lining=await createNeutralShell(T,signal);
   if(signal.aborted){disposeOwned(lining);signal.throwIfAborted()}
   shell=lining;
@@ -280,17 +276,20 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   if(signal.aborted){rowMask.dispose();signal.throwIfAborted()}
   mask=rowMask;
   const sidearm=model.getObjectByName('Sidearm'),gunVertices=supportVertices(T,sidearm);
-  actors=[0,1].map(i=>{
-   const hat=model.getObjectByName('Hat'+i),gun=sidearm.clone();
+  actors=makeSidearms(T,sidearm).map((arm,i)=>{
+   const {gun}=arm,hat=model.getObjectByName('Hat'+i);
    const shadow=new T.Mesh(new T.PlaneGeometry(1.4,.68),new T.MeshBasicMaterial({map,color:0x351311,transparent:true,opacity:.87,depthWrite:false}));
    shadow.rotation.x=-Math.PI/2;
-   const muzzle=new T.Object3D();muzzle.position.set(.51,.164,0);gun.add(muzzle);
    const holster=makeHolster(T);
    stage.add(hat,gun,shadow,holster);
-   return {hat,gun,shadow,holster,muzzle,x:i?10.66:7.94,dir:i?-1:1,
+   return {...arm,hat,shadow,holster,x:i?10.66:7.94,dir:i?-1:1,
     hatSupport:{vertices:supportVertices(T,hat)},gunSupport:{vertices:gunVertices},
     holsterSupport:{vertices:supportVertices(T,holster)},
    };
+  });
+  saluteSmoke=Array.from({length:4},()=>{
+   const sprite=new T.Sprite(new T.SpriteMaterial({map,color:0xebd6c1,transparent:true,depthWrite:false,opacity:0}));
+   sprite.visible=false;stage.add(sprite);return sprite;
   });
   await primeEventTextures(world.renderer,signal,stage,shell);
   signal.throwIfAborted();
@@ -319,20 +318,24 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   actors.forEach((a,i)=>{
    const job=jobs[i],f=a.face=portrait(T,win,job),facing=win.SB.emoteFacing?.(cast[i].emName);
    portraits.add(f.guest);
-   const size=Math.min(.91,.83*Math.max(1,job.w/job.h));
+   const name=cast[i].emName;
+   const cowboy=job.w/job.h>2.9&&(name==='PARDNER'||name==='YEEHAW');
+   // These two animated sprites already wear hats. Their heads occupy
+   // only 40% of their sheet cells, with action in the remaining space.
+   a.hat.visible=!cowboy;
+   const size=cowboy?1.86:Math.min(.91,.83*Math.max(1,job.w/job.h));
    a.h=size*job.h/Math.max(job.w,job.h);a.w=size*job.w/Math.max(job.w,job.h);
    a.size=size;
    f.guest.scale.setScalar(size/1.6);
    if(facing===(i?'right':'left'))f.guest.scale.x*=-1;
    const card=f.guest.children[0];
+   if(cowboy){
+    const headCenter=name==='PARDNER'?.33:.745;
+    card.geometry.translate((.5-headCenter)*1.6,0,0);
+    a.w=.40*size;
+   }
    card.material.depthWrite=true;card.material.alphaTest=.12;
-   card.material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-     #include <map_fragment>
-     float edge=1.0-texture2D(map,vMapUv+vec2(-.014,.018)).a;
-     diffuseColor.rgb=diffuseColor.rgb*vec3(1.05,.91,.79)+vec3(.8,.36,.07)*edge;
-    `);
-   };
+   environment.addPortrait(a,portraits);
   });
   await primeEventTextures(world.renderer,signal,portraits);
   signal.throwIfAborted();
@@ -341,7 +344,7 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   home={matrix:ref.matrix.clone(),projection:ref.projectionMatrix.clone(),inverse:ref.projectionMatrixInverse.clone(),near:ref.near,far:ref.far};
   stage.visible=false;root.add(stage,shell);marks.append(g.canvas);
   if(music?.readyState>=2)music.play().catch(e=>{if(active)console.warn('Western music unavailable',e)});
-  if(o.sound)try{audio=new AudioContext();audio.resume().catch(()=>{});playFoley=foley(audio)}catch(e){console.warn(e)}
+  if(o.sound)try{audio=new AudioContext();audio.resume().catch(()=>{});playFoley=foley(audio,actors[1-winner].hat.visible)}catch(e){console.warn(e)}
  }
  function close(){
   active=false;
@@ -360,7 +363,7 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   disposeOwned(stage,shell,model);
   stage.clear();
   g.canvas.width=0;
-  actors=cast=home=mask=model=shell=preparing=null;
+  actors=cast=home=mask=model=shell=preparing=saluteSmoke=null;
  }
 
  function bottomOffset(prop,support,settled=false){
@@ -404,7 +407,7 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
  function frame(t,s){
   const ease=(a,b)=>sm(a,b,t),pulse=(a,b,c,d)=>ease(a,b)*(1-ease(c,d));
   // Both scene changes happen in the opaque hold of the iris, even at low FPS.
-  const active=t>=2.7&&t<71.6,shot=t-fire,kick=pulse(fire,fire+.075,fire+.08,fire+.38);
+  const active=t>=2.7&&t<71.6,shot=t-fire,kick=pulse(fire,fire+.028,fire+.042,fire+.25);
   // The continuous cue ducks under the shot and fades with the closing iris.
   playFoley?.(t);
   mask(active);stage.visible=shell.visible=active;
@@ -413,15 +416,18 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
    s.sprites=s.sprites.filter(o=>!cast.some(w=>w.key===o.actorKey)&&!(o.anchor&&o.anchor[1]<4.75));
   }
   const center=9.3,z=2.77;
-  const drawReach=.018,drawLift=.06,drawDepth=.11;
+  const drawReach=.018,drawDepth=.11;
   for(const [i,a] of actors.entries()){
-   const {dir,x,h,w,size,gun,hat,shadow,face}=a;
+   const {dir,x,h,w,size,gun,hat,shadow,face,hammer,cylinder}=a;
    const lost=i!==winner;
-   const delay=lost?.065:0;
-   const extract=ease(61.58+delay,61.82+delay);
-   const draw=ease(61.79+delay,61.98+delay);
+   const stance=westernStance(t,i,dir,fire,sm);
+   const action=sidearmMotion(t,i,lost,fire,sm);
+   const delay=lost?.093:0;
+   const extract=ease(61.54+delay,61.80+delay);
+   const draw=ease(61.77+delay,61.98+delay);
    const clear=extract*(1-draw);
-   const salute=lost?0:pulse(67.15,68.01,69.19,69.94);
+   const salute=lost?0:pulse(67.15,68.04,69.14,70.03);
+   const nod=lost?0:pulse(68.23,68.48,68.56,68.94);
    const height=heightAt(t,i);
    face.update(t);
    // Anchor the brim to the visible crown, including transparent frame padding.
@@ -434,8 +440,9 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
    }
    const pose=lost&&shot>=0?bodyPose(t,dir):null;
    const guest=face.guest;
-   guest.position.set(x,height,z);
-   guest.rotation.set(0,0,0);
+   guest.position.set(x+stance.x+dir*.019*salute,height,z);
+   guest.rotation.set(.058*nod,0,stance.lean-dir*.022*salute);
+   guest.scale.y=size/1.6*(1+(pose?0:stance.breathe));
    if(pose){
     const {tilt,lean,hop}=pose;
     const support=Math.abs(Math.cos(tilt)*Math.sin(lean))*w/2;
@@ -449,9 +456,12 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
    shadow.position.set(guest.position.x+.09-dir*.23*spread,.44,guest.position.z+.045-.21*spread);
    shadow.scale.set(1+.13*spread,1+.45*spread,1);
    hat.scale.setScalar(Math.min(1.15,Math.max(.72,w*1.22)));
-   hat.position.set(x,height+a.crown-.009,z);
-   hat.rotation.set(-.085+.09*ease(47,56),dir*.17+yaw,-dir*(.07+.105*pulse(51,55,61.58,62.1)));
-   if(pose){
+   hatAnchor.set(0,(a.crown-.009)*(1+stance.breathe),0).applyQuaternion(guest.quaternion);
+   hat.position.copy(guest.position).add(hatAnchor);
+   hat.rotation.set(-.085+.09*ease(47,56)+.58*stance.wind+.12*nod,
+    dir*.17+yaw+.38*stance.wind,
+    -dir*(.07+.105*pulse(51,55,61.58,62.1))+stance.wind+(pose?0:.89*stance.lean));
+   if(pose&&hat.visible){
     const hatTime=Math.min(t,hatFall.release);
     const hatPose=hatTime===t?pose:bodyPose(hatTime,dir);
     const slip=sm(63.92,hatFall.release,hatTime);
@@ -466,41 +476,49 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
     if(t>=hatFall.release)throwProp(hat,a.hatSupport,t,hatFall,-dir*.62,.19,
      [.67,-dir*.56,dir*5.39],[-.72,dir*.20,dir*.48],.105);
    }
-   const scale=.58+.32*h;
+   const scale=(.50+.39*h)*(hat.visible?1:.89);
+   const drawLift=Math.min(.06,.085*h);
    gun.scale.set(dir*scale,scale,scale);
    const holster=a.holster;
-   // Set the grip inside the lower edge of the portrait and close to its plane.
-   const hipX=x+dir*(w*.5-.065);
-   const hipY=height+.37*scale-.025;
-   const hipZ=z+.105;
    holster.scale.copy(gun.scale);
+   if(a.heldHolsterBottom===undefined){
+    holster.rotation.set(0,0,-dir*.83);
+    a.heldHolsterBottom=bottomOffset(holster,a.holsterSupport);
+   }
+   const baseHipX=x+dir*(w*.5+.015);
+   const hipHeight=Math.max(a.heldHolsterBottom+.022,Math.min(.37*scale-.025,h*.31));
+   const hipX=baseHipX+(pose?0:guest.position.x-x);
+   const hipY=height+hipHeight;
+   const hipZ=z+.105;
    holster.position.set(hipX,hipY,hipZ);
-   holster.rotation.z=-dir*.83;
+   holster.rotation.z=-dir*.83+.29*stance.lean;
    gun.position.copy(holster.position);
-   gun.position.x+=dir*(drawReach*draw+.045*clear-(lost?0:.067*kick));
-   gun.position.y+=drawLift*draw+.33*clear;
+   gun.position.x+=dir*(drawReach*draw+.045*clear-.069*action.kick+.014*action.settle);
+   gun.position.y+=drawLift*draw+.33*clear+action.lift;
    // Roll the grip along the holster lip so the hammer clears the eyes.
-   gun.position.x+=dir*.20*scale*salute*salute;
+   gun.position.x+=dir*.28*scale*salute*salute;
    gun.position.y-=.062*scale*salute;
-   gun.position.z+=drawDepth*ease(61.80+delay,61.93+delay);
+   gun.position.z+=drawDepth*ease(61.78+delay,61.93+delay);
    holster.rotation.x=0;
    if(!lost){
-    const fireHeight=.431+.012*Math.sin(fire*2+i)*Math.sin(fire*.7);
     shotOrigin.copy(a.muzzle.position).multiply(gun.scale);
-    shotOrigin.x+=hipX+dir*drawReach;
-    shotOrigin.y+=hipY-height+fireHeight+drawLift;
+    shotOrigin.x+=baseHipX+dir*drawReach;
+    shotOrigin.y+=heightAt(fire,i)+hipHeight+drawLift;
     shotOrigin.z+=hipZ+drawDepth;
    }
    // The far opponent turns as one unit. Rotate the grip out of the
    // camera-to-eyes sightline, with the leather and brim following it.
    for(const prop of [gun,holster]){
-    const dx=prop.position.x-x,dz=prop.position.z-z;
-    prop.position.x=x+dx*Math.cos(yaw)+dz*Math.sin(yaw);
+    const pivotX=pose?x:guest.position.x;
+    const dx=prop.position.x-pivotX,dz=prop.position.z-z;
+    prop.position.x=pivotX+dx*Math.cos(yaw)+dz*Math.sin(yaw);
     prop.position.z=z+dz*Math.cos(yaw)-dx*Math.sin(yaw);
     prop.rotation.y=yaw;
    }
    gun.rotation.x=0;
-   gun.rotation.z=dir*(-.83*(1-draw)+(lost?0:.43*kick)+salute*.96);
+   gun.rotation.z=holster.rotation.z*(1-draw)+dir*(.46*action.kick-.063*action.settle+salute*1.06+action.roll);
+   hammer.rotation.z=action.hammer;
+   cylinder.rotation.x=action.cylinder;
    if(pose){
     hipAnchor.set(hipX-x,hipY-height,hipZ-z).applyQuaternion(guest.quaternion);
     holster.position.copy(guest.position).add(hipAnchor);
@@ -517,34 +535,25 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
     if(t>=gunFall.release)throwProp(gun,a.gunSupport,t,gunFall,dir*.41,.23,
      [1.18,dir*.15,-dir*.52],[Math.PI/2-1.18,-dir*.15,dir*.53],.083);
    }
+   if(!lost){
+    liveMuzzle.copy(a.muzzle.position).multiply(gun.scale).applyQuaternion(gun.quaternion).add(gun.position);
+    if(t>=saluteAt&&t<saluteAt+1.53)saluteOrigin.copy(liveMuzzle);
+   }
   }
-  const a=actors[winner],d=a.dir;
-  const muzzle=a.muzzle.position.clone().multiply(a.gun.scale).applyQuaternion(a.gun.quaternion).add(a.gun.position);
-  flash.position.copy(muzzle);flash.scale.set(.85,.55,1);flash.visible=shot>=0&&shot<.115;
-  flash.material.opacity=1-sm(.038,.115,shot);
-  blast.position.copy(muzzle);blast.intensity=flash.visible?2*flash.material.opacity:0;
-  haze.forEach((m,i)=>{
-   const u=shot-i*.027;m.visible=u>=0&&u<3.55;
-   if(!m.visible)return;
-   m.position.set(shotOrigin.x+d*(u*.19+.093*Math.sin(i*7+u*3)),shotOrigin.y+u*.29+.12*Math.cos(i*3+u),shotOrigin.z+i*.006);
-   m.scale.setScalar(.13+u*.31);m.material.opacity=.31*(1-sm(.02,3.5,u));
+  saluteSmoke.forEach((sprite,i)=>{
+   const age=t-saluteAt-i*.079;
+   sprite.visible=age>=0&&age<1.23;
+   if(!sprite.visible)return;
+   sprite.position.copy(saluteOrigin);
+   sprite.position.x+=actors[winner].dir*age*(.13+.028*i);
+   sprite.position.y+=age*(.19+.014*i);
+   sprite.position.z-=.014*i;
+   sprite.scale.set(.047+.24*age,.052+.27*age,1);
+   sprite.material.opacity=.22*sm(0,.12,age)*(1-sm(.12,1.23,age));
   });
-  dust.forEach((m,i)=>{
-   const low=i<12;
-   m.position.set(5.3+((i*1.87+.22*t)%8),low?.53+.077*Math.cos(i+t):.6+.76*(1+Math.sin(i*34+t*.39)),1+(i*1.714)%3.2);
-   m.scale.set(low?1.25:.016,low?.21:.016,1);m.material.opacity=(low?.14:.54)*(.55+.45*Math.sin(t+i));
-  });
-  const fallen=actors[1-winner];
-  impactDust.forEach((m,i)=>{
-   const age=t-bodyFall.contact-i*.011;
-   m.visible=age>=0&&age<.61;
-   if(!m.visible)return;
-   const angle=i*2.39996,radius=.09+age*(.48+.049*i);
-   m.position.set(fallen.x-fallen.dir*(.29+.27*fallen.h)+Math.cos(angle)*radius,
-    floor+.035+(.25+i*.016)*age*(1.25-age),z-.14-.21*fallen.h+Math.sin(angle)*radius);
-   m.scale.set(.14+.48*age,.085+.30*age,1);
-   m.material.opacity=.44*sm(0,.071,age)*(1-sm(.095,.61,age));
-  });
+  const flash=active?environment.frame(t,{
+   fire,shotOrigin,liveMuzzle,actors,winner,gunContact:gunFall.contact,hatContact:hatFall.contact,bodyContact:bodyFall.contact,
+  }):0;
 
   // The outgoing iris closes on the winner, then reveals the saved view.
   if(active){
@@ -557,10 +566,17 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
   const shade=g.createRadialGradient(960,540,360,960,540,1150);
   shade.addColorStop(0,'#54241400');shade.addColorStop(1,'#1e0903b0');g.fillStyle=shade;g.fillRect(0,0,1920,1080);
   g.fillStyle='#0f0906';g.fillRect(0,0,1920,87);g.fillRect(0,993,1920,87);
-  g.textAlign='center';g.font='bold 38px Georgia';g.fillStyle='#ffdc98';
-  if(t>4&&t<11.73){
-   g.globalAlpha=pulse(4,5,10.95,11.73);
-   g.fillText(cast[0].nick+'     \u2022     '+cast[1].nick,960,1047,1590);
+  // Match the first level two-shot. Keep nicknames in the lower matte.
+  if(t>13&&t<17.5){
+   g.save();
+   g.globalAlpha=pulse(13,13.25,17.25,17.5);
+   g.textAlign='center';g.textBaseline='middle';
+   g.fillStyle='#ffdf9c';g.font='bold 48px Georgia, serif';
+   g.fillText(cast[0].nick,460,1037,780);
+   g.fillText(cast[1].nick,1460,1037,780);
+   g.fillStyle='#c69052';g.font='bold 30px Georgia, serif';
+   g.fillText('VS',960,1037);
+   g.restore();
   }
   if(active&&t>=victoryAt-.14)drawVictoryTitle(g,victoryGraphic,winner,t,sm);
   const shutter=pulse(1.86,2.43,2.99,3.44)+pulse(71.02,71.47,71.88,72.96);
@@ -568,12 +584,12 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
    g.globalAlpha=1;g.fillStyle='#0f0906';g.beginPath();g.rect(0,0,1920,1080);
    g.moveTo(960+1110*(1-shutter),540);g.arc(960,540,1110*(1-shutter),0,Math.PI*2,true);g.fill('evenodd');
   }
-  if(flash.visible){g.globalAlpha=.22*flash.material.opacity;g.fillStyle='#ffde92';g.fillRect(0,87,1920,906)}
+  if(flash>0){g.globalAlpha=.11*flash;g.fillStyle='#ffde92';g.fillRect(0,87,1920,906)}
  }
  return {prepare,begin,frame,close,dispose,duration,status:t=>t<4?'Taking positions':t<fire?'The standoff':t<victoryAt?'The draw':t<71.6?victoryTitle(winner):'Returning to the auditorium'};
 }
 
-function foley(ctx){
+function foley(ctx,dropHat){
  const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
  const data=noise.getChannelData(0);
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -593,9 +609,10 @@ function foley(ctx){
   src.connect(filter).connect(env).connect(ctx.destination);src.start(time,Math.random()*2);src.stop(time+2)
  }
  for(let i=0;i<55;i++)wind(3+i,530+195*Math.cos(i),.36);
- for(const t of [20.84,27.11,43.45,46.12,54.54,57.73,61.61]){burst(t,4500,.086,.18);burst(t+.08,1880,.08,.15)}
- burst(67.89,2400,.15,.14);
+ for(const t of [20.84,27.11]){burst(t,4500,.086,.18);burst(t+.08,1880,.08,.15)}
+
  for(let i=0;i<6;i++)wind(66+i,580,.36);
+
  function victory(time){
   // Dry wood strike, brass rattle, and a short low thump under the title.
   burst(time,1450,.13,.24,.002);
@@ -610,7 +627,20 @@ function foley(ctx){
   thump.connect(env).connect(ctx.destination);
   thump.start(time);thump.stop(time+.27);
  }
+ function leather(time){
+  burst(time,1170,.124,.085,.022);
+  burst(time+.038,2470,.10,.058,.010);
+ }
+ function latch(time){
+  burst(time,4160,.063,.118,.002);
+  burst(time+.012,1610,.082,.092,.003);
+ }
  const cues=[
+  ...leatherChecks.map(time=>[time+.082,leather]),
+  ...cockChecks.flatMap(time=>[[time+.15,time=>burst(time,3190,.068,.085,.002)],[time+.318,latch]]),
+  ...lateChecks.map(time=>[time+.075,leather]),
+  [61.63,leather],
+  [61.83,time=>burst(time,2780,.124,.105,.009)],
   [fire,time=>{
    burst(time,5900,.16,.57);burst(time+.01,345,.79,1.25);
    burst(time+.2,960,.63,.17);burst(time+.47,520,1.03,.12);
@@ -621,19 +651,22 @@ function foley(ctx){
   }],
   [gunFall.bounce,time=>burst(time,3820,.092,.13,.002)],
   [gunFall.settle,time=>burst(time,2330,.08,.05,.002)],
-  [hatFall.contact,time=>burst(time,975,.22,.19,.006)],
-  [hatFall.bounce,time=>burst(time,750,.14,.075,.006)],
+  ...(dropHat?[
+   [hatFall.contact,time=>burst(time,975,.22,.19,.006)],
+   [hatFall.bounce,time=>burst(time,750,.14,.075,.006)],
+  ]:[]),
   [bodyFall.contact,time=>{
    burst(time,510,.54,.46);burst(time+.035,1200,.24,.16,.025);
   }],
   [bodyFall.bounce,time=>burst(time,475,.22,.093,.008)],
   [victoryAt,victory],
- ];
+  [saluteAt,time=>burst(time,2020,.116,.067,.012)],
+ ].sort((a,b)=>a[0]-b[0]);
  let next=0;
  return t=>{
-  while(next<cues.length&&t>=cues[next][0]){
+  while(next<cues.length&&t+.055>=cues[next][0]){
    const [at,play]=cues[next++];
-   if(t<at+.22)play(ctx.currentTime+.006);
+   if(t<at+.22)play(ctx.currentTime+Math.max(.004,at-t));
   }
  };
 }

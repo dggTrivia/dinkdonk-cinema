@@ -1,3 +1,29 @@
+import {livePortrait} from './live-portrait.js';
+
+// Same rare variants as shared/gl-emotes.js. Only the auditorium supplies the key.
+const filters = new Map([
+  ['gold','sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)'],
+  ['purple','sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05)']
+]);
+const ease=(f,a,b)=>{
+  const t=Math.max(0,Math.min(1,(f-a)/(b-a)));
+  return t*t*(3-2*t);
+};
+// Coordinates are relative to the moving guest plane. The baked cup is on its
+// right until release. Keep the silhouette clear of it and the narrow thresholds.
+// Anchor to the floor on contact, then rotate around the mass during free flight.
+export function placement(aspect,f){
+  const free=ease(f,562,626)-ease(f,815,866);
+  const doorway=1-ease(f,73,127)+ease(f,972,1020);
+  const limit=1.70-.53*doorway+.13*free;
+  const w=Math.min(aspect,limit), h=w/aspect;
+  const offset=Math.max(-.19,w/2-.98,Math.min(.125,(1-w)*.43));
+  const contact=1-ease(f,306,324)+ease(f,330,341)-ease(f,464,485)
+    +ease(f,511,532)-ease(f,558,593)+ease(f,842,867);
+  const x=.5+offset*(1-free)*(1-.77*doorway);
+  return [x,.5+.5*(1-h)*contact,w,h];
+}
+
 // Portrait coordinates are evaluated at the camera shutter's start, centre and end.
 // The background and foreground holdouts are shared by every guest.
 
@@ -15,7 +41,7 @@
   uniform vec3 light[6];
   uniform vec4 cell;
   uniform float exposure;
-  uniform float aspect;
+  uniform vec4 bounds;
   out vec4 outputColor;
   vec2 uvAt(mat3 m,vec2 p){
     vec3 q=m*vec3(p,1.);
@@ -26,8 +52,8 @@
     vec3 bg=texture(plate,p/vec2(textureSize(plate,0))).rgb;
     outputColor=vec4(bg,1.);
     vec2 m=uvAt(midUV,p);
-    if(any(greaterThan(abs(m-.5),vec2(.72,.64))))return;
-    vec2 d=m-.5;
+    if(any(greaterThan(abs(m-.5),vec2(1.04,.62))))return;
+    vec2 d=clamp(m-.5,vec2(-.5),vec2(.5));
     vec3 irradiance=light[0]+light[1]*d.x+light[2]*d.y+light[3]*d.x*d.y+light[4]*d.x*d.x+light[5]*d.y*d.y;
     vec2 a=uvAt(startUV,p), b=uvAt(endUV,p);
     // Integrate a pixel footprint as well as shutter motion, including the
@@ -40,13 +66,13 @@
       vec2 uv=mix(a,b,t)+4.*t*(1.-t)*(m-.5*(a+b));
       vec2 jitter=vec2(mod(float(i)*4.,9.),mod(float(i)*7.,9.))/8.-.5;
       uv+=1.25*(dx*jitter.x+dy*jitter.y);
-      vec2 pos=(uv-.5)/vec2(aspect,1.)+.5;
+      vec2 pos=(uv-bounds.xy)/bounds.zw+.5;
       if(any(greaterThan(abs(pos-.5),vec2(.5))))continue;
       vec4 src=texture(atlas,cell.xy+cell.zw*pos);
       rgba+=vec4(src.rgb*src.a,src.a)/9.;
     }
     if(rgba.a<.001)return;
-    vec2 h=clamp((m-.5)/vec2(1.2,1.)+.5,vec2(.002),vec2(.998));
+    vec2 h=clamp((m-.5)/vec2(2.,1.)+.5,vec2(.002),vec2(.998));
     float visible=1.-texture(holdout,h).r;
     vec3 rgb=max(vec3(0.),rgba.rgb/rgba.a*irradiance*exposure);
     // Recover approximate scene radiance before blending the translucent
@@ -68,7 +94,7 @@
   }
   // Full-length event. Only the active guest owns a GPU texture and only
   // the current frame of the losslessly compressed holdouts is expanded.
-  export async function openTunnelPortrait(canvas,signal,url) {
+  export async function openTunnelPortrait(canvas,signal,url,win=window) {
     const resource=async file=>{
       const response=await fetch(url(file),{signal});
       if(!response.ok)throw Error('Could not load '+file+' ('+response.status+')');
@@ -100,6 +126,7 @@
       if(disposed)return;
       disposed=true;
       generation++;
+      guest?.live?.dispose();guest=null;
       signal.removeEventListener('abort',dispose);
       textures.forEach(t=>gl.deleteTexture(t));
       gl.deleteProgram(program);
@@ -133,10 +160,34 @@
       gl.texImage3D(gl.TEXTURE_3D,0,gl.RGB16F,48,48,48,0,gl.RGB,gl.HALF_FLOAT,new Uint16Array(undo));
       const transforms=frames.map(row=>[row.early,row.quad,row.late].map(inverse));
       const matrices=['startUV','midUV','endUV'].map(loc);
-      const field=loc('light[0]'),cell=loc('cell'),aspect=loc('aspect'),exposure=loc('exposure');
-      async function choose(name) {
-        if(!Object.hasOwn(cast,name))throw Error('Guest is not in the tunnel cast.');
-        const token=++generation,c=cast[name];
+      const field=loc('light[0]'),cell=loc('cell'),bounds=loc('bounds'),exposure=loc('exposure');
+      function upload(source){
+        gl.activeTexture(gl.TEXTURE1);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,source);
+        if(gl.getError()!==gl.NO_ERROR)throw Error('Failed to prepare the guest texture.');
+      }
+      async function choose(name,tint,position) {
+        const token=++generation;
+        let live;
+        try {
+          live=await livePortrait(win,name,signal,filters.get(tint),position);
+          if(disposed||generation!==token){live.dispose();return false}
+          const first=live.frame(0);
+          upload(first.source);
+          guest?.live?.dispose();
+          guest={live,aspect:live.width/live.height,source:first.source,version:first.version};
+          canvas.dataset.guest=name;
+          canvas.dataset.source='live';
+          canvas.dataset.aspect=String(guest.aspect);
+          return true;
+        } catch(error){
+          live?.dispose();
+          if(disposed||signal.aborted||generation!==token)return false;
+          // An older atlas is a same-emote fallback, never a substitute guest.
+          if(!Object.hasOwn(cast,name))throw error;
+          console.warn('Using the saved portrait for',name,error);
+        }
+        const c=cast[name];
         const atlas=await image(name);
         try {
           if(disposed||generation!==token)return false;
@@ -150,10 +201,11 @@
             return Math.max(0,delays.findIndex(delay=>(time-=delay)<0));
           });
           const cells=c.delays.map((_,i)=>[(i%c.cols*c.w+1)/atlas.width,(Math.floor(i/c.cols)*c.h+1)/atlas.height,(c.w-2)/atlas.width,(c.h-2)/atlas.height]);
-          gl.activeTexture(gl.TEXTURE1);
-          gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
-          if(gl.getError()!==gl.NO_ERROR)throw Error('Failed to prepare 4× portrait textures.');
+          upload(atlas);
+          guest?.live?.dispose();
+          canvas.dataset.source='saved';
           guest={name,indices,cells,aspect:c.w/c.h};
+          canvas.dataset.aspect=String(guest.aspect);
           canvas.dataset.guest=name;
           return true;
         } finally {atlas.close();}
@@ -178,8 +230,18 @@
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,coverage);
         matrices.forEach((loc,k)=>gl.uniformMatrix3fv(loc,false,transforms[i][k]));
         gl.uniform3fv(field,lighting[i]);
-        gl.uniform4fv(cell,guest.cells[guest.indices[i]]);
-        gl.uniform1f(aspect,guest.aspect);
+        let rect;
+        if(guest.live){
+          const pose=guest.live.frame(i*1000/24);
+          if(guest.source!==pose.source||guest.version!==pose.version){
+            upload(pose.source);
+            guest.source=pose.source;guest.version=pose.version;
+          }
+          rect=pose.cell;
+          canvas.dataset.pose=String(pose.version??rect[0]+','+rect[1]);
+        }else rect=guest.cells[guest.indices[i]];
+        gl.uniform4fv(cell,rect);
+        gl.uniform4fv(bounds,placement(guest.aspect,i+1));
         gl.uniform1f(exposure,Math.pow(2,frames[i].exposure+.85));
         gl.drawArrays(gl.TRIANGLES,0,3);
         canvas.dataset.frame=String(i);

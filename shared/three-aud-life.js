@@ -695,6 +695,12 @@
     if (door) { playDoor(); w.wait = DOOR_WAIT; }
   }
   function stepDoor(dt) {
+    // Hold the opening for the Two Knocks return until its guest can clear it.
+    if (doorShot && tunnelShot?.holdOpenUntil > performance.now()) {
+      const [start, end] = door.open_hold_frames;
+      doorShot.t = Math.min((start + end) / (2 * door.fps), doorShot.t + dt);
+      return;
+    }
     if (doorShot && (doorShot.t += dt) * door.fps >= door.frames) doorShot = null;
   }
   let landedAt = -1e9, tunnelOpen = false;       // the flight's camera is in or near the tunnel: people in it are in plain sight (DD_AUD.tunnel)
@@ -2129,13 +2135,53 @@
     (show.phase==='seating' || (feature==='heist' && show.phase==='dim')) && !shotsOn() &&
     !preshowEvents?.status().event && !(reaction && performance.now()<reaction.end);
   const tunnelReady = () => !!L && !!door && !window.worldHall.onAir() && agentReady() && !shotsActive && !show.discussion;
+  const eventEmote = w => w.kernelFace || w.emName;
+  const tunnelGuest = w => availableGuest(w, true) && w.seat.taken && w.seen !== false &&
+    !w.kissCast && !w.tunnelCast && !!eventEmote(w);
   function tunnelPlayers() {
-    const names = new Map((parent.TunnelCast || []).map(name => [name.toLowerCase(), name]));
-    if (!names.size) return [];
-    return availableAudience(true).flatMap(w => {
-      const emote = names.get((w.kernelFace || w.emName)?.toLowerCase());
-      return emote && w.seat.taken && w.seen !== false && !w.passWanted && !w.passStage &&
-        !w.pendingSeat && !w.kissCast && !w.tunnelCast ? [{ w, emote }] : [];
+    return [...walkers.values()].filter(tunnelGuest).map(w => ({ w, emote: eventEmote(w) }));
+  }
+  function nopePlayers() {
+    return availableAudience().filter(w => w.seat.taken && w.seen !== false &&
+      eventEmote(w) && !/^glorp$/i.test(eventEmote(w)));
+  }
+  function rankedSeat(w, emote, fitted) {
+    return [w.nick, w.seat.row.name, emote, !!w.dozing, fitted,
+      w.visitSeed, w.seat.block, w.seat.blockNumber];
+  }
+  function whiplashPlayers() {
+    return availableAudience().filter(w => w.seat.taken && w.seen !== false && w.emName);
+  }
+  function startWhiplash(c, api) {
+    const available = whiplashPlayers();
+    const first = String(c.first || '').trim().toLowerCase();
+    const fitOnly = !first && c.cinematicFit !== false;
+    const pool = fitOnly ? window.WhiplashFit.randomPool(available, c.fitTiers, eventEmote).players : available;
+    const student = first ? available.find(w => w.key === first && (!c.emote || eventEmote(w) === c.emote) &&
+      (c.seed == null || c.seed === w.visitSeed)) : pool[Math.floor(Math.random() * pool.length)];
+    if (!student) {
+      if (first) throw Error('The drummer or emote changed. Choose a seated guest again.');
+      if (fitOnly) throw Error('No drummer in the checked tiers. Enable another tier or pick a chatter.');
+      throw Error('Whiplash needs a seated guest.');
+    }
+    const seat = student.seat;
+    const emote = eventEmote(student);
+    const valid = () => agentReady() && walkers.get(student.key) === student &&
+      student.seat === seat && seat.taken && student.seen !== false && availableGuest(student) &&
+      eventEmote(student) === emote;
+    const faces = new Set([emote.toLowerCase(), 'stare']);
+    const guests = available.flatMap(w => {
+      const name = eventEmote(w);
+      const key = name.toLowerCase();
+      if (faces.has(key)) return [];
+      faces.add(key);
+      return [name];
+    });
+    const neighbor = available.find(w => w !== student && w.seat.row === seat.row &&
+      w.seat.block === seat.block && Math.abs(w.seat.u - seat.u) < 1);
+    api.run(true, null, valid, false, false, null, null, {
+      id: 'whiplash', cast: [student], paths: [exitRoute(seat)], guests,
+      neighborKey: neighbor?.key, sound: c.sound !== false,
     });
   }
   const TUNNEL_STAND_WAIT = .4;
@@ -2168,23 +2214,36 @@
     }
   }
   function startTunnel(c, api) {
+    const lotr = c.show === 'lotr';
     if (!tunnelReady()) return;
     const first = String(c.first || '').trim().toLowerCase();
-    const wantedEmote = String(c.emote || '').trim().toLowerCase();
-    const choices = tunnelPlayers().filter(({ w, emote }) => (!first || w.key === first) &&
-      (!wantedEmote || emote.toLowerCase() === wantedEmote));
+    const wantedEmote = String(c.emote || '').trim();
+    // Two Knocks draws from the highest populated tier at Run. Only a named choice bypasses fit.
+    const fitOnly = !first && (lotr || c.cinematicFit !== false);
+    const available = tunnelPlayers().filter(({ w, emote }) => {
+      if (wantedEmote && wantedEmote !== emote) return false;
+      return !first || (w.key === first && (c.seed == null || c.seed === w.visitSeed));
+    });
+    const choices = !fitOnly ? available : lotr
+      ? window.LotrFit.randomPool(available).players
+      : window.TunnelFit.randomPool(available, c.fitTiers).players;
+    if (!choices.length) {
+      if (first) throw Error('That guest or emote changed. Check the cast and try again.');
+      if (lotr) throw Error('No seated guests with an S+, S or A emote. Pick a guest manually.');
+      if (fitOnly) throw Error('No seated guests in the selected tiers. Enable another tier or pick a chatter.');
+      throw Error('The tunnel needs a seated guest.');
+    }
     const chosen = choices[Math.floor(Math.random() * choices.length)];
-    if (!chosen) return;
     const { w, emote } = chosen;
     const seat = w.seat;
     const present = () => walkers.get(w.key) === w && w.seat === seat && seat.taken && !w.out;
-    const valid = () => tunnelReady() && present() && tunnelPlayers().some(player => player.w === w && player.emote === emote);
+    const valid = () => tunnelReady() && present() && tunnelGuest(w) && eventEmote(w) === emote;
     const route = routeTo(seat);
     const doorway = route.find(p => p[1] > DOOR_V && p[0] < 2.9) || route[0];
     const inside = [...CORRIDOR].reverse().find(p => p[1] > doorway[1] + .35) ||
       [doorway[0], doorway[1] + 1, doorway[2]];
     const out = route.slice().reverse().concat([inside]);
-    const outboundPace = tunnelPace(out);
+    const outboundPace = lotr ? clamp(tunnelWalkTime(out) / 17.4, .65, 3.15) : tunnelPace(out);
     const doorStop = doorIndex(out);
     const toDoor = tunnelWalkTime(doorStop == null ? out : out.slice(0, doorStop + 1)) / outboundPace;
     const throughDoor = doorStop == null ? 0 : Math.max(
@@ -2193,9 +2252,24 @@
     // portion of each movement frame at the route's waypoints.
     const walkSeconds = TUNNEL_STAND_WAIT + toDoor + throughDoor +
       TUNNEL_CLOSED_HOLD + (out.length + 2) / 60;
-    const shot = { w };
+    const shot = { w, lotr };
     api.run(true, null, valid, false, false, null, null, {
-      id: 'tunnel', cast: [w], emote, walkSeconds,
+      id: c.show, cast: [w], emote, walkSeconds,
+      ...(lotr && {
+        sound: c.sound !== false,
+        reducedFlash: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        valid: present,
+        info: () => ({
+          key: w.key, sitting: w.sitting, hidden: !!w.tunnelHidden, pos: [...w.pos],
+          doorAngle: doorAngle(), doorPlane: DOOR_V, knobs: door.geometry,
+          lift: w.lift, tilt: w.tilt, squash: w.sq, emH: w.emH, flip: w.em.dataset.flip === 'true'
+        }),
+        holdWalker(seconds) {
+          if (tunnelShot === shot && present()) w.wait = Math.max(w.wait || 0, seconds);
+        }
+      }),
+      tint: w.rare ? w.em?.firstElementChild?.dataset.tint : null,
+      position: w.rare ? w.em?.firstElementChild?.style.backgroundPosition : null,
       music: c.music !== false,
       track: c.track === 'destabilization' ? 'destabilization' : 'time',
       depart(atDoor, kernel) {
@@ -2225,13 +2299,14 @@
         dropBubble(w);
         return true;
       },
-      returnGuest(done) {
+      returnGuest(done, wait = .05) {
         if (tunnelShot !== shot || !present()) return false;
         delete w.tunnelHidden;
         w.el.hidden = w.nm.hidden = false;
-        Object.assign(w, { leaving: false, wait: .05, pace: 1.65 });
+        Object.assign(w, { leaving: false, wait, pace: lotr ? clamp(tunnelWalkTime(shot.route) / 16, .85, 2.9) : 1.65 });
         const back = [[...shot.inside], ...shot.route];
         Object.assign(shot, { returnAt: performance.now(), returnPace: tunnelPace(back), done });
+        if (lotr) shot.holdOpenUntil = shot.returnAt + (wait + 1.8) * 1000;
         go(w, back, null);
         playDoor();
         return true;
@@ -3928,7 +4003,7 @@
     }
     w.aisleDip = (w.aisleDip || 0) + (dip-(w.aisleDip || 0))*Math.min(1,dt*8);
     if (w.aisleDip>.002) tilt += (w.pos[0]>lead?.pos[0]?1:-1)*10*w.aisleDip;
-    if (w.tunnelCast && tunnelShot?.returnAt) {
+    if (w.tunnelCast && tunnelShot?.returnAt && !tunnelShot.lotr) {
       const tumble = clamp((walkNow - tunnelShot.returnAt) / 880, 0, 1);
       if (tumble < 1) {
         lift += Math.sin(Math.PI * tumble) * 36 * K;
@@ -3954,7 +4029,8 @@
     // only while it swings open for someone.
     // (not while the transition's camera comes through there: nobody may vanish in front of it, queue 132)
     const behindDoor = inTunnel && !tunnelOpen && v > 10.2 && !(doorShot && v > 13.2);
-    w.alpha += ((w.seen || (layers && !behindDoor) ? farK : 0) - w.alpha) * Math.min(1, dt * (behindDoor ? 30 : 8));   // (gone at once as the door shuts)
+    const lotrWalker = tunnelShot?.lotr && tunnelShot.w === w;
+    w.alpha += ((lotrWalker || w.seen || (layers && !behindDoor) ? farK : 0) - w.alpha) * Math.min(1, dt * (behindDoor ? 30 : 8));   // (gone at once as the door shuts)
     // saved messages come out one by one while they can be seen
     w.sayNext = (w.sayNext || 0) - dt;
     if (w.pending.length && w.seen && w.sayNext <= 0) {
@@ -4357,8 +4433,10 @@
     const pair=[];
     for(const [team,pick] of [['Pepe',first],['Yee',second]]){
       const eligible=pool.filter(w=>westernTeam(w.emName)===team);
-      const awake=eligible.filter(w=>!w.dozing);
-      const choices=awake.length?awake:eligible;
+      const originals=eligible.filter(w=>w.emName===team.toUpperCase());
+      const preferred=originals.length?originals:eligible;
+      const awake=preferred.filter(w=>!w.dozing);
+      const choices=awake.length?awake:preferred;
       const guest=pick?eligible.find(w=>w.nick===pick):choices[Math.floor(Math.random()*choices.length)];
       if(!guest)return [];
       pair.push(guest);
@@ -4520,7 +4598,7 @@
   let phoneApproach=false;
   const phoneWide = () => Math.abs(cam.z-WIDE_Z)<.025;
   function stepCamera(dt) {
-    if (tunnelShot) { stepTunnelCamera(performance.now(), dt); return; }
+    if (tunnelShot && !tunnelShot.lotr) { stepTunnelCamera(performance.now(), dt); return; }
     if(window.worldHall?.agents?.castLocked)return;
     const now = performance.now();
     if (shotCam) { stepShotCamera(now); return; }
@@ -4758,7 +4836,11 @@
        !['say','add','litter','reset','settings'].includes(c.cmd))return;
     if(events?.request&&!prepared){
       if(c.cmd==='labPrepare'){
-        if(!cataclysmActive()&&!events.active)events.request(c.show,c.request,null,['tunnel','nope'].includes(c.show)?{music:c.music,track:c.track}:{});
+        if(!cataclysmActive()&&!events.active){
+          const options = ['tunnel','nope'].includes(c.show) ? {music:c.music,track:c.track}
+            : ['whiplash','lotr'].includes(c.show) ? {sound:c.sound} : {};
+          events.request(c.show,c.request,null,options);
+        }
         return
       }
       if(c.cmd==='labUnload'){
@@ -4843,8 +4925,11 @@
       case 'labFeature': {
         const api=window.worldHall.agents;
         if(!api?.loadedShows().includes(c.show)||!agentReady(c.show))break;
-        if (c.show === 'tunnel') { startTunnel(c, api); break; }
-        const available=availableAudience(c.show==='western').filter(w=>w.seat.taken&&w.seen!==false&&(!['ufo','nope'].includes(c.show)||!/^glorp$/i.test(w.emName)));
+        if (c.show === 'tunnel' || c.show === 'lotr') { startTunnel(c, api); break; }
+        if (c.show === 'whiplash') { startWhiplash(c, api); break; }
+        const nope = c.show === 'nope';
+        const available = nope ? nopePlayers() : availableAudience(c.show==='western').filter(w =>
+          w.seat.taken && w.seen !== false && (c.show !== 'ufo' || !/^glorp$/i.test(w.emName)));
         const cast=[];
         const heist=c.show==='heist';
         const pair=c.show==='western'||c.show==='dune-training'||heist;
@@ -4928,12 +5013,19 @@
           cast.push(...duel);
           for(const w of cast)if(w.dozing)doze(w,false);
         }else{
-          const pool=available.filter(w=>!c.first||w.nick===c.first);
-          if(pool.length)cast.push(pool[Math.floor(Math.random()*pool.length)]);
+          const pool = nope && !c.first && c.cinematicFit !== false
+            ? window.NopeFit.randomPool(available, Array.isArray(c.fitTiers) ? c.fitTiers : undefined, eventEmote).players
+            : available.filter(w => (!c.first || w.nick === c.first) &&
+              (!nope || ((!c.emote || c.emote === eventEmote(w)) && (c.seed == null || c.seed === w.visitSeed))));
+          if (pool.length) cast.push(pool[Math.floor(Math.random()*pool.length)]);
+          else if (nope) throw Error(c.first ? 'That guest or emote changed. Check the cast and try again.'
+            : 'No available target in the selected tiers. Enable another tier or pick a chatter.');
         }
         if(cast.length!==(sorting?slots.length:pair?2:1))break;
         const homes=cast.map(w=>w.seat);
+        const nopeEmote = nope ? eventEmote(cast[0]) : null;
         const valid=()=>agentReady(c.show)&&cast.every((w,i)=>walkers.get(w.key)===w&&!w.out&&!w.leaving&&!w.dozing&&
+          (!nope || eventEmote(w) === nopeEmote) &&
           (w.jan ? c.show==='dune-training'&&jannies.get(w.key)===w&&freeJanny(w, true)&&w.mopUntil :
            w.seat===homes[i]&&w.seat.taken&&availableGuest(w)));
         const eventOptions={id:c.show,memory:c.memory,cast,...(sorting?{
@@ -5254,10 +5346,9 @@
     audience();
     for (const ev of late) { try { roomChange(ev); } catch (error) { console.error('[auditorium] room event', error); } }
   }
-  function tunnelRosterChanged(ev) {
-    const actor = tunnelShot?.w;
+  function eventActorChanged(ev, actor) {
     if (!actor) return false;
-    if (ev.t === 'snapshot') {
+    if (ev.t === 'snapshot' && ev.roster) {
       const member = ev.roster.find(m => memberMatches(m, actor.key));
       return actor.labExtra ? !!member : !member || !sameVisit(actor, member);
     }
@@ -5279,8 +5370,10 @@
       return;
     }
     if (ev.t === 'clear') agents?.stop();   // Reset all, Empty: the show stops first
-    if (agents?.castLocked && agents.status().feature === 'tunnel') {
-      if (ev.t === 'clear' || tunnelRosterChanged(ev)) agents.stop();
+    const feature = agents?.castLocked ? agents.status().feature : null;
+    if (['tunnel', 'lotr', 'whiplash'].includes(feature)) {
+      const actor = tunnelShot?.w || [...walkers.values()].find(w => w.labCast);
+      if (eventActorChanged(ev, actor)) agents.stop();
       else {
         if (ev.t === 'follow') return;
         if (ev.t === 'snapshot') {
@@ -5425,6 +5518,8 @@
       if (!alive || statePending) return;
       const f = director.follow;
       const agents = window.worldHall.agents;
+      const corridorCast = tunnelPlayers();
+      const corridorAvailable = tunnelReady() && !agents?.active;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
       const body = { id: pageId, page: 'auditorium', reportsSleep: true, roomReady: !!L && Cinema.room.live && !pendingSnapshot, ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
         world: window.worldHall.worldState(),
@@ -5434,8 +5529,13 @@
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
         agents: {...agents?.status(),...agents?.timing?.(),shows:agents?.loadedShows?.(),
-          canTunnel:tunnelReady() && !agents?.active,
-          tunnelPlayers:tunnelPlayers().map(({ w, emote })=>[w.nick,w.seat.row.name,emote]),
+          canTunnel:corridorAvailable,
+          tunnelPlayers:corridorCast.map(({w,emote})=>rankedSeat(w,emote,window.TunnelFit.has(emote))),
+          canPlayLotr:corridorAvailable,
+          lotrPlayers:corridorCast.map(({w,emote})=>rankedSeat(w,emote,window.LotrFit.eligible(emote))),
+          canPlayWhiplash:agentReady() && !agents?.active,
+          whiplashPlayers:whiplashPlayers().map(w=>rankedSeat(w,eventEmote(w),window.WhiplashFit.has(eventEmote(w)))),
+          nopePlayers:nopePlayers().map(w=>rankedSeat(w,eventEmote(w),!!window.NopeFit.grade(eventEmote(w)))),
           canPlayHeist:agentReady('heist'),
           heistPlayers:seatedFeatureGuests().map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName]),
           dunePlayers:dunePlayers().map(w=>[w.nick,w.jan?'Janitor':w.seat.row.name,w.kernelFace||w.emName,!!w.jan]),westernPlayers:availableAudience(true).filter(w=>w.seat.taken&&w.seen!==false&&westernTeam(w.emName)).map(w=>[w.nick,w.seat.row.name,w.emName,westernTeam(w.emName),!!w.dozing]),players:availableAudience().filter(w=>w.seat.taken&&w.seen!==false).map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName,westernTeam(w.emName)]),canPlay:agentReady(),kissSeats:kissSeats(),testCount:[...walkers.values()].filter(w=>w.labExtra||w.movieCritic).length,capacity:seats.length,occupied:seats.filter(s=>s.taken).length,miners:availableAudience().map(w=>w.nick),phase:show.phase},
@@ -6009,7 +6109,10 @@
       rows = L.rows.map((r) => ({ name: r.row, v: r.v, z: r.floor_zpx_world, flat: r.floor_zpx_world <= 24 }));
       for (const [i, r] of L.rows.entries()) {
         for (const [block, us] of Object.entries(r.seat_u_by_block)) {
-          for (const [k, u] of us.entries()) seats.push({ row: rows[i], u, v: r.v, z: r.floor_zpx_world, block, taken: false, end: k === 0 ? -1 : k === us.length - 1 ? 1 : 0 });   // (end: the row's backrests stop at its left, right)
+          // Number seats across each block while keeping the renderer's backrest positions.
+          const ordered = us.filter(Number.isFinite).sort((a,b)=>a-b);
+          for (const [k, u] of us.entries()) seats.push({ row: rows[i], u, v: r.v, z: r.floor_zpx_world, block,
+            blockNumber: ordered.indexOf(u) + 1, taken: false, end: k === 0 ? -1 : k === us.length - 1 ? 1 : 0 });
         }
       }
       if (L.page_layers && Array.isArray(L.page_layers.slices)) {
@@ -6318,7 +6421,7 @@
   const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
   function eventWhy(kind) {
     if (quakeShaking()) return 'the cataclysm is running';
-    if (tunnelShot) return 'The Long Way Back is playing';
+    if (tunnelShot) return tunnelShot.lotr ? 'Two Knocks is playing' : 'The Long Way Back is playing';
     if (window.worldHall?.agents?.active) return 'A special event is running';
     if (window.worldHall.onAir()) return window.worldHall.onAir();
     const now = 'now: ' + (PHASE_NAMES[show.phase] || show.phase);

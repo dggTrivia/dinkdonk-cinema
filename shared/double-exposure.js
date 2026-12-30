@@ -72,7 +72,11 @@ export function installAgents(world,hall){
    silence()
   }
  }
- const elapsed=o=>o.time==null?0:(performance.now()-o.time)/1000;
+ const elapsed=o=>{
+  if(o.time==null)return 0;
+  const wall=(performance.now()-o.time)/1000;
+  return o.show.clock?.(wall)??wall;
+ };
  const length=o=>typeof o.show.duration==='function'?o.show.duration():o.show.duration??54;
  const castLocked=()=>manager.busy&&manager.current.state!=='preparing';
  api.agents={
@@ -126,7 +130,7 @@ export function installAgents(world,hall){
  };
  // Approach a perspective shot from the current orthographic framing, preserving target size.
  function travel(s,focus,eye,fov,w,zoom){
-  if((feature?.id==='kernel'||feature?.id==='heist')&&w<=0){
+  if(w<=0&&['kernel','heist','whiplash'].includes(feature?.id)){
    // Render the original camera and its untouched framing before releasing the event.
    ref.matrix.copy(home.m);ref.matrixWorldNeedsUpdate=true;
    ref.projectionMatrix.copy(home.p);ref.projectionMatrixInverse.copy(home.i);
@@ -145,7 +149,8 @@ export function installAgents(world,hall){
   ref.projectionMatrix.set(9/(16*h),0,0,0,0,1/h,0,0,0,0,-c,-a-n*(b+c),0,0,-b,a);
   ref.projectionMatrixInverse.copy(ref.projectionMatrix).invert();
   const k=1-zoom;
-  s.cam={x:960+(s.cam.x-960)*k,y:540+(s.cam.y-540)*k,z:1+(s.cam.z-1)*k};s.film=false;
+  s.cam={x:960+(s.cam.x-960)*k,y:540+(s.cam.y-540)*k,z:1+(s.cam.z-1)*k};
+  if(feature?.id!=='whiplash')s.film=false;
   // Keep the audience present during the pullback. Fade only cards obstructing the lens.
   if(!feature&&!kissing&&w>.74)s.sprites=s.sprites.map(o=>{
    if(!o.anchor||o.digActor)return o;

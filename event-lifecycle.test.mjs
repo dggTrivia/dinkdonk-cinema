@@ -379,3 +379,205 @@ test('tunnel holds black for three seconds, compensates walk duration and cancel
   assert.equal(root.children.length,0);
  }
 });
+
+test('tunnel host and room share exact-case casting metadata without loading a show',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const script=await readFile(new URL('shared/tunnel-fit.js',import.meta.url),'utf8');
+ const window={};
+ runInNewContext(script,{window});
+ const fit=window.TunnelFit;
+ assert.ok(Object.isFrozen(fit.names));
+ assert.equal(fit.names.length,263);
+ assert.equal(new Set(fit.names).size,fit.names.length);
+ assert.ok(fit.names.every(name=>fit.has(name)&&fit.priority.includes(fit.grade(name))));
+ assert.equal(fit.names.filter(name=>['S+','S'].includes(fit.grade(name))).length,87);
+ assert.equal(fit.grade('widepeepoHappy'),'');
+ const legacy=JSON.parse(await readFile(new URL('special-events/tunnel/cast.json',import.meta.url),'utf8'));
+ assert.ok(Object.keys(legacy).every(name=>fit.has(name)));
+ assert.ok(fit.has('Askers')&&fit.has('CINEMA'));
+ assert.ok(!fit.has('widepeepoHappy')&&!fit.has('WEEWOO'));
+ assert.ok(!fit.has('chills')&&!fit.has('CHILLS-extra')&&!fit.has('constructor'));
+});
+
+test('tunnel random draws use only the highest populated checked tier, recalculated at Run',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const window={};
+ runInNewContext(await readFile(new URL('shared/tunnel-fit.js',import.meta.url),'utf8'),{window});
+ const fit=window.TunnelFit;
+ const ranks=['S+','S','A','B','C'];
+ assert.deepEqual([...fit.priority],ranks);
+ assert.deepEqual([...fit.defaults],['S+','S','A']);
+ const actors=ranks.map(tier=>{
+  const emote=fit.names.find(name=>fit.grade(name)===tier);
+  assert.ok(emote,`No emote in tier ${tier}`);
+  return {emote};
+ });
+ const ungraded={emote:'widepeepoHappy'};
+ assert.equal(fit.randomPool(actors).tier,'S+');
+ assert.equal(fit.randomPool(actors.slice(1)).tier,'S');
+ assert.equal(fit.randomPool(actors.slice(2)).tier,'A');
+ assert.equal(fit.randomPool(actors.slice(3)).players.length,0);
+ // All checkbox states against all tier occupancy patterns. A second
+ // guest wearing the same emote must retain their own chance in the draw.
+ const combinations=1<<ranks.length;
+ for(let active=0;active<combinations;active++)for(let present=0;present<combinations;present++){
+  const enabled=ranks.filter((_,i)=>active&(1<<i)).reverse();
+  const roster=actors.flatMap((guest,i)=>present&(1<<i)?[guest,{...guest}]:[]);
+  roster.push(ungraded);
+  const expected=ranks.find((_,i)=>active&present&(1<<i))||'';
+  const pool=fit.randomPool(roster,enabled);
+  assert.equal(pool.tier,expected);
+  assert.equal(pool.players.length,expected?2:0);
+  if(expected)assert.equal(pool.players[0],actors[ranks.indexOf(expected)]);
+  const preview=fit.randomPool(roster.map(p=>['',null,p.emote]),enabled,p=>p[2]);
+  assert.equal(preview.tier,expected);
+  assert.equal(preview.players.length,pool.players.length);
+  for(const [i,t] of ranks.entries())assert.equal(preview.counts[t],present&(1<<i)?2:0);
+ }
+});
+
+test('live tunnel portraits keep their aspect and clear the foreground mask edges',async()=>{
+ const {placement}=await import('./special-events/tunnel/portrait.js');
+ for(const aspect of [.25,2/3,1,1.25,1.6,3.3,5]){
+  let last;
+  for(let f=1;f<=1056;f++){
+   const rect=placement(aspect,f);
+   const [x,y,w,h]=rect;
+   assert.ok(w>0&&h>0&&Math.abs(w/h-aspect)<1e-6);
+   assert.ok(x-w/2>=-.5&&x+w/2<=1.5&&y-h/2>=-1e-6&&y+h/2<=1.000001);
+   if(f<=306||f>=867)assert.ok(Math.abs(y+h/2-1)<1e-6);
+   if(f<=73||f>=1020)assert.ok(w<=1.171);
+   if(last)assert.ok(rect.every((v,i)=>Math.abs(v-last[i])<.075));
+   last=rect;
+  }
+ }
+});
+
+test('tunnel borrows the selected room emote, advances poses on film time and releases its canvas',async()=>{
+ const {livePortrait}=await import('./special-events/tunnel/live-portrait.js');
+ const abort=new AbortController(),calls=[];
+ const src={width:16,height:4};
+ const context={
+  save(){},restore(){},setTransform(){},clearRect(){},drawImage(...args){calls.push(args)},
+  getImageData(){const data=new Uint8Array(18*6*4); data[19*4+3]=data[34*4+3]=255;return {data}}
+ };
+ const win={performance,document:{createElement:()=>({getContext:()=>context})},GLEmotes:{
+  async emoteFrames(name,still,pos){
+   assert.deepEqual([name,still,pos],['Unlisted',false,'10% 0px']);
+   return {w:4,h:1,frames:[src,{...src}].map(src=>({src,sx:0,sy:0,sw:16,sh:4,ms:50}))};
+  }
+ }};
+ const live=await livePortrait(win,'Unlisted',abort.signal,'sepia(1)','10% 0px');
+ assert.equal(live.width,16);
+ const first=live.frame(0);
+ assert.equal(live.frame(41),first);
+ assert.equal(live.frame(83).version,1);
+ assert.equal(live.frame(0).version,2);
+ assert.equal(calls.at(-1)[0],src);
+ assert.equal(context.filter,'sepia(1)');
+ abort.abort();
+ assert.equal(first.source.width,0);
+ assert.equal(live.frame(99),null);
+ live.dispose();
+ await assert.rejects(livePortrait(win,'Unlisted',abort.signal),{name:'AbortError'});
+});
+
+test('Whiplash uses its media clock and tolerates an unload before preparation',async t=>{
+ await browserImports(t);
+ const opts={configurable:true,writable:true};
+ const before=Object.getOwnPropertyDescriptor(globalThis,'window');
+ Object.defineProperty(globalThis,'window',{...opts,value:new EventTarget()});
+ t.after(()=>before?Object.defineProperty(globalThis,'window',before):delete globalThis.window);
+ const T=await import('three');
+ const {createEvent}=await import('./special-events/whiplash/event.js');
+ const root=new T.Group(), controller=new AbortController();
+ let loads=0;
+ const audio={currentTime:0,pause(){this.paused=true},removeAttribute(){},load(){loads++}};
+ const win={document:{createElement:tag=>tag==='audio'?audio:{style:{},setAttribute(){},remove(){}}}};
+ const show=createEvent({T,win,root,signal:controller.signal,world:{},travel(){}});
+ assert.equal(show.duration,180.05);
+ assert.equal(show.clock(0),0);
+ audio.currentTime=51.925;
+ assert.equal(show.clock(55),51.925);
+ audio.ended=true;
+ assert.equal(show.clock(180),show.duration);
+ controller.abort();
+ show.dispose();
+ show.dispose();
+ assert.equal(root.children.length,0);
+ assert.equal(audio.paused,true);
+ assert.equal(loads,1);
+});
+
+test('Whiplash keeps 63 V2 marks, the handoff, and the full-rate return handle',async()=>{
+ const timeline=JSON.parse(await readFile(new URL('special-events/whiplash/models/timeline.json',import.meta.url),'utf8'));
+ const shots=timeline.shots.filter(s=>/^\d+$/.test(s.label));
+ assert.equal(shots.length,63);
+ assert.equal(shots[0].frame,361);
+ assert.equal(shots.at(-2).frame,4838);
+ assert.equal(shots.at(-1).frame,4890);
+ assert.equal(timeline.shots.find(s=>s.label==='Return').frame-361,4886);
+ assert.equal(timeline.activeCamera.length,timeline.frameEnd);
+ for(const shot of timeline.shots){
+  assert.equal(timeline.activeCamera[shot.frame-1],shot.camera);
+  assert.ok(timeline.cameras[shot.camera]);
+ }
+});
+
+
+test('Two Knocks shares a complete, exact-case 1–100 tier list with the host',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const window={};
+ runInNewContext(await readFile(new URL('shared/lotr-fit.js',import.meta.url),'utf8'),{window});
+ const fit=window.LotrFit;
+ assert.ok(fit.entries.length>=354);
+ assert.equal(new Set(fit.entries.map(e=>e.name)).size,fit.entries.length);
+ assert.equal(fit.get('bingqilin'),null);
+ assert.equal(fit.eligible('unrated-emote'),false);
+ assert.equal(fit.entries.filter(e=>e.tier==='S+').length,24);
+ assert.equal(fit.get('ChokeDank').tier,'S+');
+ assert.equal(fit.get('SICKO').tier,'S');
+ assert.ok(fit.compare(fit.get('ChokeDank'),fit.get('SICKO'))<0);
+ for(const {name,score,tier} of fit.entries){
+  assert.ok(Number.isInteger(score)&&score>=1&&score<=100,name);
+  if(tier==='S+') assert.ok(score>=90,name);
+  else assert.equal(tier,score>=90?'S':score>=80?'A':score>=70?'B':score>=60?'C':'D',name);
+  assert.equal(fit.get(name).score,score);
+  assert.equal(fit.eligible(name),tier==='S+'||tier==='S'||tier==='A',name);
+ }
+});
+
+test('Two Knocks uses S+ then S then A, and checks manual picks at Run',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const load=file=>readFile(new URL('shared/'+file,import.meta.url),'utf8');
+ const window={};
+ runInNewContext(await load('lotr-fit.js'),{window});
+ const emote=tier=>window.LotrFit.entries.find(e=>e.tier===tier).name;
+ const roster=['B','S','A','D','S+','S+'].map((tier,i)=>({w:{key:'guest'+i,visitSeed:i,seat:{taken:true}},emote:emote(tier)}));
+ let guests=roster, roll=0;
+ const life=await load('three-aud-life.js');
+ const start=runInNewContext('('+life.slice(life.indexOf('function startTunnel('),life.indexOf('function reactionStatus(')).trim()+')',{
+  window,Math:{random:()=>roll,max:Math.max,floor:Math.floor},tunnelReady:()=>true,tunnelPlayers:()=>guests,
+  tunnelWalkTime:()=>5,doorIndex:()=>null,clamp:n=>n,routeTo:()=>[[1,12,0],[1,17,0]],DOOR_V:14,
+  CORRIDOR:[[1,20,0]],TUNNEL_STAND_WAIT:.4,TUNNEL_CLOSED_HOLD:.32,matchMedia:()=>({matches:false})
+ });
+ const pick=fields=>{
+  let picked;
+  start({show:'lotr',...fields},{run(...args){picked=args.at(-1)}});
+  return picked.cast[0].key;
+ };
+ assert.equal(pick(),'guest4');
+ roll=.999;
+ assert.equal(pick(),'guest5');
+ assert.equal(pick({first:'guest2'}),'guest2');
+ guests=roster.slice(0,4);
+ assert.equal(pick(),'guest1');
+ guests=[roster[0],roster[2],roster[3]];
+ roll=.999;
+ assert.equal(pick(),'guest2');
+ guests=[roster[0],roster[3]];
+ assert.throws(()=>pick({cinematicFit:false}),/S or A/);
+ assert.equal(pick({first:'Guest0',seed:0,emote:emote('B')}),'guest0');
+ assert.throws(()=>pick({first:'Guest0',seed:9}),/changed/);
+ assert.throws(()=>pick({first:'Guest0',emote:emote('A')}),/changed/);
+});

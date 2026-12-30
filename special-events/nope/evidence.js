@@ -1,134 +1,300 @@
-/** An isolated, inward-facing muscular passage. The camera travels along +Z.
- * Rings contract in sequence; the spiral seam never needs a transparent sort. */
-export function makePassage(T, stage){
- const tube=new T.CylinderGeometry(1,1,26,240,324,1,true);
- tube.rotateX(Math.PI/2);
- const clock={value:0};
- const tissue=new T.ShaderMaterial({
-  uniforms:{clock},side:T.BackSide,
-  vertexShader:`
-    uniform float clock;
-    varying vec3 vp;
-    varying vec3 tissue;
-    void main(){
-      float z=position.z+13.,a=atan(position.y,position.x);
-      float wave=z*2.7-clock*3.8+.42*sin(a*3.+z);
-      float squeeze=smoothstep(.34,1.,sin(wave));
-      float pinch=smoothstep(8.1,10.3,clock);
-      float seam=a*9.+z*.84+.6*sin(2.*z+.9*clock);
-      float r=1.38+.14*cos(seam)+.045*cos(seam*2.1+z)+.055*sin(wave*3.)
-             -.6*squeeze-.18*sin(a*2.+z*.7-clock);
-      r*=1.-.91*pinch*smoothstep(2.,4.,z-1.05*clock);
-      vec2 bend=vec2(.2*cos(z*.68+clock),.18*sin(z*.49+clock*.5));
-      vec3 p=vec3(position.xy*r+bend,position.z);
-      tissue=vec3(position.xy,z);
-      vec4 eye=modelViewMatrix*vec4(p,1.);
-      vp=eye.xyz;
-      gl_Position=projectionMatrix*eye;
-    }`,
-  fragmentShader:`
-    uniform float clock;
-    varying vec3 vp,tissue;
-    void main(){
-      vec3 n=normalize(cross(dFdx(vp),dFdy(vp)));
-      vec3 v=normalize(-vp);
-      vec3 l=normalize(vec3(.34,.72,-2.7)-vp);
-      float wet=pow(max(0.,dot(n,normalize(l+v))),34.);
-      float a=atan(tissue.y,tissue.x),z=tissue.z;
-      float filament=sin(87.*a+sin(z*5.+a)*4.+3.*z);
-      float vein=pow(.5+.5*sin(18.*a+z+sin(a*7.+z*3.)*1.7),10.);
-      float pulse=.56+.28*sin(z*1.7-clock*4.)+.11*sin(9.*a-z);
-      vec3 skin=mix(vec3(.12,.008,.004),vec3(.82,.132,.062),pulse);
-      skin*=1.-.45*vein+.08*filament;
-      vec3 color=skin*(.18+.76*max(0.,dot(n,l)))+vec3(1.,.69,.54)*wet*.18;
-      color*=exp(-.26*length(vp))*(1.-smoothstep(8.6,10.4,clock));
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-    }`
- });
- const tunnel=new T.Mesh(tube,tissue);
- tunnel.position.set(0,0,53);tunnel.frustumCulled=false;
- const stop=new T.Mesh(new T.CircleGeometry(3,32),new T.MeshBasicMaterial({color:0x080002,side:T.DoubleSide}));
- stop.position.set(0,0,65);
- const set=new T.Group();set.add(tunnel,stop);stage.add(set);
- set.visible=false;
- return {frame(t,eye,aim){
-   set.visible=t>=47.6&&t<50.5;
-   if(!set.visible)return;
-   const u=clock.value=t-47.6;
-   eye.set(.071*Math.cos(3.3*u),.095*Math.sin(2.2*u),40.45+1.05*u);
-   aim.set(.14*Math.sin(1.6*u),.16*Math.cos(u),eye.z+2.9);
- }};
+import {disposeOwned} from '../../shared/event-dispose.js';
+import {loadEventModel} from '../../shared/event-model.js';
+
+const watchUrl = new URL('./models/recovered-watch.glb', import.meta.url);
+const units = Math.sqrt(5400);
+const rowCenters = [2.9, 5.9, 7.3, 8.7, 10.1, 11.5, 12.9, 14.3];
+const treadEnds = [4.85, 5.2, 5.55, 5.9, 6.6, 7.3, 8, 8.7, 9.4, 10.1, 10.8, 11.5, 12.2, 12.9, 13.6, 14.3];
+const impactTime = 72.5;
+const endTime = 96.6;
+
+function mixRandom(index) {
+  const n = Math.sin(13.141 + index * 41.239) * 43758.5453;
+  return n - Math.floor(n);
 }
 
-// A broken leather strap, brass bezel, separate second hand and two kernels.
-export function makeEvidence(T,stage){
- const group=new T.Group(),watch=new T.Group();
- stage.add(group);group.add(watch);
- const mat=c=>new T.MeshBasicMaterial({color:c,side:T.DoubleSide});
- const brass=mat(0xb48746),edge=mat(0xfdd495),ink=mat(0x191418),hide=mat(0x492319),blood=mat(0x810e10);
- function part(parent,geo,m,x,y,z){
-  const o=new T.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o;
- }
- function box(x,y,z,w,h,d,m){return part(watch,new T.BoxGeometry(w,h,d),m,x,y,z)}
- for(const s of [-1,1]){
-  box(0,s*.156,0,.092,.15,.025,hide);
-  box(0,s*.113,-.008,.14,.021,.03,brass);
-  for(let j=0;j<3;j++)box(0,s*(.14+j*.032),-.014,.01,.012,.003,ink);
- }
- for(const [r,z,m] of [[.123,0,brass],[.106,-.013,ink],[.093,-.016,mat(0xffebbf)]]){
-  part(watch,new T.CircleGeometry(r,44),m,0,0,z);
- }
- part(watch,new T.TorusGeometry(.113,.008,6,48),edge,0,0,-.009);
- for(let j=0;j<12;j++){
-  const a=j*Math.PI/6;
-  box(.079*Math.sin(a),.079*Math.cos(a),-.018,.005,.015,.002,ink).rotation.z=-a;
- }
- box(.015,.018,-.021,.008,.066,.003,ink).rotation.z=-.7;
- box(-.024,-.012,-.022,.005,.07,.003,ink).rotation.z=2.03;
- const hand=new T.Group();watch.add(hand);
- part(hand,new T.BoxGeometry(.003,.085,.002),blood,0,.029,-.024);
- for(let i=0;i<17;i++){
-  const a=i*19.71;
-  part(watch,new T.CircleGeometry(.003+(i%4)*.003,9),blood,.055+Math.cos(a)*.046,-.048+Math.sin(i*6.73)*.055,-.026);
- }
- const seeds=[0,1,2].map(()=>{
-  const o=new T.Group();group.add(o);
-  for(let i=0;i<5;i++){
-   const a=i*1.257;
-   part(o,new T.DodecahedronGeometry(.027,0),mat([0xf1be61,0xfbe7ae,0xfff8dc,0xd88d33,0xffe396][i]),.021*Math.sin(a),.018*Math.cos(a),.012*Math.sin(a*2));
+function treadHeight(z) {
+  const idx = treadEnds.findIndex(end => z < end);
+  const edge = z < 4.5 ? 4.5 : treadEnds[idx];
+  if (idx < 0) return 160 / units;
+  const level = z < 4.5 ? 24 : idx < 4 ? 34 + idx * 10 : 72 + (idx - 4) * 8;
+  // Let the kernel carry horizontally off each nosing. Its fall matches the
+  // lower tread before the next contact bounce rather than snapping down.
+  const drop = Math.min(1, (edge - z) / .14);
+  const oldHeight = (z < 5.55 ? 10 : 8) * (1 - drop * drop);
+  return (level + oldHeight) / units;
+}
+
+function fillKernels(T, object) {
+  const colors = [0xd5a152, 0xf4d69a, 0xffe9bd, 0xba792c, 0xffdc83];
+  const materials = colors.map(color => new T.MeshBasicMaterial({color}));
+  const lobe = new T.DodecahedronGeometry(.027, 0);
+  function addKernel() {
+    const kernel = new T.Group();
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * .4;
+      const mesh = new T.Mesh(lobe, materials[i]);
+      mesh.position.set(.022 * Math.sin(a), .016 * Math.cos(a), .012 * Math.sin(2 * a));
+      mesh.scale.set(.8 + i * .07, .57 + i * .11, .99 - i * .075);
+      mesh.rotation.set(a, -a * .5, .29 * i);
+      kernel.add(mesh);
+    }
+    object.add(kernel);
+    return kernel;
   }
-  return o;
- });
- const pool=new T.Group();group.add(pool);
- for(let i=0;i<33;i++){
-  const d=.07+(i%11)*.019;
-  const o=part(pool,new T.CircleGeometry(i===0?.132:.004+(i%5)*.003,14),i%3===0?mat(0x560b0d):blood,
-   i===0?0:d*Math.sin(i*8),.001,i===0?0:d*Math.cos(i*3.4));
-  o.rotation.x=-Math.PI/2;o.scale.y=.67;
- }
- const sm=T.MathUtils.smoothstep;
- return {watch,kernel:seeds[0],frame(t,seat,mouth){
-  const {x,y,z}=seat;
-  const first=seeds[0];
-  first.visible=t>=.6&&t<5;
-  first.position.set(x+.25+.045*Math.sin(3*t),y+.17+sm(t,.7,4.45)*.71,z-.14);
-  first.rotation.set(t*2,t*1.8,0);
-  watch.visible=t>=61.6&&t<78.6;
-  pool.visible=t>=64.15&&t<78.6;
-  const fall=sm(t,61.6,64.15),hop=Math.max(0,t-64.15);
-  const bounce=Math.abs(Math.sin(hop*10))*Math.exp(-hop*5);
-  watch.position.copy(mouth).lerp(seat,fall*fall);
-  watch.position.y+=.065+.17*bounce;
-  watch.position.z-=.13;
-  watch.rotation.set(1.04*fall+(1-fall)*10+.47*bounce,4.2*(1-fall),-.52+(1-fall)*19);
-  hand.rotation.z=Math.floor(2*t)*Math.PI/60;
-  pool.position.set(x,y+.018,z-.14);pool.scale.setScalar(sm(t,64.14,64.9));
-  for(let i=1;i<3;i++){
-   const k=seeds[i],u=t-64.37-.23*i;
-   k.visible=u>-.7&&t<78.6;
-   k.position.set(x+(i===1?-.2:.19),y+.056+(u<0?4.9*u*u:.18*Math.abs(Math.sin(u*12))*Math.exp(-4*u)),z-.23);
-   k.rotation.set(2*i+5*Math.min(0,u),u<0?u*8:0,0);
+  return Array.from({length: 5}, addKernel);
+}
+
+function makeStainMaterial(T, seed, wetness) {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    uniforms: {
+      seed: {value: seed},
+      age: {value: 0},
+      wetness: {value: wetness},
+    },
+    vertexShader: `
+      varying vec2 p;
+      void main() {
+        p = uv * 2. - 1.;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform float seed;
+      uniform float age;
+      uniform float wetness;
+      varying vec2 p;
+      float fleck(vec2 q) {
+        return fract(sin(dot(floor(q), vec2(41.3, 19.17)) + seed) * 43758.5453);
+      }
+      void main() {
+        float a = atan(p.y, p.x);
+        float edge = .78 + .09 * sin(a * 5. + seed) + .043 * sin(a * 11. + seed)
+                        + .031 * sin(a * 23. + seed);
+        float r = length(p);
+        float wet = (1. - .85 * smoothstep(.55, 5.3, age)) * wetness;
+        float grain = fleck(p * 177.);
+        float alpha = (1. - smoothstep(edge - .08 - .10 * (1. - wet), edge + .01, r)) * .95;
+        vec3 blood = vec3(.116, .0022, .0045) * (.77 + .29 * grain);
+        blood *= 1. - .55 * smoothstep(.48, edge, r);
+        vec2 glint = vec2(p.x + .33 * p.y + .20, p.y + .33 + .09 * sin(p.x * 7.));
+        float spec = exp(-9. * glint.x * glint.x - 102. * glint.y * glint.y);
+        blood += wet * spec * (1. - smoothstep(.66, .87, r)) * vec3(.42, .172, .123);
+        gl_FragColor = vec4(blood, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function makeAftermath(T, object) {
+  const stainPlane = new T.PlaneGeometry(2, 2);
+  stainPlane.rotateX(-Math.PI / 2);
+  const stains = [
+    {x: -.022, z: -.021, width: .243, length: .19, time: 72.5},
+    {x: .112, z: -.101, width: .126, length: .093, time: 72.54},
+    {x: .118, z: -.174, width: .051, length: .051, time: 73.16},
+    {x: -.165, z: .072, width: .033, length: .038, time: 72.64},
+    {x: .815, z: -.036, width: .047, length: .038, time: 78.09, adjacent: true},
+    {x: .891, z: -.103, width: .029, length: .039, time: 79.42, adjacent: true},
+    {x: -.777, z: .104, width: .039, length: .031, time: 80.12, adjacent: true},
+    {x: -.852, z: -.011, width: .028, length: .038, time: 82.21, adjacent: true},
+  ].map((data, n) => {
+    const mesh = new T.Mesh(stainPlane, makeStainMaterial(T, n * 2.33, n === 0 ? 1 : .82));
+    mesh.rotation.y = .75 * mixRandom(n + 5);
+    mesh.renderOrder = 1 + n;
+    object.add(mesh);
+    return {...data, mesh};
+  });
+
+  const dropMaterial = new T.ShaderMaterial({
+    vertexShader: `
+      varying vec3 n, v;
+      void main() {
+        vec4 positionEye = modelViewMatrix * vec4(position, 1.);
+        n = normalize(normalMatrix * normal);
+        v = -positionEye.xyz;
+        gl_Position = projectionMatrix * positionEye;
+      }`,
+    fragmentShader: `
+      varying vec3 n, v;
+      void main() {
+        vec3 normal = normalize(n);
+        vec3 h = normalize(normalize(v) + vec3(-.29, .74, .49));
+        float fresnel = pow(1. - max(0., dot(normal, normalize(v))), 3.);
+        float glint = pow(max(0., dot(normal, h)), 34.);
+        vec3 color = vec3(.146, .003, .007) + glint * vec3(.34, .12, .083) + fresnel * vec3(.035, .009, .014);
+        gl_FragColor = vec4(color, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const dropGeometry = new T.SphereGeometry(1, 12, 8);
+  const drops = Array.from({length: 11}, () => {
+    const mesh = new T.Mesh(dropGeometry, dropMaterial);
+    object.add(mesh);
+    return mesh;
+  });
+  return {stains, drops};
+}
+
+function seatLayout(seat) {
+  let rowIndex = 0;
+  for (let i = 1; i < rowCenters.length; i++) {
+    if (Math.abs(rowCenters[i] - seat.z + .2) < Math.abs(rowCenters[rowIndex] - seat.z + .2)) rowIndex = i;
   }
- }};
+  const row = rowCenters[rowIndex];
+  const side = seat.x < 9.3 ? 1 : -1;
+  const rightEdge = seat.x >= 16.1 - .05;
+  const leftEdge = seat.x <= 2.4 + .05;
+  return {
+    row,
+    cushionY: (rowIndex === 0 ? 60 : 100 + (rowIndex - 1) * 16) / units,
+    side,
+    aisle: side > 0 ? 3.475 : 15.15,
+    hasNeighbor(offset) {
+      const x = seat.x + Math.sign(offset) * .8;
+      if (leftEdge) return x >= .79 && x <= 2.41;
+      if (rightEdge) return x >= 16.09 && x <= 16.91;
+      return x >= 4.49 && x <= 14.11;
+    },
+  };
+}
+
+export async function makeEvidence(T, signal) {
+  const watch = await loadEventModel(watchUrl, signal, 'recovered watch');
+  const needle = watch.getObjectByName('Seconds_Needle');
+  if (signal.aborted || !needle) {
+    disposeOwned(watch);
+    signal.throwIfAborted();
+    throw new Error('Recovered watch model is missing its second hand.');
+  }
+
+  const object = new T.Group();
+  object.name = 'Recovered watch, blood and popcorn';
+  watch.name = 'Recovered watch';
+  object.add(watch);
+  const [kernel, firstBounce, secondBounce, thirdBounce, roller] = fillKernels(T, object);
+  const bounceKernels = [firstBounce, secondBounce, thirdBounce];
+  const {stains, drops} = makeAftermath(T, object);
+  const {smoothstep: sm, lerp, clamp} = T.MathUtils;
+  const cushion = new T.Vector3();
+  const drip = new T.Vector3();
+  const fallFrom = new T.Vector3();
+  const seatKey = new T.Vector3(NaN, NaN, NaN);
+  let layout;
+
+  function frame(t, seat, mouth) {
+    const {x, y, z} = seat;
+    const live = t <= endTime;
+    if (!seatKey.equals(seat)) {
+      seatKey.copy(seat);
+      layout = seatLayout(seat);
+
+    }
+    const {row, side, aisle, cushionY: surface} = layout;
+    cushion.set(x, surface + .002, row - .045);
+    drip.set(x + .075, surface - .024, row - .245);
+
+    kernel.visible = t >= .6 && t < 6;
+    kernel.position.set(x + .25 + .045 * Math.sin(3 * t), y + .17 + sm(t, .7, 4.45) * .71, z - .14);
+    kernel.rotation.set(t * 2, t * 1.8, 0);
+
+    watch.visible = t >= 70 && live;
+    // Sample the ejection point on the current pose even on a direct seek.
+    fallFrom.copy(mouth);
+    fallFrom.y -= .38;
+    if (watch.visible) {
+      const flight = clamp((t - 70) / (impactTime - 70), 0, 1);
+      const impactAge = Math.max(0, t - impactTime);
+      const wobble = Math.sin(21 * impactAge) * Math.exp(-9.75 * impactAge);
+      const bounce = Math.abs(Math.sin(13 * impactAge)) * Math.exp(-11 * impactAge);
+      watch.position.lerpVectors(fallFrom, cushion, flight ** 1.85);
+      watch.position.x += side * (.34 * Math.sin(Math.PI * flight) + .021 * sm(t, impactTime, impactTime + .42));
+      watch.position.z += .075 * Math.sin(5.2 * flight) * (1 - flight) - .031 * sm(t, impactTime, impactTime + .33);
+      watch.position.y += .023 + .14 * bounce;
+      const spin = 1 - flight;
+      watch.rotation.set(.025 + spin * 12.3 + .31 * wobble, Math.PI + .51 * side - spin * 3.7 + .24 * wobble,
+        .046 + spin * 6.7 + .28 * wobble, 'YXZ');
+      const tick = time => sm(t, time, time + .052) + .125 * Math.sin((t - time) * 65) *
+        (sm(t, time + .052, time + .08) - sm(t, time + .105, time + .133));
+      needle.rotation.y = -(tick(73.55) + tick(74.55)) * Math.PI / 30;
+    }
+
+    for (const {mesh, x: u, z: v, time, width, length, adjacent} of stains) {
+      const neighbor = !adjacent || layout.hasNeighbor(u);
+      mesh.visible = live && t >= time && neighbor;
+      if (!mesh.visible) continue;
+      const age = t - time;
+      const spread = .41 + .43 * sm(age, 0, .2) + .16 * sm(age, .15, 2.8);
+      mesh.position.set(x + u, surface + .0048, cushion.z + v);
+      mesh.scale.set(spread * width, 1, spread * length);
+      mesh.material.uniforms.age.value = age;
+    }
+
+    for (let n = 0; n < drops.length; n++) {
+      const drop = drops[n];
+      let px, py, pz, rad, stretch, active;
+      if (n < 4) {
+        const u = t - 73.14 - n * 1.28;
+        const letGo = .45 + .11 * n;
+        const fall = Math.max(u - letGo, 0);
+        active = u >= 0 && fall < .27;
+        px = drip.x + n * .011;
+        py = drip.y - .085 * sm(u, 0, letGo) - fall * fall * 3.8;
+        pz = drip.z - .006 - fall * .09;
+        rad = (.0125 - .00065 * n) * (.7 + .3 * sm(u, 0, .19));
+        stretch = 1 + 3.7 * sm(u, .11, letGo) * (1 - .64 * sm(fall, 0, .11));
+      } else if (n < 7) {
+        const u = t - impactTime;
+        const speed = .45 + .21 * (n - 4);
+        active = u >= 0 && u < .32;
+        px = x - side * (n - 5) * (.04 + u * .33);
+        py = cushion.y + Math.max(0, speed * u - 3.6 * u * u);
+        pz = cushion.z - .091 - u * (.13 + .08 * (n - 4));
+        rad = .0075 + .0022 * (n - 4);
+        stretch = 1.15;
+      } else {
+        const info = stains[n - 3];
+        const u = t - info.time;
+        active = layout.hasNeighbor(info.x) && u >= -.44 && u < .013;
+        px = x + info.x - .16 * u;
+        py = cushion.y + 3.8 * u * u - .67 * u;
+        pz = cushion.z + info.z + .12 * u;
+        rad = .0107 - .00059 * n;
+        stretch = 1.23 + Math.abs(u) * 4;
+      }
+      drop.visible = live && active;
+      if (!drop.visible) continue;
+      drop.position.set(px, py, pz);
+      drop.scale.set(rad, rad * stretch, rad * .92);
+    }
+
+    for (let i = 0; i < bounceKernels.length; i++) {
+      const k = bounceKernels[i];
+      const age = t - 75.92 - .52 * i;
+      k.visible = live && age > -.4;
+      if (!k.visible) continue;
+      const move = sm(age, 0, .91);
+      const bounce = age < 0 ? -1.22 * age + 1.4 * age * age :
+        .18 * Math.abs(Math.sin(age * 11)) * Math.exp(-3.45 * age);
+      k.position.set(x + [-.156, .17, .028][i] + (.044 - .045 * i) * move, cushion.y + .029 + bounce,
+        cushion.z + [.071, -.061, .099][i] - .06 * move);
+      k.scale.setScalar(.86 - i * .09);
+      k.rotation.set(1.7 * i + move * 3.8, move * 4.07, .35 * i + move);
+    }
+
+    const roll = sm(t, 88, 95);
+    const start = Math.max(5.69, row - .025);
+    const rollZ = lerp(start, 3.46, roll);
+    const hop = (1 - sm(t, 94, 95)) * .042 * Math.abs(Math.sin((start - rollZ) * 18.7));
+    roller.visible = live && t >= 88;
+    roller.position.set(aisle + side * (.292 + .019 * Math.sin(6 * roll)), treadHeight(rollZ) + .035 + hop, rollZ);
+    roller.rotation.set((start - rollZ) * 29, .35 * Math.sin(roll * 7), .29 * Math.sin(roll * 16));
+    roller.scale.setScalar(.94);
+  }
+
+  return {object, watch, kernel, cushion, drip, roller, frame};
 }

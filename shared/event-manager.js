@@ -2,7 +2,7 @@ import {fadeOnStop} from './feature-media.js';
 // One renderer, one prepared or playing show. Cast selection runs only at commit.
 export const registry=Object.freeze({
  agent:['agent','createEvent'], dig:['dig','createDig'],kiss:['kiss','createKiss'],
- ...Object.fromEntries(['western','kernel','ufo','nope','tunnel','cctv','horizon','dune-training','oz','sorting','heist'].map(id=>[id,[id,'createEvent']]))
+ ...Object.fromEntries(['western','kernel','ufo','nope','tunnel','whiplash','lotr','cctv','horizon','dune-training','oz','sorting','heist'].map(id=>[id,[id,'createEvent']]))
 });
 export function eventManager(context, start, finish, ttl=60000, importEvent=id=>import('../special-events/'+id+'/event.js')){
  let slot=null, error=null, timer, next=0, cleaning=false;
