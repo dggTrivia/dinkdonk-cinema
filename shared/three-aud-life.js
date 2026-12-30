@@ -47,6 +47,7 @@
   // 16 = draft 15 dressed for Christmas (Astra job 26, 5 Dec 2026): same camera, seats, routes and screen, own plates.
   const DRAFT = '16', ART = 'roxy3d/qa11/';
   const glRoom = window.worldHall.cards;
+  let tunnelShot = null;
   const audItems = (DRAFT === '15' || DRAFT === '16') ? window.createAuditoriumItems?.($('stage')) : null;
   window.auditoriumItemArt = audItems;
   const world = $('world');
@@ -222,6 +223,7 @@
     sendScreen();
   }
   function setPhase(phase, manual = false) {
+    if(window.worldHall?.agents?.castLocked)return;
     if (!phases.includes(phase)) return;
     if (manual) { show.auto = false; show.completedAt = 0; }
     if (phase !== show.phase) { director.outro = false; show.shot = 'push'; show.lightsOn = false; show.house = ''; }
@@ -230,6 +232,7 @@
     applyPhase();
   }
   function autoPhase(now) {
+    if(window.worldHall?.agents?.castLocked)return;
     const d = show.download;
     if (!show.auto || !d.available) return;
     if (d.progress >= .9 && (show.phase === 'seating' || show.phase === 'up')) setPhase('dim');
@@ -658,6 +661,14 @@
     if (doorShot) { if (doorShot.t > hold) doorShot.t = hold; return; }   // someone else is coming: keep it open
     doorShot = {t:0};
   }
+  function waitForEntrance(w) {
+    if (tunnelShot?.departure?.closing) {
+      w.doorAt = w.seg;
+      return;
+    }
+    w.doorAt = null;
+    if (door) { playDoor(); w.wait = DOOR_WAIT; }
+  }
   function stepDoor(dt) {
     if (doorShot && (doorShot.t += dt) * door.fps >= door.frames) doorShot = null;
   }
@@ -926,6 +937,10 @@
     return out;
   }
   function glFaceKey(w) {
+    if(w.heistPreviewFace)return w.heistPreviewFace;
+    if(w.heistFace&&w.emName==='glorp'&&w.rare==='gold'&&!w.dozing&&!w.kernelFace)return w.heistFace;
+    if(w.ufoFace)return 'glorp';
+    if(w.kernelFace)return w.kernelFace;
     // (a rare chatter wears DGG's own gold/purple cell of the sheet, or a tinted face where the sheet has none: the
     // page sets it on the face; the atlas samples the cell or bakes the tint)
     const face = w.rare ? w.em.firstElementChild : null;
@@ -941,7 +956,7 @@
     const list = [];
     for (const w of walkers.values()) {
       const g = w.g;
-      if (!g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) {
+      if (w.digHidden || w.tunnelHidden || !g || !w.em || w.passStage === 'outside' || !(w.alpha > 0.002)) {
 
         continue;
       }
@@ -981,7 +996,7 @@
       if (inf && inf !== 'pending') {
         if (!glPhase.has(w.key)) glPhase.set(w.key, Math.random() * 60000);
         const fr = E.frameOf(inf, glPhase.get(w.key), now);
-        const W = w.emW, H = w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
+        const W = w.heistPreviewFace ? EH : w.ufoFace?.width ?? w.emW, H = w.heistPreviewFace ? EH : w.ufoFace?.height ?? w.emH, L = -W / 2 - W * inf.mx, R = W / 2 + W * inf.mx, T = -H * (1 + inf.mt);
         const flip = !inf.fallback && sprAttrs(w.em).flip && SB.emoteFacing(w.emName) !== 'front' && !/MMMM/i.test(w.emName);
         const [ua, ub] = flip ? [fr.u1, fr.u0] : [fr.u0, fr.u1];
         const rb = w.rb ?? 0.5;
@@ -1009,7 +1024,7 @@
         if (!ii || ii === 'pending') continue;
         const f = ii.frames[0], m = ii.mx;
         const L = it[0] - it[2] * m, R = it[0] + it[2] * (1 + m), T = it[1] - it[3] * ii.mt, B = it[1] + it[3];
-        out.push({ z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
+        out.push({ kernelBucket: !!w.labCast&&im.dataset.item==='popcorn', z: g.zi, alpha: w.alpha, bright: 1 - 0.5 * emo, quad: [toStage(L, T), toStage(R, T), toStage(L, B), toStage(R, B)], uv: f });
       }
       if (sprCarries(w.bod)) out.push(...glCarried(w, { z: g.zi, alpha: w.alpha }));   // (guests get served cups too)
       // the beach ball's raised arms (concepts/cinema-mods/preshow/beach-ball.js): a 6 px arm with a 1 px outline, its ✋
@@ -1049,7 +1064,14 @@
       }
       // a phone in the hand (.phone.on with its Blender tile: 29 x 29 at -12, -12 from the 1 px border box)
       const ph = w.phone && sprPhone(w.phone);
-      if (ph?.on) {
+      const concert = w.crowdCue?.kind === 'phones' && performance.now() >= w.crowdCue.start;
+      if (concert && !w.checkPhone) {
+        const clock = (performance.now()-w.crowdCue.start)/1000;
+        const sway = reducedMotion.matches ? 0 : Math.sin(clock*2.8)*9;
+        const light = glTile('phone',0,1,[sway-16,-53,29,29],toStage,
+          {z:g.zi,alpha:w.alpha*Math.max(0,Math.min(1,clock*2,(9-clock)*2))});
+        if (light) out.push(light);
+      } else if (ph?.on) {
         const { px, py } = ph;
         const t = !w.checkPhone && Number.isFinite(px + py) && glTile('phone', 0, 1, [px + 1 - 12, py + 1 - 12, 29, 29], toStage, { z: g.zi, alpha: w.alpha });
         if (t) out.push(t);
@@ -1063,7 +1085,7 @@
       // Held tiles stand in front of the chest. Keep the floor contact at
       // the feet and leave the guard rail in front when the cast is behind it.
       for (const sprite of out) {
-        sprite.anchor = anchor;
+        sprite.anchor = anchor; sprite.digActor=!!w.digActor; sprite.actorKey=w.key;
         if (featured && sprite.kind !== 1) {
           sprite.foreground = true;
           sprite.bright = Math.max(sprite.bright || 0, 1.14);
@@ -1383,10 +1405,10 @@
   const GOLD_X = { WEOW: 'tint', glorp: 'tint' };
   // Purple Cabge (owner, 11 Nov 2026), as in the lobby: DGG's purple cabbage (x 42 of the Cabge sheet), 1 in 20.
   const PURPLE_X = { Cabge: 'tint' };   // (was x 42 of the old 84x30 sheet; Cabge is one 36x30 picture since Dec 2026)
-  function gild(w) {
+  function gild(w, forceGold = false) {
     if (w.jan || w.crew || w.usher) return;
     const r = w.goldRoll ?? 1;
-    const k = GOLD_X[w.emName] != null && r < GOLD_P ? 'gold' : PURPLE_X[w.emName] != null && r < GOLD_P ? 'purple' : null;
+    const k = GOLD_X[w.emName] != null && (forceGold || r < GOLD_P) ? 'gold' : PURPLE_X[w.emName] != null && r < GOLD_P ? 'purple' : null;
     if (!k) return;
     w.gold = true;
     w.rare = k;
@@ -1417,6 +1439,7 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  let fastFill = false;
   function makeWalker(m) {
     if (GOLD_TEST && SB.hashHue(m.nick) % 5 === 0) m = { ...m, emote: { cabge: 'Cabge', glorp: 'glorp' }[q.get('goldtest')] || 'WEOW' };
     const key = m.nick.toLowerCase();
@@ -1430,7 +1453,9 @@
     em.style.left = `${-parseFloat(em.style.width) / 2}px`;
     bod.append(em);
     // most bring something from the snack bar (owner: most should have popcorn); some check their phone once seated
-    const item = rr() < 0.85 ? itemEl(rr() < 0.2 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn') : null;
+    const randomItem = rr() < 0.85 ? (rr() < 0.2 ? (XMAS && ITEMS?.cocoa ? 'cocoa' : 'soda') : 'popcorn') : null;
+    const carried = m.carried === undefined ? randomItem : m.carried;
+    const item = carried ? itemEl(carried) : null;
     if (item) bod.append(item);
     const phone = rr() < PHONE_SHARE ? bod.appendChild(h('div', 'phone')) : null;
     const goldRoll = rr();   // golden WEOW (drawn last, so the picks above stay what they were)
@@ -1458,8 +1483,14 @@
   function chooseSeat(m) {
     const front = (s) => s.row === rows[0];
     const yee = YEE_EMOTES.has(m.emote);
-    let free = seats.filter((s) => !s.taken && front(s) === yee);
-    if (!free.length && yee) free = seats.filter((s) => !s.taken);   // front row ONLY for Yee (owner 8 Nov)
+    const reserved = new Set(arrivals.map(a => a.seat));
+    for (const w of walkers.values()) {
+      const target = w.pendingSeat || w.fallbackSeat;
+      if (target && !w.out) reserved.add(seatId(target));
+    }
+    const open = seats.filter(s => !s.taken && !reserved.has(seatId(s)));
+    let free = open.filter(s => front(s) === yee);
+    if (!free.length && yee) free = open;   // front row ONLY for Yee (owner 8 Nov)
     if (!free.length) return null;
     const text = (m.text || '').toLowerCase();
     for (const w of walkers.values()) {
@@ -1487,13 +1518,14 @@
   // ?corridor=0: arrivals appear at the door as before.
   let CORRIDOR = [];
   function enterVia(w, path) {
+    w.walkingIn = true;
     const pre = CORRIDOR.map((x) => [...x]);
     w.path = [...pre, ...path];
     w.seg = 0;
     w.t = 0;
     w.pos = [...w.path[0]];
     if (pre.length) w.doorAt = pre.length;
-    else if (door) { playDoor(); w.wait = DOOR_WAIT; }
+    else if (door) waitForEntrance(w);
   }
   function routeTo(seat) {
     const pts = L.walk_route.rear_portal_to_cross_aisle.map((p) => [...p]);
@@ -1520,26 +1552,42 @@
   function spawn(m) {
     // (first: a full house asks this for everyone waiting, up to 270 people, on every frame)
     if (m.room && !m.seat) return false;
-    if (walkers.has(m.nick.toLowerCase())) return false;   // their old self is still walking out
-    if (guests() >= seats.length) return false;
+    const existing = walkers.get(m.nick.toLowerCase());
+    if (existing) {
+      if (goingAway(existing) || isSpecialActor(existing)) return false;
+      if (!m.room || sameVisit(existing, m)) return true;
+      if (existing.sitting && m.seat && existing.seat === seatById(m.seat)) { existing.visitSeed = m.seed; existing.roomSeat = m.seat; return true; }   // still in that very seat
+      removeWalker(existing);
+    }
+    if ((!m.room || !m.seat) && guests() >= seats.length) return false;
     const portal = CORRIDOR[0] || L.walk_route.rear_portal_to_cross_aisle[0];
     for (const w of walkers.values()) {
       if (w.passStage !== 'outside' && !w.sitting && Math.hypot(w.pos[0] - portal[0], w.pos[1] - portal[1], (w.pos[2] - portal[2]) / 60) < WALK_GAP) return false;
     }
     // shared room: the server picked the seat (waiting outside until it has one); a seat already taken here (this
     // screen drifted) falls back to the page's own choice
-    let seat;
+    let assigned;
     if (m.room) {
-      if (!m.seat) return false;
-      seat = seatById(m.seat);
-      if (seat?.taken) for (const w of walkers.values()) if (w.seat === seat && goingAway(w)) return false;   // free once its last guest is out
-      if (!seat || seat.taken) seat = chooseSeat(m);
-    } else seat = chooseSeat(m);
+      assigned = seatById(m.seat);
+      if (assigned?.taken) {
+        const holder = [...walkers.values()].find(w => w.seat === assigned);
+        // A guest on their way out still owns the seat. Let them clear it before the new visit comes in.
+        if (holder && goingAway(holder)) return false;
+        if (holder?.pendingSeat && !holder.pendingSeat.taken) return false;
+        if (holder?.labExtra) {   // (MovieCritic too: the seat belongs to whoever the room gives it to)
+          if (isSpecialActor(holder)) return false;
+          removeWalker(holder);
+        }
+      }
+    }
+    const seat = assigned && !assigned.taken ? assigned : chooseSeat(m);
     if (!seat) return false;   // full house: retain the head of the FIFO outside the portal
     seat.taken = true;
     const w = makeWalker(m);
     w.late = HALL_ON && dark();   // A15: someone who comes in during the film ducks to their seat
     w.seat = seat;
+    w.roomSeat = m.room ? m.seat : null;
+    if (assigned && assigned !== seat) w.fallbackSeat = assigned;
     // down the corridor; the entrance door opens for them and they wait outside until it's open
     enterVia(w, routeTo(seat));
     pendingSpeech(w, m.tokens);
@@ -1551,20 +1599,27 @@
     return true;
   }
   const seatById = (id) => seats.find((s) => `${s.row.name}:${s.block}:${s.u}` === id) || null;
+  const sameVisit = (w, m) => !w.labExtra && !w.jan && !w.usher && !w.departing && w.visitSeed === m.seed;
 
   // on the way out for good (not a popcorn run, not a re-entry pass)
   // (pendingOut: the room has let them go, they get up once they are back in their seat; stepDuty)
   const goingAway = (w) => !w.jan && !w.usher && (!!w.pendingOut || (!w.passStage && (w.out || w.exiting)));
   const dropArrival = (key) => { for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1); };
   function queueArrival(m) {
-    const key = m.nick.toLowerCase(), queued = arrivals.find((a) => a.nick.toLowerCase() === key), now = performance.now();
+    const key = m.nick.toLowerCase();
+    let queued = arrivals.find(a => memberMatches(a, key));
+    if (queued && m.room && queued.seed !== m.seed) {
+      arrivals.splice(arrivals.indexOf(queued), 1);
+      queued = null;
+    }
+    const now = performance.now();
     if (!queued) {
       // a full queue makes room by dropping whoever has been quiet longest (it used to refuse every new nick, so a
       // long night locked the queue to its first 270 chatters; QA 05 Nov)
       if (arrivals.length >= MAX_QUEUE) arrivals.splice(arrivals.reduce((o, x, i) => (x.at < arrivals[o].at ? i : o), 0), 1);
       m.at = now;
       arrivals.push(m);
-    } else { if (m.tokens.length) queued.more = m.tokens; queued.color = m.color; queued.rainbow = m.rainbow; queued.at = now; if (m.seat) queued.seat = m.seat; }
+    } else { if (m.tokens.length) queued.more = m.tokens; queued.color = m.color; queued.rainbow = m.rainbow; queued.at = now; if (m.room) Object.assign(queued, { seat: m.seat, steppedOut: m.steppedOut }); }
   }
   function onMessage(m) {
     const fresh = !!m.room && !m.again;   // the room just let them in
@@ -1575,11 +1630,14 @@
     if (m.emote === 'MOPPING') { onModMessage({ ...m, nick, features: ['moderator'] }); return; }
     m = { nick, emote: m.emote || Cinema.defaultEmote(nick), text: String(m.text || '').slice(0, 512),
       tokens: shortTokens(m.tokens), color: m.color, rainbow: !!m.rainbow,
-      room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
+      carried: m.carried, room: !!m.room, seat: m.seat ?? null, steppedOut: m.steppedOut === true, seed: m.seed, follow: !!m.follow };
     const key = nick.toLowerCase();
-    if (walkers.get(key)?.departing && m.room) removeWalker(walkers.get(key));
-    const w = walkers.get(key);
-    if (!w) { queueArrival(m); return; }
+    rememberSnapshotWalk(key, m);
+    let w = walkers.get(key);
+    const replacement = m.room && w && !sameVisit(w, m);
+    // (during "Everyone leaves" their old self walks out in its turn; the new visit waits outside)
+    if (replacement && !goingAway(w) && !isSpecialActor(w) && !(houseOut && w.seat)) { removeWalker(w); w = null; }
+    if (!w || replacement) { queueArrival(m); return; }
     // still walking out here, but they talked and the room let them in again: they wait outside until their old self is
     // gone (they had a seat in the room and nobody saw them; 22 Dec 2026)
     // (during "Everyone leaves" anyone still in their seat goes too)
@@ -1593,15 +1651,20 @@
     else pendingSpeech(w, m.tokens);
   }
 
-  function removeWalker(w) {
+  function removeWalker(w, eventOutcome = false) {
+    if (walkers.get(w.key) !== w) return;
+    if (!eventOutcome) stopForRemovedActor(w);
+    if (walkers.get(w.key) !== w) return;
     w.passCard?.remove();
     if (director.follow?.w === w) endFollow();
     dropBubble(w);
     w.el.remove();
     w.nm.remove();
-    if (w.seat) w.seat.taken = false;
+    if (w.seat) w.seat.taken = [...walkers.values()].some((o) => o !== w && o.seat === w.seat);   // (somebody else may sit there, or be on their way to it)
     walkers.delete(w.key);
     glPhase.delete(w.key);
+    reeduLetGo(w.reeduOpen || w.pendingReeduMove || w.pendingReeducation?.plan);
+    w.reeduOpen = w.pendingReeduMove = w.pendingReeducation = null;
     if (w.jan) jannies.delete(w.key);
     // a janny removed on its way to escort someone (purged, panel): they leave alone instead of waiting in their seat
     // for good (onPurge ignores anyone already on the way out; QA 05 Nov)
@@ -1680,8 +1743,9 @@
   }
   // from the cross-aisle down row B's aisle to the front floor, then along it to a free spot, and mop it
   function janNext(j) {
-    if (j.leaving) return;
+    if (j.labCast || j.leaving) return;
     if (j.queued) { const next = j.queued; j.queued = null; next(j); return; }   // called in to escort someone out
+    if (j.mopUntil && optionalMovesPaused()) return;
     const duty = dutyActive();
     if (j.auto && !j.spoke && !duty) { janLeave(j); return; }   // a duty mod who never spoke goes when the duty ends
     if (!duty && performance.now() - j.lastMsg > JAN_IDLE) { janLeave(j); return; }
@@ -1720,6 +1784,15 @@
   SB.on('msg', noteMod);
   SB.on('join', noteMod);
   const shotsOn = () => !!window.DD_SHOTS?.active();
+  const optionalMovesPaused = () => !!window.worldHall?.agents?.active;
+  let specialActors = null;
+  function isSpecialActor(w) {
+    if (!w || !window.worldHall?.agents?.castLocked) return false;
+    return !!(w.labCast || w.kissCast || w.digActor || w.tunnelCast || specialActors?.has(w));
+  }
+  function stopForRemovedActor(w) {
+    if (isSpecialActor(w)) window.worldHall.agents.stop();
+  }
   function dutyActive() {
     return JAN_DUTY && !!L && !!screenPoly && (dark() || director.screenAt > 0 || shotsOn());
   }
@@ -1866,16 +1939,25 @@
   }
   let dutyWas = false, dutyCheck = 0, areaWas = '';
   function stepDuty(now) {
-    if (now < dutyCheck) return;
+    if (now < dutyCheck || optionalMovesPaused()) return;
     dutyCheck = now + 1000;
-    // a "Yee to the front" move that came while they were walking or on a snack run: now that they sit, they go
+    // Retry room seat changes when the guest and the destination are both available.
     for (const w of walkers.values()) {
       if (!w.sitting || hall.snacker === w) continue;
       if (w.pendingOut && !w.out) { w.outWhy = w.pendingOut; goingOut(w, w.pendingOut === 'home' ? '💤 heading home' : '🔦 kicked'); standUp(w); continue; }
-      const s = w.pendingSeat;
-      if (!s || (s.taken && [...walkers.values()].some((o) => o !== w && o.seat === s && goingAway(o)))) continue;   // free in a moment
-      w.pendingSeat = null;
-      if (s !== w.seat && !s.taken) moveSeat(w, s);
+      if (w.pendingReeducation) {
+        const { target, plan } = w.pendingReeducation;
+        w.pendingReeducation = null;
+        reeducate(w.key, target, plan);
+      }
+      if (w.pendingReeduMove && w.sitting && !w.out && !w.leaving) {
+        const plan = w.pendingReeduMove;
+        w.pendingReeduMove = null;
+        reeduMove(w, plan);
+      }
+      const s = w.pendingSeat || w.fallbackSeat;
+      if (!s || w.passStage || w.reeducating || isSpecialActor(w)) continue;
+      if (s === w.seat || moveSeat(w, s)) w.pendingSeat = w.fallbackSeat = null;
     }
     const on = dutyActive(), area = janArea();
     if (area !== areaWas) {   // the area changed (the panel, or auto following the show): mopping jannies move now
@@ -1939,6 +2021,277 @@
     [/^(Clap|Klappa|IMPRESSED)$/, 'clap'],
     [/^(monkaS|nathanOOO|OOOO|SWEATSTINY|Concerned)$/, 'shock']];
   let reactAt = 0;
+  let reaction = null;
+  const beingKicked = (w) => [...walkers.values()].some((o) => o.reeduOpen?.kick?.toLowerCase() === w.key);   // a Reeducate's victim, until they are out
+  function availableGuest(w, includeSleepers = false) {
+    return w.sitting && w.seat && (includeSleepers || !w.dozing) && !w.out && !w.jan && !w.usher && !w.crew &&
+      !w.leaving && !w.reeducating && !w.checkPhone && w !== hall.snacker && !w.passWanted && !w.passStage &&
+      !w.pendingSeat && !w.fallbackSeat && !w.pendingReeducation && !w.pendingReeduMove && !w.reeduOpen && !beingKicked(w);
+  }
+  function availableAudience(includeSleepers = false) {
+    return [...walkers.values()].filter(w => availableGuest(w, includeSleepers));
+  }
+  function seatedFeatureGuests(){
+    return availableAudience(true).filter(w=>w.seat.taken && w.seen!==false);
+  }
+  // Dune can wake a seated guest. Staff require an explicit choice and
+  // keep their floor position and normal work route while the event runs.
+  function dunePlayers(){
+    const seats=seatedFeatureGuests();
+    const staff=[...jannies.values()].filter(j=>freeJanny(j) && j.mopUntil);
+    return [...seats,...staff];
+  }
+  function audiencePair(pool,first,second){
+    const pair=[first,second].map(n=>n?pool.find(w=>w.nick===n):null);
+    if((first&&!pair[0]) || (second&&!pair[1]) || (first&&first===second))return [];
+    for(let i=0;i<2;i++){
+      if(pair[i])continue;
+      const guests=pool.filter(w=>!w.jan&&!pair.includes(w));
+      if(!guests.length)return [];
+      pair[i]=guests[Math.floor(Math.random()*guests.length)];
+    }
+    return pair;
+  }
+  // Screen left is the higher u coordinate when filming from the stage.
+  function kissSeats(){
+    const cast=new Map(availableAudience().filter(w=>!w.labExtra).map(w=>[w.seat,w]));
+    const ordered=seats.slice().sort((a,b)=>a.v-b.v||b.u-a.u);
+    let row,num=0;
+    return ordered.flatMap((s,i)=>{
+      if(row!==s.row){row=s.row;num=0}
+      const label=s.row.name+(++num), w=cast.get(s);
+      if(!w)return [];
+      const next=n=>n?.row===row&&n.block===s.block&&Math.abs(s.u-n.u)<1.05 ? cast.get(n)?.nick||'' : '';
+      const left=next(ordered[i-1]),right=next(ordered[i+1]);
+      return left||right?[{label,nick:w.nick,left,right}]:[];
+    })
+  }
+  function startKiss(c){
+    if(!agentReady())return;
+    const choices=kissSeats();
+    if(c.random){
+      const edges=choices.filter(o=>o.right);
+      if(!edges.length)return;
+      const chosen=edges[Math.floor(Math.random()*edges.length)];
+      c={...c,nick:chosen.nick,seat:chosen.label,side:'right',partner:chosen.right}
+    }
+    const actor=choices.find(o=>o.nick===c.nick&&o.label===c.seat);
+    if(!actor||!['left','right'].includes(c.side)||!actor[c.side]||actor[c.side]!==c.partner)return;
+    const chosen=c.side==='left'?[c.partner,c.nick]:[c.nick,c.partner];
+    const used=new Set(chosen), pairs=[];
+    // Pair in seat order before shuffling so four contiguous guests always make two pairs.
+    const pool=[];
+    for(const o of choices){
+      if(!o.right||used.has(o.nick)||used.has(o.right))continue;
+      pool.push([o.nick,o.right]);used.add(o.nick);used.add(o.right)
+    }
+    while(pool.length&&pairs.length<2)pairs.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    const cast=pairs.concat([chosen]).map(pair=>pair.map(nick=>{
+      const w=walkers.get(nick.toLowerCase());
+      return {nick,w,seat:w.seat,width:w.emW*SIT_SCALE/60,height:w.emH*SIT_SCALE}
+    }));
+    const valid=()=>agentReady()&&cast.flat().every(({w,seat})=>walkers.get(w.key)===w&&w.seat===seat&&availableGuest(w));
+    if (window.worldHall.agents?.run(true,null,valid,false,false,null,{cast,sound:c.sound!==false,music:!!c.music})) {
+      specialActors = new Set(cast.flat().map(({ w }) => w));
+    }
+  }
+  const cataclysmActive = () => {
+    const clock = quakeParent()?.__quake;
+    return !!clock?.now?.() || quakeHall.on || (!clock && !!quakeHall.pending);
+  };
+  const quakeShaking = () => { const m = quakeParent()?.__quake?.now?.(); return !!m && m.t < 96; };
+  const agentReady = feature => !window.worldHall.onAir() && !cataclysmActive() && !held && !show.discussion && !shotsActive && !houseOut &&
+    (show.phase==='seating' || (feature==='heist' && show.phase==='dim')) && !shotsOn() &&
+    !preshowEvents?.status().event && !(reaction && performance.now()<reaction.end);
+  const tunnelReady = () => !!L && !!door && !window.worldHall.onAir() && agentReady() && !shotsActive && !show.discussion;
+  function tunnelPlayers() {
+    const names = new Map((parent.TunnelCast || []).map(name => [name.toLowerCase(), name]));
+    if (!names.size) return [];
+    return availableAudience(true).flatMap(w => {
+      const emote = names.get((w.kernelFace || w.emName)?.toLowerCase());
+      return emote && w.seat.taken && w.seen !== false && !w.passWanted && !w.passStage &&
+        !w.pendingSeat && !w.kissCast && !w.tunnelCast ? [{ w, emote }] : [];
+    });
+  }
+  const TUNNEL_STAND_WAIT = .4;
+  const TUNNEL_CLOSED_HOLD = .32;
+  function tunnelWalkTime(path) {
+    let seconds = 0;
+    for (let i = 1; i < path.length; i++) {
+      const [u, v, h] = path[i];
+      const [a, b, z] = path[i - 1];
+      const speed = Math.abs(h - z) > .5 ? STAIR_SPEED : SPEED;
+      seconds += Math.hypot(u - a, v - b, (h - z) / 60) / speed;
+    }
+    return seconds;
+  }
+  function tunnelPace(path) {
+    return clamp(tunnelWalkTime(path) / 8, 1.65, 3.6);
+  }
+  function stepTunnelDeparture(dt) {
+    const departure = tunnelShot?.departure;
+    if (!departure) return;
+    // Let the current opening finish after the guest clears the swing. Anyone who
+    // reaches the threshold during that beat waits there for the next opening.
+    if (tunnelShot.w.seg < departure.clearAt) return;
+    departure.closing = true;
+    if (doorShot || !departure.arrived) return;
+    departure.shutFor += dt;
+    if (departure.shutFor >= TUNNEL_CLOSED_HOLD) {
+      tunnelShot.departure = null;
+      departure.atDoor();
+    }
+  }
+  function startTunnel(c, api) {
+    if (!tunnelReady()) return;
+    const first = String(c.first || '').trim().toLowerCase();
+    const wantedEmote = String(c.emote || '').trim().toLowerCase();
+    const choices = tunnelPlayers().filter(({ w, emote }) => (!first || w.key === first) &&
+      (!wantedEmote || emote.toLowerCase() === wantedEmote));
+    const chosen = choices[Math.floor(Math.random() * choices.length)];
+    if (!chosen) return;
+    const { w, emote } = chosen;
+    const seat = w.seat;
+    const present = () => walkers.get(w.key) === w && w.seat === seat && seat.taken && !w.out;
+    const valid = () => tunnelReady() && present() && tunnelPlayers().some(player => player.w === w && player.emote === emote);
+    const route = routeTo(seat);
+    const doorway = route.find(p => p[1] > DOOR_V && p[0] < 2.9) || route[0];
+    const inside = [...CORRIDOR].reverse().find(p => p[1] > doorway[1] + .35) ||
+      [doorway[0], doorway[1] + 1, doorway[2]];
+    const out = route.slice().reverse().concat([inside]);
+    const outboundPace = tunnelPace(out);
+    const doorStop = doorIndex(out);
+    const toDoor = tunnelWalkTime(doorStop == null ? out : out.slice(0, doorStop + 1)) / outboundPace;
+    const throughDoor = doorStop == null ? 0 : Math.max(
+      DOOR_WAIT + tunnelWalkTime(out.slice(doorStop)) / outboundPace, door.frames / door.fps);
+    // The leaves swing while the guest walks through. Estimate the unused
+    // portion of each movement frame at the route's waypoints.
+    const walkSeconds = TUNNEL_STAND_WAIT + toDoor + throughDoor +
+      TUNNEL_CLOSED_HOLD + (out.length + 2) / 60;
+    const shot = { w };
+    api.run(true, null, valid, false, false, null, null, {
+      id: 'tunnel', cast: [w], emote, walkSeconds,
+      music: c.music !== false,
+      track: c.track === 'destabilization' ? 'destabilization' : 'time',
+      depart(atDoor, kernel) {
+        if (!valid()) return false;
+        const { x, y, z, vx, vy, vz } = cam;
+        const { pace, wait, late, path, seg, t, doorAt, onArrive, phase, walkingIn, dozing, dozingSince, lastMsg } = w;
+        const departure = { atDoor, clearAt: out.indexOf(doorway), closing: false, arrived: false, shutFor: 0 };
+        Object.assign(shot, { inside, route, kernel, camera: { x, y, z, vx, vy, vz },
+          departure,
+          pose: { pace, wait, late, path, seg, t, doorAt, onArrive, phase, walkingIn }, dozing, dozingSince, lastMsg });
+        tunnelShot = shot;
+        // Use the outbound lane so arrivals continue through the same door.
+        Object.assign(w, { tunnelCast: true, sitting: false, leaving: true, late: false,
+          pace: outboundPace, wait: TUNNEL_STAND_WAIT, pos: [...out[0]] });
+        w.el.classList.remove('sit');
+        doze(w, false);
+        rowLight(w);
+        placeItem(w);
+        go(w, out, () => { departure.arrived = true; });
+        return true;
+      },
+      hide() {
+        if (tunnelShot !== shot || !present()) return false;
+        w.tunnelHidden = true;
+        w.seen = w.nameWant = false;
+        w.el.hidden = w.nm.hidden = true;
+        dropBubble(w);
+        return true;
+      },
+      returnGuest(done) {
+        if (tunnelShot !== shot || !present()) return false;
+        delete w.tunnelHidden;
+        w.el.hidden = w.nm.hidden = false;
+        Object.assign(w, { leaving: false, wait: .05, pace: 1.65 });
+        const back = [[...shot.inside], ...shot.route];
+        Object.assign(shot, { returnAt: performance.now(), returnPace: tunnelPace(back), done });
+        go(w, back, null);
+        playDoor();
+        return true;
+      },
+      restore(completed) {
+        if (tunnelShot !== shot) return;
+        tunnelShot = null;
+        delete w.tunnelCast;
+        delete w.tunnelHidden;
+        if (walkers.get(w.key) === w && w.seat === seat && !w.out) {
+          Object.assign(w, shot.pose, { leaving: false, seen: true, alpha: 1, inCorr: false, sitting: true,
+            pos: [seat.u, seat.v + SIT_DV, seat.z + SIT_Z] });
+          w.el.classList.add('sit');
+          w.el.hidden = w.nm.hidden = false;
+          if (!completed && shot.dozing && w.lastMsg === shot.lastMsg) {
+            doze(w, true);
+            w.dozingSince = shot.dozingSince;
+          }
+          rowLight(w);
+          placeItem(w);
+          SB.faceEmote(w.em, w.emName, 1);
+        }
+        Object.assign(cam, shot.camera);
+        breathZoom = cam.z;
+        publishCamera();
+      }
+    });
+  }
+  function reactionStatus() {
+    if(window.worldHall.agents?.status().active)return {ready:false,note:'Special event playing'};
+    const guests = availableAudience();
+    const busy = reaction && performance.now() < reaction.end;
+    const reason = busy ? reaction.label : cataclysmActive() ? 'Cataclysm or repair in progress' : houseOut ? 'Audience leaving' :
+      shotsOn() || preshowEvents?.status().event ? 'Wait for the current event or transition' :
+      !guests.length ? 'Waiting for awake, seated guests' : '';
+    return {ready:!reason,note:reason || guests.length+' available · Wrong row returns to the original seat'};
+  }
+  function startReaction(kind) {
+    const labels = {wave:'Audience wave',phones:'Phone lights',ovation:'Standing ovation',lost:'Wrong row'};
+    if (!Object.hasOwn(labels,kind) || !reactionStatus().ready) return;
+    const guests = availableAudience();
+    const start = performance.now();
+    reaction = {kind,label:labels[kind],start,end:start+(kind==='phones'?10500:kind==='lost'?14000:6500)};
+    if (kind === 'lost') {
+      const w = guests[Math.floor(Math.random()*guests.length)];
+      const seat = w.seat;
+      const other = rows[rows.indexOf(seat.row)+1] || rows[rows.indexOf(seat.row)-1];
+      if (!other) { reaction=null; return; }
+      const wrong = {...seat,row:other,z:other.z,v:other.v};
+      const home = routeTo(seat), detour = routeTo(wrong);
+      const out = home.slice(-2).reverse();
+      const path = [...out, ...detour.slice(-2), ...detour.slice(-2).reverse().slice(1), ...home.slice(-2)];
+      w.sitting=false;
+      w.el.classList.remove('sit');
+      rowLight(w);
+      w.pos=[...path[0]];
+      w.wrongTurn=3;
+      go(w,path,null);
+      floatAt(w,'Is this my row?', '#ffe2a8',32);
+      return;
+    }
+    for (const w of guests) {
+      const delay = kind==='wave' ? w.seat.u*190 : Math.random()*700;
+      w.crowdCue={kind,start:start+delay,marked:false};
+    }
+  }
+  function reactionLift(w) {
+    const cue=w.crowdCue;
+    if(!cue)return 0;
+    const t=(performance.now()-cue.start)/1000;
+    if(t<0)return 0;
+    const length=cue.kind==='wave'?1.35:cue.kind==='phones'?9:5;
+    if(t>=length || !w.sitting || w.dozing || w.out || w.leaving || w.reeducating || w.checkPhone){
+      w.crowdCue=null;
+      return 0;
+    }
+    if(cue.kind==='phones')return 0;
+    if(!cue.marked && cue.kind==='ovation'){
+      cue.marked=true;
+      if(Math.random()<.24)floatAt(w,'👏','#ffe2a8',30);
+    }
+    const rise=cue.kind==='wave'?Math.sin(Math.PI*t/length):Math.min(1,t*3,(length-t)*3);
+    return K*rise*(reducedMotion.matches?5:cue.kind==='wave'?25:18+3*Math.sin(t*11));
+  }
+
   function crowdReact(kind) {
     const now = performance.now();
     if (!REACT_ON || now - reactAt < 4000) return;
@@ -2180,7 +2533,8 @@
     return [...pre, ...aisleTo(row, t.seat.block, u)];
   }
   // (on screen duty they stay at the screen: the usher shushes instead; a mod's ban escort still takes them)
-  const freeJanny = (j) => !j.leaving && !j.task && !j.queued && !j.pushing && j.spot != null && j.seen && !dutyActive();
+  const freeJanny = (j, eventActor = false) => (eventActor || !j.labCast) && !j.leaving && !j.task && !j.queued && !j.pushing &&
+    j.spot != null && j.seen && !dutyActive();
   function nearestJanny(t) {
     let best = null, bd = Infinity;
     for (const j of jannies.values()) {
@@ -2201,6 +2555,7 @@
   function doze(w, on) {
     if (!!w.dozing === on) return;
     w.dozing = on;
+    w.dozingSince = on ? Date.now() : 0;
     SB.sleepEmote(w.em, w.emName, on);   // eyes closed, emote animation stopped (owner, 15 Nov 2026)
     if (on) {
       if (w.phone) { w.phone.classList.remove('on'); w.texting = false; }
@@ -2238,6 +2593,7 @@
   }
   // the nearest free janny walks over; with none on duty the usher does it after the current round
   function requestShush(t) {
+    if (optionalMovesPaused()) return;
     if (t.shushBy && walkers.get(t.shushBy.key) === t.shushBy) return;
     t.shushBy = null;
     const j = nearestJanny(t);
@@ -2281,10 +2637,12 @@
     const key = String(nick).trim().toLowerCase();
     const info = modActs.get(key);
     modActs.delete(key);
+    forgetSnapshotMember(key);
+    for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1);
+    stopForRemovedActor(walkers.get(key));
     const w = walkers.get(key);
     if (w?.out) { for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1); return; }
     if (!L || !w || !w.sitting || w.jan || w.usher) { removeNick(key); return; }
-    for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key) arrivals.splice(i, 1);
     escort(w, info);
   }
   function escort(t, info) {
@@ -2319,6 +2677,8 @@
   }
   // the chatter gets up and walks out; s follows them through the entrance, comes back in, then done(s)
   function leadOut(s, t, done) {
+    if (walkers.get(s.key) !== s) return;
+    if (walkers.get(t.key) !== t || !t.sitting || !t.out) { done(s); return; }
     const exit = standUp(t);
     // behind the chatter in the walker order, so it waits for them instead of walking through them
     walkers.delete(s.key);
@@ -2326,8 +2686,8 @@
     const closer = Math.abs(s.pos[0] - exit[1][0]) < Math.abs(exit[0][0] - exit[1][0]);   // already on the aisle side
     go(s, [[...s.pos], ...(closer ? exit.slice(1) : exit)], (z) => {
       z.spot = null;
-      if (door) { playDoor(); z.wait = DOOR_WAIT; }
       go(z, L.walk_route.rear_portal_to_cross_aisle.map((p) => [...p]), done);
+      if (door) waitForEntrance(z);
     });
   }
   // stops whatever they're doing to be led out (bans, mutes, the usher's kicks)
@@ -2391,7 +2751,7 @@
 
   function waitOutside(w) {
     if (houseOut) { removeWalker(w); return; }
-    if (!w.passWanted) { returnFromPass(w); return; }
+    if (!w.passWanted && !optionalMovesPaused()) { returnFromPass(w); return; }
     w.passStage = 'outside';
     w.leaving = true;
     w.sitting = w.seen = w.nameWant = false;
@@ -2409,7 +2769,8 @@
   }
 
   function stepOut(w) {
-    if (!w.sitting || w.out || w.leaving || w.reeducating || w.pendingSeat || hall.snacker === w || houseOut) return;
+    if (optionalMovesPaused() || !w.sitting || w.out || w.leaving || w.reeducating || w.pendingSeat ||
+        w.pendingReeducation || w.pendingReeduMove || w.reeduOpen || hall.snacker === w || houseOut) return;
     w.passStage = 'leaving';
     if (director.follow?.w === w && director.follow.manual) director.follow.endAt = 0;
     w.leaving = true;
@@ -2425,6 +2786,7 @@
 
   function applyPass(w, away) {
     w.passWanted = away;
+    if (optionalMovesPaused()) return;
     if (!away && w.passStage === 'outside') returnFromPass(w);
     else if (away && !w.passStage) stepOut(w);
   }
@@ -2447,8 +2809,15 @@
 
   // Someone seated moves to another seat (the panel's "Yee to the front", owner 11 Nov 2026; the room picks the seat):
   // up, down the stair aisle to the cross-aisle, along to the new row and in. They sit down on arrival like anyone.
+  // MovieCritic is only on this screen: his seat belongs to whoever the room gives it to
+  function clearExtra(seat) {
+    const extra = seat?.taken && [...walkers.values()].find((o) => o.seat === seat && o.labExtra);
+    if (extra && !isSpecialActor(extra)) removeWalker(extra);
+  }
   function moveSeat(t, seat) {
-    if (!t.sitting || !t.seat || !seat || seat.taken || t.leaving || t.out || hall.snacker === t) return false;
+    if (!t.labExtra) clearExtra(seat);
+    if (optionalMovesPaused() || !t.sitting || !t.seat || !seat || seat.taken ||
+        t.leaving || t.out || t.reeducating || hall.snacker === t) return false;
     const old = t.seat, n0 = L.walk_route.rear_portal_to_cross_aisle.length;
     if (t.dozing) doze(t, false);
     old.taken = false;
@@ -2464,6 +2833,16 @@
     go(t, [...out.slice(0, out.length - n0 + 1), ...back.slice(n0)], null);
     t.nameT = 4;
     return true;
+  }
+
+  function syncRoomSeat(w, id) {
+    if (w.roomSeat === id) return;
+    w.roomSeat = id;
+    w.pendingSeat = w.fallbackSeat = null;
+    const seat = seatById(id);
+    if (seat && seat !== w.seat && !w.out && (!w.leaving || w.passStage)) {
+      if (w.passStage || w.reeducating || isSpecialActor(w) || !moveSeat(w, seat)) w.pendingSeat = seat;
+    }
   }
 
   // ---------- show over: everyone stands up and heads out ----------
@@ -2529,6 +2908,7 @@
     return w;
   }
   function snackRun(t) {
+    if (optionalMovesPaused()) return;
     const seat = t.seat;
     hall.snacker = t;
     t.sitting = false;
@@ -2579,6 +2959,7 @@
       '<path d="M-7 -14Q-6 -20 -2 -18Q0 -22 3 -18Q7 -20 7 -14Z" fill="#ffe58a" stroke="#c99a2e" stroke-width=".7"/></g>').join('') +
     '</svg>';
   function sendVendor() {
+    if (optionalMovesPaused()) return;
     const emote = SB.emotes?.names?.has('FLIPMYBURGER') ? 'FLIPMYBURGER' : Cinema.defaultEmote('roxy-clerk2');
     const w = crewWalker('vendor', emote, { pace: 0.8 });
     if (!w) return;
@@ -2640,18 +3021,20 @@
       }
     };
   }
-  function startHallEvent(kind) {
+  function startHallEvent(kind, probe = false) {
+    if (optionalMovesPaused()) return;
     if (!HALL_ON || !L || houseOut || hall.snacker || walkers.has('#vendor')) return null;
     const seated = [...walkers.values()].filter(w => w.sitting && w.seat && !w.crew && !w.jan && !w.usher && !w.out && !w.leaving);
-    if (kind === 'aisle-vendor') return show.phase === 'seating' && seated.length >= 8 && sendVendor();
+    if (kind === 'aisle-vendor') return show.phase === 'seating' && seated.length >= 8 && (probe || sendVendor());
     if (kind !== 'popcorn-run' || !dark()) return null;
     const cast = seated.filter(w => !w.dozing && !w.texting && !w.reeducating && !w.pendingSeat && director.follow?.w !== w);
     // Prefer a short walk out of a row over crossing a dozen occupied seats.
     const edge = cast.filter(w => Math.abs(w.seat.u - (w.seat.block === 'right' ? 15.15 : 3.475)) < 2.4);
     const pool = edge.length ? edge : cast;
-    return pool.length && snackRun(pool[Math.floor(Math.random() * pool.length)]);
+    return pool.length && (probe || snackRun(pool[Math.floor(Math.random() * pool.length)]));
   }
   function sendConductor(hurry) {
+    if (optionalMovesPaused()) return;
     const w = crewWalker('conductor', SB.emotes?.names?.has('DinkDonk') ? 'DinkDonk' : Cinema.defaultEmote('roxy-usher'), { cap: true, pace: hurry ? 1.7 : 1 });
     if (!w) return;
     const cross = L.walk_route.rear_portal_to_cross_aisle.at(-1);
@@ -2740,7 +3123,12 @@
       hall.snacker = null;
     }
     // A18 the conductor at the start of the film
-    if (hall.lastPhase !== null && show.phase === 'film' && hall.lastPhase !== 'film') setTimeout(() => sendConductor(false), 2500);
+    if (hall.lastPhase !== null && show.phase === 'film' && hall.lastPhase !== 'film') {
+      const generation = cleanupGeneration;
+      setTimeout(() => {
+        if (generation === cleanupGeneration && show.phase === 'film') sendConductor(false);
+      }, 2500);
+    }
     hall.lastPhase = show.phase;
     // A17 clean-up once the hall is empty
     // (only once the last crew is out: a mop still walking out kept its key, no new one came in and the clean-up never
@@ -2760,7 +3148,7 @@
   window.__hall = { snackRun, sendVendor, sendConductor, startCleanup, state: hall, crew: () => [...crewSet].map((w) => [w.key, ...w.pos, +(w.heldT || 0).toFixed(1), w.pace || 1]) };   // test hooks
 
   function stepHouseOut(now) {
-    if (!houseOut || now < nextLeaver) return;
+    if (optionalMovesPaused() || !houseOut || now < nextLeaver) return;
     const seated = [...walkers.values()].filter((w) => w.sitting && !w.out && !w.jan && !w.usher && !w.leaving);
     if (!seated.length) return;
     const w = seated[Math.floor(Math.random() * seated.length)];
@@ -2936,7 +3324,7 @@
   // someone talked in the dark: the usher breaks off its look round and goes over
   function spotlight(w) {
     const u = usher;
-    if (!u || u.leaving || !u.seen || !dark() || w.out || w.spotBy || u.spotQ) return;
+    if (optionalMovesPaused() || !u || u.leaving || !u.seen || !dark() || w.out || w.spotBy || u.spotQ) return;
     u.spotQ = w;   // next in line after a visit, shush or kick in progress
     w.spotBy = u;
     if (u.task === 'guide' || u.task === 'phone-check' || u.task === 'phone-return') return;
@@ -2955,8 +3343,8 @@
       x.spot = { w: t, until: performance.now() + 3000 };
       hold(x, 2.5, (y) => {
         // (no kick once the lights are back up or the usher is clocking off)
-        if (walkers.get(t.key) !== t || !t.sitting || t.out || !dark() || y.leaving || Math.random() >= KICK || (inRoom() && !Cinema.room.lead)) { returnFromVisit(y, there); return; }
-        tellRoom('kicked', t.nick, 'kicked');
+        if (optionalMovesPaused() || walkers.get(t.key) !== t || !t.sitting || t.out || !dark() || y.leaving || Math.random() >= KICK || (inRoom() && !Cinema.room.lead)) { returnFromVisit(y, there); return; }
+        tellRoom('kicked', t, 'kicked');
         // kicked: out through the entrance with the usher behind them
         y.task = 'kick';
         t.outWhy = 'kicked';
@@ -3237,7 +3625,10 @@
       if (MONOTONIC) now = last;
     }
 
-    preshowEvents?.step(now);
+    const agents=window.worldHall?.agents;
+    if (!agents?.active) specialActors = null;
+    if(!agents?.castLocked&&afterSpecial.length)for(const ev of afterSpecial.splice(0))applyRoomEvent(ev);
+    if (!agents?.active) preshowEvents?.step(now);
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = Math.max(last, now);  // the timer fallback can run just before an older rAF timestamp arrives
     // waiting outside (full house) only while still chatting: 10 min quiet and they go home, so whoever finally gets a
@@ -3245,14 +3636,14 @@
     if (now - lastQueueTrim > 1000) {
       lastQueueTrim = now;
       for (let i = arrivals.length - 1; i >= 0; i--) if (now - (arrivals[i].at ?? now) > QUEUE_QUIET_MS) arrivals.splice(i, 1);
-      if (LEAVE_MS && L && arrivals.length && guests() >= seats.length && now - lastLeave > 5000) {
+      if (!optionalMovesPaused() && !Cinema.room.handoff && LEAVE_MS && L && arrivals.length && guests() >= seats.length && now - lastLeave > 5000) {
         let best = null;
         for (const w of walkers.values()) {
-          if (!w.sitting || !w.dozing || w.out || w.jan || w.usher || director.follow?.w === w || now - w.lastMsg < LEAVE_MS) continue;
+          if (!w.dozing || !availableGuest(w, true) || director.follow?.w === w || now - w.lastMsg < LEAVE_MS) continue;
           if (!best || w.lastMsg < best.lastMsg) best = w;
         }
         if (best && inRoom() && !Cinema.room.lead) best = null;
-        if (best) { lastLeave = now; goingOut(best, '💤 heading home'); standUp(best); tellRoom('kicked', best.nick, 'home'); }
+        if (best) { lastLeave = now; goingOut(best, '💤 heading home'); standUp(best); tellRoom('kicked', best, 'home'); }
       }
     }
     if (L && arrivals.length && now >= nextArrival && !houseOut) {
@@ -3273,12 +3664,23 @@
     const ahead = [], aheadOut = [];
     const walkT0 = walkNow = performance.now();
     for (const w of walkers.values()) {
-      if (w.passStage === 'outside') { if (houseOut) removeWalker(w); continue; }
+      if (w.tunnelHidden) continue;
+      if (w.passStage === 'outside') {
+        if (houseOut) removeWalker(w);
+        else if (!w.passWanted && !optionalMovesPaused()) returnFromPass(w);
+        continue;
+      }
       if (w.passWanted && !w.passStage && w.sitting) stepOut(w);
       const line = w.leaving && !w.jan ? aheadOut : ahead;
       step(w, dt, w.usher ? [] : line);
       if (!w.sitting && !w.usher) line.push(w);
       if (WALKCHECK) walkCheck(w);
+    }
+    stepTunnelDeparture(dt);
+    if (tunnelShot?.done && tunnelShot.w.sitting) {
+      const done = tunnelShot.done;
+      tunnelShot.done = null;
+      done();
     }
     if (!WALKCHECK) { const ms = performance.now() - walkT0; walkT.n++; walkT.ms += ms; if (ms > walkT.max) walkT.max = ms; }
     showNames();
@@ -3372,7 +3774,9 @@
     let lift = 0;
     let tilt = 0;
     let sq = 1;
-    if (w.reeducating) {
+    if (w.jan && w.labCast) {
+      // The event draws the walk to the door. Resume this path when it ends.
+    } else if (w.reeducating) {
       // Reeducate: stands (or sits) still for the whole show
     } else if (!w.sitting) {
       const a = w.path[w.seg];
@@ -3384,6 +3788,7 @@
         next?.(w);
       } else if (!b) {
         // arrived at the legroom in front of the seat: sit down, facing the screen (up and to the right)
+        w.walkingIn = false;
         w.sitting = true;
         if (w.passStage === 'returning') {
           w.passStage = null;
@@ -3395,21 +3800,33 @@
         w.pos = [w.seat.u, w.seat.v + SIT_DV, w.seat.z + SIT_Z];
         w.nameT = 3;
         SB.faceEmote(w.em, w.emName, 1);
+      } else if (w.doorAt != null && w.seg >= w.doorAt) {
+        waitForEntrance(w);
       } else if (w.wait > 0) {
         w.wait -= dt;
       } else {
         const len = Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / 60) || 0.01;
         const climbing = Math.abs(b[2] - a[2]) > 0.5;
-        const want = dt * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1) * walkOf(w);
+        const walkRate = fastFill && w.walkingIn && !w.leaving && !w.out ? 1.35 : 1;
+        const want = dt * walkRate * (climbing ? STAIR_SPEED : SPEED) * (w.pace || 1) * walkOf(w);
         const travel = blockedAhead(w, want, ahead);
         w.heldNow = travel < want * 0.25;
         if (w.heldNow) { w.heldT = (w.heldT || 0) + dt; walkStats.held += dt; walkStats.longest = Math.max(walkStats.longest, w.heldT); } else w.heldT = 0;
         walkStats.walking += dt;
         w.t += travel / len;
-        if (w.t >= 1) { w.seg += 1; w.t = 0; w.pos = [...b]; if (w.doorAt != null && w.seg >= w.doorAt) { w.doorAt = null; if (door) { playDoor(); w.wait = DOOR_WAIT; } } if (w.late && !w.sorry && w.seg === w.path.length - 2) { w.sorry = true; floatAt(w, 'sorry... sorry...', '#cfd6e6'); } } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
+        if (w.t >= 1) {
+          w.seg += 1;
+          w.t = 0;
+          w.pos = [...b];
+          if (w.doorAt != null && w.seg >= w.doorAt) waitForEntrance(w);
+          if (w.late && !w.sorry && w.seg === w.path.length - 2) {
+            w.sorry = true;
+            floatAt(w, 'sorry... sorry...', '#cfd6e6');
+          }
+        } else w.pos = a.map((c, i) => c + (b[i] - c) * w.t);
         SB.faceEmote(w.em, w.emName, (b[0] - a[0]) - (b[1] - a[1]));   // looks the way it walks (screen x = u - v)
         // the lobby's walk: one lazy hop every ~0.8 s, waddling along in between, a little squash on landing
-        if (travel > .00001) w.phase += dt * (w.rush ? 7 : 3.9) * walkOf(w);
+        if (travel > .00001) w.phase += dt * (w.rush ? 7 : 3.9) * walkOf(w) * (w.tunnelCast ? Math.sqrt(w.pace) : 1);
         const c = (w.phase / Math.PI) % 1;
         const s = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
         lift = travel > .00001 ? s * 13 * K : 0;
@@ -3418,7 +3835,7 @@
         if (w.late) { lift *= 0.3; sq = Math.min(sq, 0.84); }   // ducking: low hops, squashed
       }
     } else {
-      if (!w.checkPhone && !w.dozing && !w.out && (WALK_REF ? performance.now() : walkNow) - w.lastMsg > w.dozeAfter) doze(w, true);
+      if (!w.labExtra && !w.labCast && !w.kissCast && !w.checkPhone && !w.dozing && !w.out && (WALK_REF ? performance.now() : walkNow) - w.lastMsg > w.dozeAfter) doze(w, true);
       if (w.phone && !w.checkPhone && !w.dozing && !w.out) {
         // the phone joke: out for a few seconds every so often (glowing in the dark), then back in the pocket
         w.phoneT -= dt;
@@ -3430,6 +3847,11 @@
         }
       }
     }
+    if (w.wrongTurn && w.seg >= w.wrongTurn) {
+      w.wrongTurn = null;
+      w.wait = 1.3;
+      floatAt(w, 'Wrong row!', '#ffe2a8', 36);
+    }
     // how long they have stood still of their own accord (not held up by someone ahead): see blockedAhead
     if (w.sitting || w.heldNow) w.stillT = 0;
     else { const p = w.pos, o = w.stillAt ||= [NaN, NaN, NaN]; w.stillT = p[0] === o[0] && p[1] === o[1] && p[2] === o[2] ? (w.stillT || 0) + dt : 0; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; }
@@ -3440,6 +3862,7 @@
       w.bounce = Math.max(0, w.bounce - dt * 2.4);
       lift = Math.sin(w.bounce * Math.PI) * 9 * K;
     }
+    lift += reactionLift(w);
     if (w.sitting && w.lookT > 0) {
       w.lookT = Math.max(0, w.lookT - dt);
       if (!w.lookT) SB.faceEmote(w.em, w.emName, 1);
@@ -3480,6 +3903,13 @@
     }
     w.aisleDip = (w.aisleDip || 0) + (dip-(w.aisleDip || 0))*Math.min(1,dt*8);
     if (w.aisleDip>.002) tilt += (w.pos[0]>lead?.pos[0]?1:-1)*10*w.aisleDip;
+    if (w.tunnelCast && tunnelShot?.returnAt) {
+      const tumble = clamp((walkNow - tunnelShot.returnAt) / 880, 0, 1);
+      if (tumble < 1) {
+        lift += Math.sin(Math.PI * tumble) * 36 * K;
+        tilt += 360 * tumble * tumble * (3 - 2 * tumble);
+      }
+    }
     w.lift = lift; w.tilt = tilt; w.sq = sq;   // (read by the screen shots' player, DD_AUD.figures)
     const [u, v, z] = w.pos;
     // in the tunnel (under the left seat block, between the rear portal and the mouth) nobody is seen:
@@ -3677,6 +4107,7 @@
   }
   const MANUAL_HOLD = clamp(Number(q.get('followhold')) || 15, 3, 120) * 1000;   // ?followhold=<s>: a hand-picked follow on a seated chatter
   function startFollow(w, manual = true) {
+    if(window.worldHall?.agents?.castLocked)return;
     if (!w || !walkers.has(w.key) || (!manual && w.passStage === 'outside')) return;
     if (preshowEvents?.playing()) { if (!manual) return; preshowEvents.interrupt(); }
     director.follow = { w, manual, since: performance.now(), lx: null, ly: null, ax: 0, ay: 0, tx: null, ty: null, endAt: 0 };
@@ -3853,8 +4284,11 @@
     ], { duration: REEDU.total - REEDU.win - 300, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
   }
   // the auditorium had no emote swap: a new emote element in the same body (size, facing, sleep and the gold look kept)
-  function reeduSetEmote(w, name) {
-    if (w.emName === name) return;
+  function reeduSetEmote(w, name, forceGold = false) {
+    if (w.emName === name) {
+      if (forceGold) gild(w, true);
+      return;
+    }
     const { w: ew, h: eh } = SB.emoteSize(name);
     const em = SB.emoteEl(name, Math.min(EH, MAXW * eh / ew));
     em.classList.add('em');
@@ -3869,7 +4303,21 @@
     if (w.dozing) SB.sleepEmote(em, name, true);
     placeItem(w);
     checkAvatar(w);
-    gild(w);
+    gild(w, forceGold);
+  }
+  function heistGold(w, portrait) {
+    delete w.kernelFace;
+    // Retain the exact golden cell for this visit.
+    if(portrait)w.heistFace='img:'+portrait;
+    if(w.emName==='glorp'&&w.rare==='gold')return;
+    w.aura?.remove();
+    w.aura=null;
+    w.el.classList.remove('purple');
+    w.nm.classList.remove('gold','purple');
+    delete w.rare;
+    delete w.gold;
+    delete w.goldSay;
+    reeduSetEmote(w,'glorp',true);
   }
   // After the show (owner, 16 Nov 2026): the new Pepe gets up from the front row (Yee only) and goes to another seat;
   // in a full hall it walks up to a seated non-Pepe, kicks them, and sits in their seat while they leave the cinema.
@@ -3880,6 +4328,23 @@
   const PEPE_LOOK = new Set([...Object.values(PEPE_OF),
     'ALO', 'CamOnIngerland', 'ChokeDank', 'COGGERS', 'COPIUM', 'DankWave', 'DinkDonk', 'FeelsBadMan', 'FeelsBirthdayMan', 'FeelsGimiMan', 'FeelsGoodMan', 'FeelsOkayMan', 'FeelsOrbMan', 'FeelsStrongMan', 'FeelsWeirdMan', 'Fishge', 'FLIPMYBURGER', 'GAMBA', 'guh', 'Hmm', 'KEK', 'Looking', 'MILKERINO', 'monkaS', 'monkaSMEGA', 'monkaVIRUS', 'nathanPEPE', 'NODDERS', 'NOPERS', 'NoThanks', 'OhBrother', 'OkaygeBusiness', 'PARDNER', 'peepoHug', 'peepoRiot', 'peepoShy', 'PEPE', 'PepeHands', 'pepeJAM', 'PepeLaugh', 'pepeMODS', 'pepeSmug', 'PepeSteer', 'pepeW', 'pepoComfy', 'PepoG', 'PepOk', 'PepoPunch', 'PepoThink', 'PepoTurkey', 'PepoTurtle', 'PepoWant', 'POGGERS', 'REE', 'Smadge', 'smolguh', 'Stare', 'Susge', 'TeddyPepe', 'widepeepoHappy']);
   const isPepeLook = (name) => !!name && (PEPE_LOOK.has(name) || /pep[eo]/i.test(name));
+  function westernCast(pool,first,second){
+    const pair=[];
+    for(const [team,pick] of [['Pepe',first],['Yee',second]]){
+      const eligible=pool.filter(w=>westernTeam(w.emName)===team);
+      const awake=eligible.filter(w=>!w.dozing);
+      const choices=awake.length?awake:eligible;
+      const guest=pick?eligible.find(w=>w.nick===pick):choices[Math.floor(Math.random()*choices.length)];
+      if(!guest)return [];
+      pair.push(guest);
+    }
+    return pair;
+  }
+  function westernTeam(name){
+    if(!name)return '';
+    if(YEE_EMOTES.has(name)||Object.hasOwn(PEPE_OF,name)||/yee/i.test(name))return 'Yee';
+    return isPepeLook(name)||/peepo/i.test(name)?'Pepe':'';
+  }
   const seatId = (x) => `${x.row.name}:${x.block}:${x.u}`;
   function reeduPlan(w) {
     if (!w.sitting || !w.seat || w.seat.row !== rows[0]) return null;
@@ -3890,19 +4355,31 @@
     const vs = [...walkers.values()].filter((v) => v !== w && v.sitting && v.seat && v.seat.row !== rows[0] && !v.out && !v.leaving
       && !v.jan && !v.usher && !v.crew && !isPepeLook(v.emName) && !v.reeducated);
     const v = vs[Math.floor(Math.random() * vs.length)];
-    return v ? { seat: seatId(v.seat), kick: v.nick } : null;
+    return v ? { seat: seatId(v.seat), kick: v.nick, kickSeed: v.visitSeed } : null;
+  }
+  // the visit the room sent away, never a later one of the same person
+  const kickedVisit = (plan, seed) => plan.kickSeed == null || seed == null || seed === plan.kickSeed;
+  function reeduVictim(plan) { const v = plan?.kick && walkers.get(plan.kick.toLowerCase()); return v && kickedVisit(plan, v.visitSeed) ? v : null; }
+  function dropKicked(plan) { const key = plan.kick.toLowerCase(); for (let i = arrivals.length - 1; i >= 0; i--) if (arrivals[i].nick.toLowerCase() === key && kickedVisit(plan, arrivals[i].seed)) arrivals.splice(i, 1); }
+  // whoever the room moved out for a Reeducate goes in any case, also when the Pepe can't come over any more
+  function reeduLetGo(plan) {
+    if (!plan?.kick) return;
+    const v = reeduVictim(plan);
+    dropKicked(plan);
+    if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
   }
   function reeduMove(w, plan) {
+    if (optionalMovesPaused() && walkers.get(w.key) === w) { w.pendingReeduMove = plan; return; }   // a show is on: afterwards
     const s = plan && seatById(plan.seat);
-    const v = plan?.kick ? walkers.get(plan.kick.toLowerCase()) : null;
-    if (plan?.kick) dropArrival(plan.kick.toLowerCase());
+    const v = reeduVictim(plan);
+    if (plan?.kick) dropKicked(plan);
     // The room has moved them both already. Whoever can't play it now (a popcorn run, still walking in) follows once
     // they sit: else the one kicked stayed here for good, in a seat the room gives to someone else.
     const later = () => {
       if (v && !v.jan && !v.usher && !goingAway(v)) v.pendingOut = 'kicked';
       if (s && walkers.get(w.key) === w && !goingAway(w) && w.seat !== s) w.pendingSeat = s;
     };
-    if (!s || !walkers.has(w.key) || !w.sitting || w.out || w.leaving || w.seat === s) { later(); return; }
+    if (!s || walkers.get(w.key) !== w || !w.sitting || w.out || w.leaving || w.seat === s) { later(); return; }
     const victim = v && v.seat === s && v.sitting && !v.out && !v.leaving ? v : null;
     if (victim) s.taken = false;   // (moveSeat wants it free; the victim keeps a copy of it to walk out from)
     if (s.taken || !moveSeat(w, s)) { if (victim) s.taken = true; later(); return; }
@@ -3910,13 +4387,16 @@
     if (director.follow) director.follow.reeduWalk = true;
     const held = () => director.follow?.w === w && director.follow.reeduWalk;
     let kicked = !victim;
+    if (victim) w.reeduOpen = plan;   // (removed on the way over: the victim leaves all the same)
     const t = setInterval(() => {
-      if (!walkers.has(w.key) || w.out || w.leaving) { clearInterval(t); return; }
+      if (walkers.get(w.key) !== w || w.out || w.leaving) { clearInterval(t); if (!kicked) reeduLetGo(plan); return; }
       if (!kicked) {
         const near = Math.hypot(w.pos[0] - victim.pos[0], w.pos[1] - victim.pos[1]) < 0.95;   // (right beside them, in their row)
         if (!near) return;
+        if (optionalMovesPaused()) { w.wait = Math.max(w.wait || 0, .2); return; }
         kicked = true;
-        if (!walkers.has(victim.key) || victim.out || victim.leaving) return;
+        w.reeduOpen = null;
+        if (walkers.get(victim.key) !== victim || victim.out || victim.leaving) return;
         // the kick: the Pepe stops, swings, "get out"; the one kicked jolts out of the seat and walks out of the cinema
         w.wait = 1.8;
         w.bod.classList.remove('reedu-kick'); void w.bod.offsetWidth; w.bod.classList.add('reedu-kick');
@@ -3926,9 +4406,10 @@
         goingOut(victim, '👢 KICKED OUT');
         setTimeout(() => {
           victim.bod.classList.remove('reedu-kicked');
-          if (!walkers.has(victim.key) || !victim.sitting) return;
+          if (walkers.get(victim.key) !== victim || !victim.sitting) return;
           standUp(victim);
           victim.seat = { ...s, taken: false };   // (their exit frees this copy, not the Pepe's new seat)
+          s.taken = [...walkers.values()].some((o) => o.seat === s);   // (free again if the Pepe was removed meanwhile)
         }, 650);
         return;
       }
@@ -3944,18 +4425,20 @@
     if (!w || w.reeducating) return false;
     const target = to || PEPE_OF[w.emName];
     if (!target) return false;
-    w.reeducated = true;
     if (plan === undefined) plan = reeduPlan(w);   // (no room: this screen picks)
+    if (optionalMovesPaused()) { w.pendingReeducation = { target, plan }; return true; }   // a show is on: afterwards
+    w.reeducated = true;
     // the screen shots are running, or they're not in the hall right now: just the new look (and the seat change)
     if (shotsActive || shotCam || w.out || w.leaving || w.seen === false) { reeduSetEmote(w, target); reeduMove(w, plan); return true; }
     reeduStyles();
     w.reeducating = true;
+    w.reeduOpen = plan;
     if (w.dozing) doze(w, false);
     w.lastMsg = performance.now();
     w.dozeK = 0;
     startFollow(w, true);
     if (director.follow) Object.assign(director.follow, { reedu: true, z: clamp(director.zoom * 1.35, 1.6, 4), endAt: performance.now() + REEDU.total });
-    const live = () => walkers.has(key);
+    const live = () => walkers.get(key) === w;
     setTimeout(() => {
       if (!live()) return;
       w.bod.classList.add('reedu-decay');
@@ -3977,7 +4460,8 @@
       w.reeducating = false;
       w.bod.classList.remove('reedu-arrive');
       if (director.follow?.w === w && director.follow.reedu) endFollow();
-      if (walkers.has(key)) reeduMove(w, plan);   // out of the front row: a free seat, or someone else's
+      w.reeduOpen = null;
+      if (live()) reeduMove(w, plan);   // out of the front row: a free seat, or someone else's
     }, REEDU.total);
     return true;
   }
@@ -4011,6 +4495,8 @@
   let phoneApproach=false;
   const phoneWide = () => Math.abs(cam.z-WIDE_Z)<.025;
   function stepCamera(dt) {
+    if (tunnelShot) { stepTunnelCamera(performance.now(), dt); return; }
+    if(window.worldHall?.agents?.castLocked)return;
     const now = performance.now();
     if (shotCam) { stepShotCamera(now); return; }
     const f = director.follow;
@@ -4102,6 +4588,9 @@
     // (Tried and dropped, perf 9 Nov, camahead_ab_9nov.txt: also handing the compositor the spring's next 6 frames as
     // an animation, so a frame that waits for a room update's raster still moves the camera. Twice the raster tasks,
     // +300 ms style per 7.5 s, more late frames, and no fewer held frames.)
+    publishCamera();
+  }
+  function publishCamera() {
     const key = `translate(${(960 - cam.x * cam.z).toFixed(2)}px, ${(540 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`;
     if (key !== cam.key) { cam.key = key; camEl.style.transform = key; }
     sendScreen();
@@ -4112,11 +4601,49 @@
     director.wantNext = false; director.screenAt = 0; director.outro = false; endFollow();
     if (show.shot === 'screen' || (show.phase === 'film' && show.shot === 'push')) { show.shot = 'outro'; applyPhase(); }
   }
-  // keys work while the page has focus (OBS: right-click the source -> Interact); in a shared room the room picks who is
-  // followed next and every screen gets the same
+  function stepTunnelCamera(now, dt) {
+    const { w, inside, returnAt, returnPace, kernel } = tunnelShot;
+    const after = returnAt ? (now - returnAt) / 1000 : null;
+    // Settle on the doorway while the departing guest is under the seating.
+    const onDoor = w.tunnelHidden || w.inCorr || (w.seen === false && w.pos[1] >= (after == null ? 9.4 : 11));
+    const close = onDoor || (after != null && after < 3);
+    const [u, v, z] = inside;
+    let spot = close ? [u + .26, v - .35, z] : w.seen === false ? [2.1, 9.4, 8] : w.pos;
+    let zoom = close ? 3.65 : 2.35;
+    let headroom = 44;
+    if (after >= 3.2) w.pace = returnPace;
+    if (kernel && after >= .9 && after < 3.2) {
+      const t = clamp((after - .9) / 2.3, 0, 1);
+      const slide = clamp(t / .28, 0, 1);
+      const climb = clamp((t - .28) / .72, 0, 1);
+      // Leave room for the kernel's radius against the corridor's inner wall at u=.35.
+      kernel.move(u + (.405 - u) * slide, v - .23, z + 5 + 189 * Math.pow(climb, 1.16), t * 22);
+      spot = [u - .4, v - .2, z];
+      zoom = 4.6;
+      headroom = -18;
+    } else {
+      kernel?.hide();
+      if (after >= 3 && after < 5) zoom = 2.05;
+    }
+    const [x, y] = P(...spot);
+    [cam.z, cam.vz] = damp(cam.z, cam.vz, zoom, .7, dt);
+    const midX = clamp(x, 960 / cam.z, 1920 - 960 / cam.z);
+    const midY = clamp(y - headroom, 540 / cam.z, 1080 - 540 / cam.z);
+    [cam.x, cam.vx] = damp(cam.x, cam.vx, midX, .48, dt);
+    [cam.y, cam.vy] = damp(cam.y, cam.vy, midY, .48, dt);
+    cam.x = clamp(cam.x, 960 / cam.z, 1920 - 960 / cam.z);
+    cam.y = clamp(cam.y, 540 / cam.z, 1080 - 540 / cam.z);
+    breathZoom = cam.z;
+    publishCamera();
+  }
+  // keys work while the page has focus (OBS: right-click the source -> Interact)
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;   // the browser's own shortcuts (these reach every screen)
     const k = e.key.toLowerCase();
+    if (tunnelShot) {
+      if (k === 'escape') window.worldHall.agents?.stop();
+      return;
+    }
     if (k === 'f') { if (inRoom()) tellRoom('next'); else director.wantNext = true; }
     else if (k === 'r') followSomeone();
     else if (k === 'w' || k === 'escape') {
@@ -4128,7 +4655,14 @@
   });
 
   // ---------- control panel (control.html) through the standby server ----------
+  function movementOf(w) {
+    if (w.jan || w.usher || w.labExtra || w.tunnelCast || w.digActor) return;
+    if (w.passStage === 'outside') return 'away';
+    if (w.leaving || w.out || w.passStage === 'leaving') return 'leaving';
+    if (w.walkingIn || w.passStage === 'returning') return 'walking';
+  }
   function statusOf(w) {
+    if (w.tunnelCast) return 'tunnel event';
     if (w.passStage) return ({leaving:'stepping out', outside:'outside on re-entry pass', returning:'returning to seat'})[w.passStage];
     if (w.usher) return w.task === 'kick' ? 'usher, kicking someone out' : w.task === 'spot' ? 'usher, going to a talker' : w.leaving ? 'usher, leaving' : 'usher';
     if (w.jan) return w.task === 'escort' ? 'janny, escorting' : w.task === 'shush' ? 'janny, shushing' : w.leaving ? 'janny, clocking off' : 'janny';
@@ -4184,9 +4718,39 @@
       try { s.set(v); } catch (error) { console.error(`[auditorium] setting ${k}`, error); }
     }
   }
-  function control(c) {
+  function control(c, prepared=false) {
     // Older servers broadcast everything. Untargeted commands belong to the lobby, never this scene.
     if (c.page !== 'auditorium' || (c.id && c.id !== pageId)) return;
+    const events=window.worldHall?.agents;
+    // Reset all: whatever plays or loads stops at once, then everything below applies, in whatever order the two streams arrive
+    if (c.startOver) {
+      for (const ev of afterSpecial) if (ev.t === 'snapshot') ev.show = ev.director = null;   // (from before the reset)
+      for (let i = afterSpecial.length - 1; i >= 0; i--) if (afterSpecial[i].t === 'show') afterSpecial.splice(i, 1);
+      if (events && events.status().preload?.state !== 'idle') events.stop();
+    }
+    if (!prepared && c.cmd === 'houseOut' && events?.active) events.stop();
+    if(!prepared&&events?.castLocked && !(c.cmd==='labAgents'&&c.value==='stop') &&
+       !['say','add','litter','reset','settings'].includes(c.cmd))return;
+    if(events?.request&&!prepared){
+      if(c.cmd==='labPrepare'){
+        if(!cataclysmActive()&&!events.active)events.request(c.show,c.request,null,['tunnel','nope'].includes(c.show)?{music:c.music,track:c.track}:{});
+        return
+      }
+      if(c.cmd==='labUnload'){
+        const pending=events.status().preload;
+        if(!events.active&&pending.id===c.show&&(!c.preloadRequest||pending.request===c.preloadRequest))events.stop();
+        return
+      }
+      const event=c.cmd==='labFeature'?c.show:c.cmd==='labDig'?'dig':c.cmd==='labKiss'?'kiss':c.cmd==='labAgents'&&c.value==='run'?'agent':null;
+      if(event){
+        if(events.active || Date.now() > (c.until ?? Infinity))return;   // (delivered too late: the server has opened the room again)
+        for(const ev of afterSpecial.splice(0))applyRoomEvent(ev);
+        if((c.cmd==='labFeature'&&['dig','agent','kiss'].includes(event))||!agentReady(event))return;
+        specialActors = null;
+        events.request(event,c.request,()=>control(c,true),c);
+        return
+      }
+    }
     if (c.cmd === 'movie' || (c.cmd === 'phase' && !c.stay && phases.includes(c.value))) window.worldHall.scene('auditorium');
     if (c.cmd === 'scene' || c.cmd === 'cut') window.worldHall.scene(c.value);
     if (c.cmd === 'cut-to-cinema' || c.cmd === 'cut-to-lobby') window.worldHall.scene(c.cmd);
@@ -4251,6 +4815,213 @@
         break;
       case 'settings': applySettings(c.values, c.serverTime); break;   // the panel's scene settings (on connect and on every change)
       // Brief 102: the screen shots, value 't1' | 't2' | 't3' | 'stop' (shared/aud-shots.js)
+      case 'labFeature': {
+        const api=window.worldHall.agents;
+        if(!api?.loadedShows().includes(c.show)||!agentReady(c.show))break;
+        if (c.show === 'tunnel') { startTunnel(c, api); break; }
+        const available=availableAudience(c.show==='western').filter(w=>w.seat.taken&&w.seen!==false&&(!['ufo','nope'].includes(c.show)||!/^glorp$/i.test(w.emName)));
+        const cast=[];
+        const heist=c.show==='heist';
+        const pair=c.show==='western'||c.show==='dune-training'||heist;
+        let restoreKernel;
+        const sorting=c.show==='sorting';
+        const slots=sorting&&Array.isArray(c.sortSlots)?c.sortSlots.slice(0,3):[{}];
+        if(sorting&&!slots.length)break;
+        if(c.show==='kernel'){
+          // A local role only. Keep the room assignment and the real chatter's identity intact.
+          const pick=list=>list[Math.floor(Math.random()*list.length)];
+          const previous=[...walkers.values()].find(w=>w.movieCritic);
+          let actor=c.first?available.find(w=>w.nick===c.first):available.find(w=>w.movieCritic);
+          if(c.first&&!actor)break;
+          let extra=false;
+          if(!actor){
+            const empty=seats.filter(s=>!s.taken&&!arrivals.some(a=>a.seat===s.row.name+':'+s.block+':'+s.u));
+            const seat=pick(empty);
+            if(seat){
+              const nick='MovieCritic';
+              const key='#moviecritic';
+              if(walkers.has(key))break;
+              const bot=makeWalker(shortMsg({nick,seed:927,color:'#ffd392',tokens:[],emote:'Pointless',carried:'popcorn'}));
+              bot.key=key;
+              bot.labExtra=bot.criticBot=extra=true;
+              bot.phone?.remove();bot.phone=null;
+              bot.sitting=bot.seen=seat.taken=true;
+              bot.seat=seat;bot.alpha=1;
+              bot.el.classList.add('sit');
+              bot.pos=[seat.u,seat.v+SIT_DV,seat.z+SIT_Z];
+              rowLight(bot);SB.faceEmote(bot.em,bot.emName,1);placeItem(bot);
+              walkers.set(key,bot);
+              actor=bot;
+            }else actor=pick(available);
+          }
+          if(!actor)break;
+          const oldRole=actor.movieCritic;
+          const prior=actor.item;
+          const bucket=prior?.dataset.item==='popcorn'?prior:itemEl('popcorn');
+          if(bucket!==prior){
+            prior?.remove();
+            actor.item=actor.bod.appendChild(bucket);
+            placeItem(actor);
+          }
+          actor.kernelFace='Pointless';
+          const undo=()=>{
+            if(walkers.get(actor.key)!==actor)return;
+            if(extra){removeWalker(actor);return}
+            delete actor.kernelFace;
+            delete actor.movieCritic;
+            if(bucket!==prior&&actor.item===bucket){
+              bucket.remove();actor.item=prior;
+              if(prior)actor.bod.appendChild(prior);
+              placeItem(actor);
+            }
+          };
+          let done=false;
+          restoreKernel=completed=>{
+            if(done)return;
+            done=true;
+            if(completed&&walkers.get(actor.key)===actor){
+              if(previous&&previous!==actor)previous.movieCritic?.();
+              actor.movieCritic=oldRole||undo;
+              actor.kernelFace='FeelsOkayMan';
+              if(actor.criticBot)reeduSetEmote(actor,'FeelsOkayMan');
+            }else if(oldRole)actor.kernelFace='FeelsOkayMan';
+            else undo();
+          };
+          cast.push(actor);
+        }else if(sorting){
+          const pool=available.filter(w=>!slots.some(q=>q.name===w.nick));
+          for(const q of slots){
+            const actor=q.name?available.find(w=>w.nick===q.name):pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+            if(!actor||cast.includes(actor))break;
+            cast.push(actor);
+          }
+        }else if(pair){
+          const duel=c.show==='western'
+            ? westernCast(available,c.first,c.second)
+            : audiencePair(heist?seatedFeatureGuests():dunePlayers(),c.first,c.second);
+          if(duel.length!==2)break;
+          cast.push(...duel);
+          for(const w of cast)if(w.dozing)doze(w,false);
+        }else{
+          const pool=available.filter(w=>!c.first||w.nick===c.first);
+          if(pool.length)cast.push(pool[Math.floor(Math.random()*pool.length)]);
+        }
+        if(cast.length!==(sorting?slots.length:pair?2:1))break;
+        const homes=cast.map(w=>w.seat);
+        const valid=()=>agentReady(c.show)&&cast.every((w,i)=>walkers.get(w.key)===w&&!w.out&&!w.leaving&&!w.dozing&&
+          (w.jan ? c.show==='dune-training'&&jannies.get(w.key)===w&&freeJanny(w, true)&&w.mopUntil :
+           w.seat===homes[i]&&w.seat.taken&&availableGuest(w)));
+        const eventOptions={id:c.show,memory:c.memory,cast,...(sorting?{
+          houses:slots.map(q=>['PEPE','YEE'].includes(q.house)?q.house:Math.random()<.5?'PEPE':'YEE'),
+          finishSorting(results){
+            if(!c.sortChange||!valid())return;
+            cast.forEach((w,i)=>{
+              delete w.kernelFace;
+              reeduSetEmote(w,results[i]);   // (a costume: the seat stays the one the room gave them)
+            });
+          }
+        }:{}),...(c.show==='horizon'?{
+          music:c.music!==false,
+          seatName:homes[0].row.name+String(1+seats.filter(s=>s.row===homes[0].row&&s.u>homes[0].u).length)
+        }:c.show==='kernel'?{music:c.music!==false,restoreKernel}:['dune-training','cctv','western','oz','nope'].includes(c.show)?{music:c.music!==false}:{}),guests:available.map(w=>w.emName),hire:['horizon','nope'].includes(c.show),releaseSeat(){
+          if(c.show==='horizon'||c.show==='nope'){
+            const person=cast[0];
+            if(walkers.get(person.key)!==person||person.seat!==homes[0]||person.out||person.leaving)return;
+            if(c.show==='nope'&&(!person.sitting||!person.seat?.taken))return;
+          }else return;
+          const w=cast[0];if(!w.labExtra)tellRoom('kicked',w,'kicked');
+          removeWalker(w, true);
+        },previewGlorp(on){
+          const person=cast[0];
+          if(!on){delete person.ufoFace;return}
+          const {w,h}=SB.emoteSize('glorp'),height=Math.min(EH,MAXW*h/w);
+          person.ufoFace={width:height*w/h,height};
+        },previewGold(portrait){
+          if(!heist)return;
+          const person=cast[0];
+          if(portrait){
+            person.heistPreviewFace='img:'+portrait;
+            glRoom.emotes.ensure(person.heistPreviewFace);
+          }else delete person.heistPreviewFace;
+        },transform(portrait){
+          const person=cast[0];
+          if(heist&&walkers.get(person.key)===person&&person.seat===homes[0]&&
+             person.seat.taken&&person.sitting&&!person.out&&!person.leaving)heistGold(person,portrait);
+          // A director phase change can revoke launch eligibility during the shot.
+          if(c.show==='ufo'&&walkers.get(person.key)===person&&person.seat===homes[0]&&
+             person.seat.taken&&person.sitting&&!person.out&&!person.leaving){
+            delete person.kernelFace;
+            reeduSetEmote(person,'glorp');
+          }
+        },paths:cast.map(w=>w.jan?janToJ(w):exitRoute(w.seat)),winner:[0,1].includes(c.winner)?c.winner:Math.floor(Math.random()*2),sound:c.sound!==false,voice:c.voice!==false,scare:!!c.scare};
+        let started;
+        try{started=api.run(true,null,valid,false,false,null,null,eventOptions)}
+        finally{if(!started)restoreKernel?.()}
+        break;
+      }
+      case 'labKiss':startKiss(c);break;
+      case 'labRetryDig': window.worldHall.agents?.retryDig();break;
+      case 'labTestClear': {
+        if(window.worldHall.agents?.status().active)break;
+        for(const w of [...walkers.values()])if(w.labExtra)removeWalker(w);else w.movieCritic?.();
+        break;
+      }
+      case 'labDig': {
+        const list=availableAudience();
+        const w=c.nick?list.find(p=>p.key===key):list[Math.floor(Math.random()*list.length)];
+        if(!w||!agentReady())break;
+        const home=[...w.pos],seat=w.seat,route=exitRoute(seat);
+        const aisle=route[1][0],path=[home,route[0]];
+        if(route[0][1]>4.15)path.push(...route.slice(1,route.findIndex((p,i)=>i>0&&p[1]<=4.15)+1));
+        else path.push(route[1]);
+        path.push([aisle,1.55,34],[9.3,1.55,34]);
+        let committed=false,started=false;
+        const present=()=>walkers.get(w.key)===w&&!w.out&&!w.leaving;
+        function release(returnViaDoor){
+          if(!started||!present())return;
+          started=false;
+          w.digActor=false;w.reeducating=false;w.digHidden=false;
+          if(returnViaDoor){
+            w.sitting=false;w.seen=false;w.alpha=0;w.el.classList.remove('sit');
+            enterVia(w,routeTo(seat));rowLight(w);
+          }else{
+            w.sitting=true;w.el.classList.add('sit');w.pos=home;rowLight(w);placeItem(w);
+          }
+        }
+        const run = window.worldHall.agents?.run(true,null,()=>agentReady()&&present()&&w.seat===seat&&availableGuest(w),false,false,{
+          nick:w.nick,path,sound:c.sound!==false,localTrack:c.music!==false,respawn:!!c.respawn,
+          move(p){
+            if(!present())return;
+            if(!started){started=true;w.digActor=true;w.reeducating=true;w.sitting=false;w.el.classList.remove('sit');rowLight(w)}
+            w.pos=p;
+          },
+          hide(){w.digHidden=true},
+          die(){
+            if(committed||!present())return;
+            committed=true;
+            if(!c.respawn){
+              if(!w.labExtra)tellRoom('kicked',w,'kicked');
+              removeWalker(w, true);started=false;
+            }
+          },
+          returnGuest(){if(c.respawn)release(true)},
+          restore(){release(committed&&c.respawn)}
+        });
+        if (run) specialActors = new Set([w]);
+        break;
+      }
+      case 'labAgents':
+        if(c.value==='stop')window.worldHall.agents?.stopRun(c.runRequest);
+        else if(c.value==='run')window.worldHall.agents?.run(!!c.soft,()=>{
+          const crowd=availableAudience().sort((a,b)=>a.pos[0]-b.pos[0]);
+          const n=Math.min(11,crowd.length);
+          for(let i=0;i<n;i++){
+            const w=crowd[Math.floor((i+.5)*crowd.length/n)];
+            w.bounce=1;
+          }
+        },agentReady,c.sound!==false,c.music===true);
+        break;
+      case 'crowdAction': startReaction(c.value); break;
       case 'shot': window.DD_SHOTS?.command(c.value); break;
       case 'phaseAuto':
         show.auto = !!c.on;
@@ -4268,8 +5039,8 @@
       case 'lights': show.lightsOn = !!c.on && show.phase === 'film'; show.house = show.lightsOn ? 'up' : ''; applyPhase(); break;
       // Show over: everyone stands up and leaves, new arrivals wait until the next Seating (on: false stops it)
       case 'houseOut': houseOut = !!c.on; nextLeaver = 0; if (houseOut) closeReentryPasses(); break;
-      case 'reset': HouseNotice.apply(show, {withdraw:true}); show.intermissionUntil = 0; applyPhase(); resetHall(); break;
-      case 'remove': removeNick(key); break;
+      case 'reset': resetHall(); HouseNotice.apply(show, {withdraw:true}); show.intermissionUntil = 0; applyPhase(); break;
+      case 'remove': { const w = walkers.get(key); if (!inRoom() || (w && (w.jan || w.usher || w.visitSeed == null))) removeNick(key); break; }
       case 'reeducate': if (!inRoom()) reeducate(key); break;   // (in the room it comes back as a room event, on every screen)
       case 'add':
       case 'say': {
@@ -4287,6 +5058,10 @@
     }
   }
   function resetHall() {
+    window.worldHall?.agents?.stop();
+    afterSpecial.length=0;
+    pendingSnapshot = null;
+    reaction = null;
     director.outro = false;
     clearLostProperty();
     cleanupGeneration++;
@@ -4314,8 +5089,10 @@
   const inRoom = () => !!Cinema.room?.page && Cinema.room.live;
   function tellRoom(cmd, nick, why, more) {
     if (!inRoom()) return;
+    const w = typeof nick === 'object' ? nick : null;
+    if (w) nick = w.nick;
     fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd, page: 'auditorium', nick, why, ...more }), signal: AbortSignal.timeout(3500) }).catch(() => {});
+      body: JSON.stringify({ cmd, page: 'auditorium', nick, seed: w?.visitSeed, why, ...more }), signal: AbortSignal.timeout(3500) }).catch(() => {});
   }
   const shortMsg = (m) => ({ ...m, tokens: shortTokens(m.tokens) });
   // someone already seated in the room: in their seat at once, no walk in
@@ -4325,6 +5102,7 @@
     seat.taken = true;
     const w = makeWalker(shortMsg(m));
     w.seat = seat;
+    w.roomSeat = m.room ? m.seat : null;
     w.sitting = true;
     w.seen = true;
     w.alpha = 1;
@@ -4353,6 +5131,35 @@
   }
   let pendingSnapshot = null;
   let firstSnapshot = true;
+  const afterSpecial = [];
+  function deferredRosters() {
+    return [pendingSnapshot, ...afterSpecial].filter(ev => ev?.roster);
+  }
+
+  const memberMatches = (m, key, seed) => m.nick.toLowerCase() === key && (seed == null || m.seed === seed);
+  function rememberSnapshotWalk(key, m) {
+    for (const ev of deferredRosters()) {
+      const i = ev.roster.findIndex(member => memberMatches(member, key));
+      if (i < 0) ev.roster.push(m);
+      else if (m.room && ev.roster[i].seed !== m.seed) ev.roster[i] = m;
+    }
+  }
+
+  function forgetSnapshotMember(key, seed) {
+    for (const ev of deferredRosters()) ev.roster = ev.roster.filter(m => !memberMatches(m, key, seed));
+    for (let i = afterSpecial.length - 1; i >= 0; i--) {
+      const ev = afterSpecial[i];
+      if (ev.t === 'reeducate' && memberMatches(ev, key, seed)) afterSpecial.splice(i, 1);
+    }
+  }
+
+  function updateSnapshotMember(key, update) {
+    for (const ev of deferredRosters()) {
+      const member = ev.roster.find(m => memberMatches(m, key));
+      if (member) Object.assign(member, update);
+    }
+  }
+
   function applySnapshot(ev) {
     const s = ev.show;
     if (s) {
@@ -4372,20 +5179,31 @@
       if (Number.isFinite(ev.director.every)) director.every = clamp(ev.director.every, 30, 1800);
       if (Number.isFinite(ev.director.zoom)) director.zoom = clamp(ev.director.zoom, 1.2, 3);
     }
+    if (!ev.roster) return;
     const want = new Map(ev.roster.map((m) => [m.nick.toLowerCase(), m]));
     // gone from the room while this screen was away: out (staff and anyone already leaving stay)
-    for (const w of [...walkers.values()]) if (!w.jan && !w.usher && !w.out && (!w.leaving || w.passStage || hall.snacker === w) && !want.has(w.key) && !(houseOut && w.seat)) removeWalker(w);
-    // (during "Everyone leaves" the room has forgotten them already: they still walk out)
+    for (const w of [...walkers.values()]) {
+      if (w.jan || w.usher || w.crew || w.labExtra || isSpecialActor(w) || goingAway(w)) continue;
+      const member = want.get(w.key);
+      if (houseOut && w.seat) continue;   // the room has forgotten them already: they still walk out
+      if (member?.room ? !sameVisit(w, member) : !member && (!w.leaving || w.passStage || hall.snacker === w)) removeWalker(w);
+    }
     for (let i = arrivals.length - 1; i >= 0; i--) if (!want.has(arrivals[i].nick.toLowerCase())) arrivals.splice(i, 1);
     const now = performance.now();
     const place = ([key, m]) => {
-      const w = walkers.get(key), queued = arrivals.find((a) => a.nick.toLowerCase() === key);
-      if (w && !goingAway(w)) {
-        if (queued) arrivals.splice(arrivals.indexOf(queued), 1);   // they stay after all
+      const w = walkers.get(key);
+      if (w && !goingAway(w) && (!m.room || sameVisit(w, m))) {
+        dropArrival(key);
+        if (m.room) syncRoomSeat(w, m.seat);
         applyPass(w, m.steppedOut === true);
         return;
       }
-      if (queued) { queued.seat = m.seat; queued.steppedOut = m.steppedOut === true; return; }
+      const queued = arrivals.find((a) => a.nick.toLowerCase() === key);
+      if (queued) {
+        if (m.room && queued.seed !== m.seed) Object.assign(queued, m, { more: [], at: now });
+        else Object.assign(queued, { emote: m.emote, seat: m.seat, steppedOut: m.steppedOut === true });
+        return;
+      }
       if (!w && m.seat && seatNow(m)) return;
       arrivals.push({ ...shortMsg(m), at: now });   // waiting outside, or a seat this screen has taken already
     };
@@ -4411,33 +5229,95 @@
     audience();
     for (const ev of late) { try { roomChange(ev); } catch (error) { console.error('[auditorium] room event', error); } }
   }
+  function tunnelRosterChanged(ev) {
+    const actor = tunnelShot?.w;
+    if (!actor) return false;
+    if (ev.t === 'snapshot') {
+      const member = ev.roster.find(m => memberMatches(m, actor.key));
+      return actor.labExtra ? !!member : !member || !sameVisit(actor, member);
+    }
+    return String(ev.nick || '').toLowerCase() === actor.key &&
+      ['reeducate', 'janny'].includes(ev.t);
+  }
   Cinema.onRoom(roomChange);
   function roomChange(ev) {
-    if (held) { held.push(ev); return; }
+    if (held && ev.t !== 'cataclysm') { held.push(ev); return; }
+    // Keep ordinary arrivals and chat live. Preserve roster updates for actors until cleanup.
+    const agents=window.worldHall?.agents;
+    if (ev.t === 'cataclysm' || ev.t === 'snapshot' && Object.hasOwn(ev, 'cataclysm')) {
+      quakeHall.pending = ev.t === 'cataclysm' ? !!ev.at : !!ev.cataclysm?.at;
+      if (quakeHall.pending && agents?.status().preload?.state !== 'idle') agents?.stop();
+      if (ev.t === 'cataclysm') return;
+    }
+    if (['remove', 'seat', 'reentryPass'].includes(ev.t)) {
+      applyRoomEvent(ev);
+      return;
+    }
+    if (ev.t === 'clear') agents?.stop();   // Reset all, Empty: the show stops first
+    if (agents?.castLocked && agents.status().feature === 'tunnel') {
+      if (ev.t === 'clear' || tunnelRosterChanged(ev)) agents.stop();
+      else {
+        if (ev.t === 'follow') return;
+        if (ev.t === 'snapshot') {
+          // Apply the roster immediately and defer the camera and projector state.
+          afterSpecial.length = 0;
+          afterSpecial.push({ ...ev, roster: null });
+          applyRoomEvent({ ...ev, show: null, director: null });
+        } else if (ev.t === 'show') afterSpecial.push(ev);
+        else applyRoomEvent(ev);
+        return;
+      }
+    }
+    if(agents?.castLocked){
+      if(ev.t==='follow')return;
+      if(ev.t==='snapshot'||afterSpecial.some(e=>e.t==='snapshot')||['show','reeducate'].includes(ev.t)){
+        if(ev.t==='snapshot')afterSpecial.length=0;
+        if (ev.t === 'reeducate') {
+          const key = ev.nick.toLowerCase();
+          const member = arrivals.find(m => memberMatches(m, key));
+          ev = { ...ev, seed: member?.seed ?? walkers.get(key)?.visitSeed };
+        }
+        afterSpecial.push(ev);return;
+      }
+    }
+    if(!agents?.castLocked&&afterSpecial.length)for(const pending of afterSpecial.splice(0))applyRoomEvent(pending);
+    applyRoomEvent(ev);
+  }
+  function applyRoomEvent(ev){
     const key = String(ev.nick || '').toLowerCase();
     switch (ev.t) {
-      case 'snapshot': applySnapshot(ev); break;
-      case 'heldWalk': onMessage(ev.m); break;      // see inOrder
+      case 'snapshot':
+        if (ev.roster) fastFill = ev.fastFill === true;
+        applySnapshot(ev);
+        break;
+      case 'heldWalk': onMessage(ev.m); break;
       case 'heldPurge': onPurge(ev.nick); break;
+      case 'fillPace': fastFill = ev.fastFill === true; break;
       case 'reentryPass': {
-        const w = walkers.get(key);
-        if (w) applyPass(w, ev.away === true);
-        const queued = arrivals.find(a => a.nick.toLowerCase() === key);
-        if (queued) queued.steppedOut = ev.away === true;
-        const early = pendingSnapshot?.roster.find(m => m.nick.toLowerCase() === key);
-        if (early) early.steppedOut = ev.away === true;
+        const steppedOut = ev.away === true;
+        updateSnapshotMember(key, { steppedOut });
+        const queued = arrivals.find(a => memberMatches(a, key));
+        if (queued) queued.steppedOut = steppedOut;
+        else if (walkers.has(key)) applyPass(walkers.get(key), steppedOut);
         break;
       }
-      case 'show': if (ev.show) { roomShow(ev.show, ev.now); applyPhase(); } break;
-      case 'seat': {
-        const a = arrivals.find((x) => x.nick.toLowerCase() === key);
-        if (a) a.seat = ev.seat;
-        else if (ev.move && walkers.has(key)) {   // "Yee to the front"
-          // someone still walking to their seat or out on a snack run moves once they are back in it (owner, 15 Nov:
-          // before, the room moved them and this screen left them in the old seat)
-          const w = walkers.get(key), s = seatById(ev.seat);
-          if (!moveSeat(w, s) && s && !goingAway(w)) w.pendingSeat = s;
+      case 'show':
+        if (ev.show) {
+          if (typeof ev.show.houseOut === 'boolean' && houseOut !== ev.show.houseOut) {
+            houseOut = ev.show.houseOut;
+            nextLeaver = 0;
+            if (houseOut) closeReentryPasses();
+          }
+          roomShow(ev.show, ev.now);
+          applyPhase();
         }
+        break;
+      case 'seat': {
+        updateSnapshotMember(key, { seat: ev.seat });
+        const a = arrivals.find(x => memberMatches(x, key));
+        if (a) a.seat = ev.seat;
+        const w = walkers.get(key);
+        if (w && (!a || sameVisit(w, a))) syncRoomSeat(w, ev.seat);
         break;
       }
       case 'follow': if (!director.follow?.reedu) followSomeone(key); break;
@@ -4446,13 +5326,34 @@
         onModMessage({ ...msg, nick: ev.nick, features: ['moderator'] });
         break;
       }
-      case 'reeducate': reeducate(key, typeof ev.to === 'string' ? ev.to : null, typeof ev.seat === 'string' ? { seat: ev.seat, kick: ev.kick || null } : null); break;   // the panel's Reeducate, on every screen
+      case 'reeducate': {
+        if (pendingSnapshot) {
+          updateSnapshotMember(key, { emote: ev.to, ...(ev.seat ? { seat: ev.seat } : {}) });
+          if (ev.kick) forgetSnapshotMember(ev.kick.toLowerCase(), ev.kickSeed);
+        }
+        const early = !walkers.has(key) && arrivals.find((a) => memberMatches(a, key, ev.seed));
+        if (early) {
+          if (typeof ev.to === 'string') early.emote = ev.to;
+          if (typeof ev.seat === 'string') { early.seat = ev.seat; reeduLetGo({ kick: ev.kick, kickSeed: ev.kickSeed }); }
+        } else if (ev.seed == null || walkers.get(key)?.visitSeed === ev.seed) {
+          reeducate(key, typeof ev.to === 'string' ? ev.to : null, typeof ev.seat === 'string' ? { seat: ev.seat, kick: ev.kick || null, kickSeed: ev.kickSeed } : null);
+        }
+        break;
+      }
       case 'clear': resetHall(); break;
       case 'remove': {
+        forgetSnapshotMember(key, ev.seed);
+        for (let i = arrivals.length - 1; i >= 0; i--) {
+          if (memberMatches(arrivals[i], key, ev.seed)) arrivals.splice(i, 1);
+        }
         const w = walkers.get(key);
+        if (!w || ev.seed != null && w.visitSeed !== ev.seed) break;
+        const kick = ev.why === 'kicked' || ev.why === 'home';
+        if (kick && w.out && !w.passStage && !w.passWanted) break;
+        stopForRemovedActor(w);
+        if (walkers.get(key) !== w) break;
         if (ev.why === 'out' || ev.why === 'depart') {
-          if (pendingSnapshot) pendingSnapshot.roster = pendingSnapshot.roster.filter(m => m.nick.toLowerCase() !== key);
-          if (ev.why === 'depart' && w?.sitting && !w.out && !w.passStage) {
+          if (ev.why === 'depart' && w.sitting && !w.out && !w.passStage) {
             w.departing = w.out = true;
             doze(w, false);
             dropBubble(w);
@@ -4463,22 +5364,21 @@
             w.departing = w.out = true;
             dropBubble(w);
             w.doorAt = null;
-            if (w.seat) { w.seat.taken = false; }
+            if (w.seat) { w.seat.taken = false; w.seat = null; }
             go(w, [[...w.pos], ...w.path.slice(0, w.seg + 1).reverse()], removeWalker);
             w.exiting = true;
             hurryOut(w);
-          } else if (!w?.departing) removeNick(key);
+          } else if (!w.departing) removeWalker(w);
           break;
         }
-        if (w?.passStage || w?.passWanted) { removeNick(key); break; }
+        if (w.passStage || w.passWanted) { removeWalker(w); break; }
         // the leading screen's usher kicked them (or they went home): the same exit here, without the usher
-        if (ev.why === 'kicked' || ev.why === 'home') dropArrival(key);
         if ((ev.why === 'kicked' || ev.why === 'home') && w && w.sitting && !w.out) {
           w.outWhy = ev.why;
           goingOut(w, ev.why === 'kicked' ? '🔦 kicked' : '💤 heading home');
           standUp(w);
         } else if ((ev.why === 'kicked' || ev.why === 'home') && w && !w.jan && !w.usher && !goingAway(w)) w.pendingOut = ev.why;   // here they are still on the way to their seat
-        else if (ev.why !== 'kicked' && ev.why !== 'home') removeNick(key);
+        else if (ev.why !== 'kicked' && ev.why !== 'home') removeWalker(w);
         break;
       }
       default: break;
@@ -4499,20 +5399,29 @@
     const postState = () => {
       if (!alive || statePending) return;
       const f = director.follow;
+      const agents = window.worldHall.agents;
       // obs: this screen is the OBS source (the panel shows it before a bigger preview tab)
-      const body = { id: pageId, page: 'auditorium', ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
+      const body = { id: pageId, page: 'auditorium', reportsSleep: true, roomReady: !!L && Cinema.room.live && !pendingSnapshot, ts: Date.now(), size: [innerWidth, innerHeight], obs: !!window.obsstudio,
         world: window.worldHall.worldState(),
-        timedShow: preshowEvents && eventShowState(preshowEvents.status()),
+        timedShow: preshowEvents && { ...eventShowState(preshowEvents.status()), eligibility: preshowEvents.eligibility() },
         settings: currentSettings(), urlSettings,   // the panel shows what this screen uses, and its URL's values
         preshow: { phase: show.phase, shot: show.shot, lightsOn: show.lightsOn, house: show.house, lightsDown: houseDark, push: pushWanted, houseOut, auto: show.auto, download: show.download, alwaysGreen,
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
+        agents: {...agents?.status(),...agents?.timing?.(),shows:agents?.loadedShows?.(),
+          canTunnel:tunnelReady() && !agents?.active,
+          tunnelPlayers:tunnelPlayers().map(({ w, emote })=>[w.nick,w.seat.row.name,emote]),
+          canPlayHeist:agentReady('heist'),
+          heistPlayers:seatedFeatureGuests().map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName]),
+          dunePlayers:dunePlayers().map(w=>[w.nick,w.jan?'Janitor':w.seat.row.name,w.kernelFace||w.emName,!!w.jan]),westernPlayers:availableAudience(true).filter(w=>w.seat.taken&&w.seen!==false&&westernTeam(w.emName)).map(w=>[w.nick,w.seat.row.name,w.emName,westernTeam(w.emName),!!w.dozing]),players:availableAudience().filter(w=>w.seat.taken&&w.seen!==false).map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName,westernTeam(w.emName)]),canPlay:agentReady(),kissSeats:kissSeats(),testCount:[...walkers.values()].filter(w=>w.labExtra||w.movieCritic).length,capacity:seats.length,occupied:seats.filter(s=>s.taken).length,miners:availableAudience().map(w=>w.nick),phase:show.phase},
+        reaction: reactionStatus(),
         shots: window.DD_SHOTS?.state?.() || null,   // Brief 102: the panel enables T1 / T2 / T3 from this
         jannies: L ? { area: janArea(), setting: JAN_AREA, duty: dutyActive(), count: [...jannies.values()].filter((j) => !j.leaving).length } : null,
         director: { on: director.on, every: director.every, zoom: director.zoom, wantNext: director.wantNext,
           following: f?.w.nick || null, nextIn: Math.max(0, Math.round((director.next - performance.now()) / 1000)) },
-        chatters: [...walkers.values()].filter((w) => !String(w.key).startsWith('#quake-')).map((w) => ({ nick: w.nick, emote: w.emName, status: statusOf(w), followed: f?.w === w }))
-          .concat(arrivals.map((m) => ({ nick: m.nick, emote: m.emote, status: 'waiting outside', followed: false }))) };
+        chatters: [...walkers.values()].filter(w=>!String(w.key).startsWith('#quake-')).map((w) => ({ nick: w.nick, emote: w.emName, seed:w.visitSeed, movement:movementOf(w), status: statusOf(w), followed: f?.w === w,
+          ...(w.sitting && !w.out && !w.leaving && !w.jan && !w.usher && w.dozingSince ? { dozingSince: w.dozingSince } : {}) }))
+          .concat(arrivals.map((m) => ({ nick: m.nick, emote: m.emote, seed:m.seed, movement:m.room?'waiting':undefined, status: 'waiting outside', followed: false }))) };
       // Do not write the default Seating phase over a saved Film record
       // while the first room snapshot is still in transit.
       if (firstSnapshot && Cinema.room?.page) delete body.preshow;
@@ -5106,7 +6015,7 @@
     if (pendingSnapshot) applySnapshot(pendingSnapshot);
     window.worldHall.layout = L;
     window.worldHall.ready = true;
-    window.worldHall.tick = () => tick(performance.now());
+    window.worldHall.tick = (now = performance.now()) => tick(now);
     SB.start();
     pollDownload();
     setInterval(audience, 2000);
@@ -5117,7 +6026,7 @@
   // The parent page has the clock and the 3D side. Here: the seated ones get a fright and take their phones out, people
   // flee in through the emergency exit and stay standing at the front ("they cannot sit because some seats are broken",
   // most with a light), a janny sweeps. The refugees wear the emotes of the people in the lobby, without names.
-  const quakeParent = () => { try { return window.parent; } catch { return null; } };
+  function quakeParent() { try { return window.parent; } catch { return null; } }
   const QUAKE_REFUGE = 24;
   const quakeSpotHall = (i) => {   // three loose rows in front of the first seats, clear of the cart and the fallen tree
     const h = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
@@ -5267,6 +6176,7 @@
   }
   function stepQuakeHall(now) {
     const m = quakeParent()?.__quake?.now?.() || null, H = quakeHall;
+    if (m && window.worldHall?.agents?.active) window.worldHall.agents.stop();
     H.shift = [0, 0]; H.lead = [0, 0];
     if (!m || !m.wreck) {
       quakeRoute(false); quakeCalm(true); H.asked = H.flew = false; H.settled = 0; H.told = H.chatAt = 0; H.down = undefined; H.said.length = 0; H.drops = '';
@@ -5380,6 +6290,9 @@
   // same checks, in the same order, as the events' ready() and canStart() below
   const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
   function eventWhy(kind) {
+    if (quakeShaking()) return 'the cataclysm is running';
+    if (tunnelShot) return 'The Long Way Back is playing';
+    if (window.worldHall?.agents?.active) return 'A special event is running';
     if (window.worldHall.onAir()) return window.worldHall.onAir();
     const now = 'now: ' + (PHASE_NAMES[show.phase] || show.phase);
     if (show.discussion) return 'the audience Q&A is on';
@@ -5437,7 +6350,9 @@
         },
         phoneFloat: w => floatAt(w, '📵', '#d2e7ff', 39),
         resumePatrol: usherNext,
+        blockReason: eventWhy,
         ready: kind => {
+          if (window.worldHall.agents?.active || quakeShaking()) return false;
           if (window.worldHall.onAir() || show.discussion) return false;
           if (!L || !screenPoly || houseOut || shotsActive || director.follow || director.wantNext || director.outro) return false;
           if (kind === 'phone-check') return show.phase === 'dim' && dark() && $('stage').classList.contains('dim-done')
@@ -5450,6 +6365,7 @@
         },
         canStart: () => !hall.snacker && !walkers.has('#vendor') && !hall.cleaning,
         startNative: startHallEvent,
+        probeNative: kind => startHallEvent(kind, true),
         staff: (id='mic-runner') => crewWalker(id, SB.emotes?.names?.has('FeelsOkayMan') ? 'FeelsOkayMan' : Cinema.defaultEmote('roxy-usher'), {cap:true, pace:1.65}),
         dismissStaff: crewDone,
         breakRemaining: () => Math.max(0,(show.intermissionUntil-Date.now())/1000),

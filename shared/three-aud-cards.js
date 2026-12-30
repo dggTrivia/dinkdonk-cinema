@@ -81,6 +81,8 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
           uv+=shift*vMisc.x/vec2(textureSize(uAtlas,0));
         }
         c = textureGrad(uAtlas,uv,dx,dy);
+        // Negative face kinds carry a transient sepia amount for Oz.
+        if(vMisc.w<0.)c.rgb=mix(c.rgb,dot(c.rgb,vec3(.26,.64,.10))*vec3(1.13,.94,.73),-vMisc.w);
         c.rgb *= vMisc.z;
       }
       if (c.a * vMisc.y < .002) discard;
@@ -238,11 +240,16 @@ export function auditoriumCards(renderer,atlas,root) {
           // Upright cards pivot about the foot. The contact patch lies on the floor.
           const ground=s.kind===1, spread=ground ? dy*Math.sqrt(3) : 0;
           const reach = s.foreground ? 1.65 : s.carry ? .23 : 0;
+          if(s.cctvCorners){
+            const corner=s.cctvCorners[k];
+            data[o++]=corner.x;data[o++]=corner.y;data[o++]=corner.z;
+          }else{
           data[o++] = u+side.x*dx+side.z*spread+front.x*reach;
           data[o++] = h/unit+(ground?.012:dy)+front.y*reach;
           data[o++] = v+side.z*dx-side.x*spread+front.z*reach;
+          }
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
-          data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.kind || 0;
+          data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.face && s.ozSepia ? -s.ozSepia : (s.kind || 0);
           data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2]; data[o++] = clip[3] || 0;
           data[o++] = s.pixelX ?? (s.dv || 0); data[o++] = s.pixelY ?? (s.house || 0);
         }

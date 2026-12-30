@@ -1,0 +1,2 @@
+// Names only. The selected atlas loads after the room resolves a seat.
+window.TunnelCast=Object.freeze(["AlienPls", "Aware", "BINGQILIN", "CHILLS", "COPIUM", "Cucked", "Dancer", "DankWave", "EatFresh", "FishShy", "FiveHead", "FLIPMYBURGER", "GAMBA", "GatoPls", "mhm", "monkaSMEGA", "monkaVIRUS", "NAILS", "NODDERS", "NOPERS", "OOOO", "PepegaCredit", "PepeSteer", "POPPERS", "PoroPls", "RainbowPls", "SHROOMSTINY", "SideEye", "Skip", "ThisIsFine", "TINYING", "VeryPog", "VIDEOGAMES", "YAP"]);

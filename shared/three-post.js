@@ -592,5 +592,16 @@ export function roomPass(renderer,agx=null,lights=null){
   draw.longGlow=on=>{longGlow=on;};
   // Weather tests the actual visible room surface at each covered pixel.
   draw.roomDepth=hdr.depthTexture;
+  draw.compileEvent=(stage,camera,scene)=>{
+    // Select the auditorium's linear color and tone-mapping program variants.
+    // compileAsync submits compilation synchronously, then polls for readiness.
+    const previous=renderer.getRenderTarget();
+    const face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel();
+    try{
+      renderer.setRenderTarget(hdr);
+      return renderer.compileAsync(stage,camera,scene);
+    }
+    finally{renderer.setRenderTarget(previous,face,level)}
+  };
   return draw;
 }

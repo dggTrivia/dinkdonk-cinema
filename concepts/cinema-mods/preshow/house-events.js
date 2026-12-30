@@ -261,6 +261,7 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
       }
       return;
     }
+    if (!visible()) { stop('interrupted'); return; }
     checkPhase();if(!live)return;
     const s=live;
     if(s.native){
@@ -282,7 +283,30 @@ export function createHouseEvents(host, query, { allowed = ids, automatic = quer
   window.addEventListener('obsSourceActiveChanged',e=>{sourceActive=e.detail?.active!==false;if(!sourceActive)interrupt();});
   const wantsPhoneCheck = () => !live && !checkedDim && visible() && allowed.includes('phone-check') &&
     (cue?.state==='waiting' ? cue.kind==='phone-check' : enabled && (pending ? pending==='phone-check' : automatic));
-  return {wantsPhoneCheck,play,request,step,stop,interrupt,checkPhase,patrolReady,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
+  function readiness(kind){
+    if(live || cue?.state==='waiting')return 'Another event is playing or queued';
+    if(!visible())return 'Show auditorium in OBS';
+    if(!host.ready(kind))return host.blockReason?.(kind)||'Check phase, screen and camera';
+    if(host.canStart?.()===false)return 'Waiting for clear aisles';
+    if(kind==='phone-check'){
+      if(checkedDim)return 'Already played this lights-down';
+      if(!host.phoneWide())return 'Switch to wide shot';
+      if(host.waitingForUsher())return 'Waiting for usher';
+      return host.startPhoneCheck(host,false,true)?'':'Need guests in adjacent aisle rows';
+    }
+    if(kind==='aisle-vendor')return (host.probeNative?.(kind) ?? host.seated().length>=8)?'':'Need eight seated guests';
+    if(kind==='popcorn-run')return (host.probeNative?.(kind) ?? host.seated().some(w=>!w.dozing&&!w.texting&&!w.pendingSeat))?'':'Need one awake, free guest';
+    if(guestEvents[kind])return guestEvents[kind](host,false,true)?'':({
+      'popcorn-pass':'Need a neighboring pair with one popcorn',
+      'beach-ball':'Need four awake, visible guests',
+      'interval-ices':'Need 50 seconds left and a clear aisle seat'
+    })[kind];
+    return 'Unavailable';
+  }
+  const eligibility=()=>Object.fromEntries(allowed.map(kind=>{
+    try{return [kind,readiness(kind)];}catch{return [kind,'Checking cast'];}
+  }));
+  return {eligibility,wantsPhoneCheck,play,request,step,stop,interrupt,checkPhase,patrolReady,setEnabled,playing:()=>!!live,pose:w=>live?.native?.pose?.(w) ?? live?.poses?.get(w),
     camera:()=>live?.native?.camera?.(),
     actionBounds:()=>live?.native?.bounds,
     occlusionBox:()=>live?.native?.occlusionBox,

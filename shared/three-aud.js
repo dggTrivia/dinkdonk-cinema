@@ -116,6 +116,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
   const projection = new T.Matrix4(), crop = new T.Matrix4(), point = new T.Vector3();
   const pivot = new T.Matrix4();
   function cut(name) {
+    if (api.agents?.active) return false;
     if (['auditorium','aud','cinema','cut-to-cinema'].includes(name)) target='aud';
     else if (['lobby','cut-to-lobby'].includes(name)) target='lobby';
     else return;
@@ -126,6 +127,7 @@ export async function connectAuditorium(world,q,{recovery,onAir,worldState,settl
     }
   }
   function fly(options) {
+    if (api.agents?.active) return false;
     commanded=true;
     target=null;
     return flight.play(options);

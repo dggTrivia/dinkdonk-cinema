@@ -47,6 +47,7 @@ copy(path.join(STANDBY, 'shared', 'cinema-redirect.js'), path.join(OUT, 'cinema-
 for (const f of ['server.js', 'package.json']) copy(path.join(WEB, f), path.join(OUT, f));
 copy(path.join(STANDBY, 'shared', 'room.js'), path.join(OUT, 'room.js'));   // shared room state (web/PLAN-shared-rooms.md)
 copy(path.join(STANDBY, 'shared', 'house-notice.js'), path.join(OUT, 'house-notice.js'));
+copy(path.join(STANDBY, 'shared', 'avatar-blocklist.json'), path.join(OUT, 'avatar-blocklist.json'));   // room.js asks for it
 copy(path.join(STANDBY, 'shared', 'discussion.js'), path.join(OUT, 'discussion.js'));
 copy(path.join(STANDBY, 'shared', 'settings.js'), path.join(OUT, 'settings.js'));   // the panel's scene settings (per room)
 copy(path.join(STANDBY, 'shared', 'look-director.js'), path.join(OUT, 'look-director.js'));   // the filters' names, for settings.js

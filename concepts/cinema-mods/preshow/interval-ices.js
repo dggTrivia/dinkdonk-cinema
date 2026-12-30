@@ -61,9 +61,10 @@ function clearServiceSpot(host){
   }
   return best;
 }
-export function startIntervalIces(host,reduced){
+export function startIntervalIces(host,reduced, probe=false){
   if(host.breakRemaining()<50)return null;
   const spot=clearServiceSpot(host);if(!spot)return null;
+  if(probe)return true;
   const {guest}=spot,seat=guest.seat;
   const usher=host.staff('interval-ices');if(!usher)return null;
   const tray=makeTray(usher),world=usher.el.parentNode;

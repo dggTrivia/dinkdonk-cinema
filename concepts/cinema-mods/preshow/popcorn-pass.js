@@ -18,9 +18,10 @@ function chooseNeighbors(host) {
   return null;
 }
 
-export function startPopcornPass(host, reduced) {
+export function startPopcornPass(host, reduced, probe=false) {
   const pair = chooseNeighbors(host);
   if (!pair) return null;
+  if(probe)return true;
   const [owner, guest] = pair, seats = pair.map(w => w.seat);
   const original = owner.item, visibility = original.style.visibility;
   const bucket = original.cloneNode(false);

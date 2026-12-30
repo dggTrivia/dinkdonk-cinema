@@ -94,7 +94,7 @@ export function availablePhoneUsher(u) {
   return !!u && u.seen && u.box && !u.inCorr && !u.leaving && (!u.task || (u.task === 'patrol-back' && AISLES.some(a => near(a,u.pos[0]))));
 }
 
-export function startPhoneCheck(host, reduced) {
+export function startPhoneCheck(host, reduced, probe=false) {
   if (!host.phoneWide()) return null;
   const u = host.phoneUsher();
   if (!availablePhoneUsher(u)) return null;
@@ -106,6 +106,7 @@ export function startPhoneCheck(host, reduced) {
   const junction = ingress.at(-1) || u.pos;
   const group = chooseCast(host, junction);
   if (!group) return null;
+  if(probe)return true;
   const {cast, aisle} = group;
   const stops = rowStops(host,cast,aisle,u);
   const firstStop = stops.get(cast[0].seat.row);

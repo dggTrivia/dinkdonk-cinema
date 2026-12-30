@@ -60,7 +60,7 @@ const FPS = { ...pick('fps', 'Frame rate', [[30, '30 fps (steady, the default)']
 
 // owner, 23 Dec 2026: how fast everyone walks, each room on its own
 const WALKSPEED = num('walkspeed', 'Walking speed', 0.5, 2, 0.05, 1, 'People', '1 = normal, 0.5 = half as fast, 2 = twice as fast; slow emotes such as the turtle stay slower than the rest');
-const SCHEMA = {
+const BASE_SCHEMA = {
   lobby: [
     FPS,
     // the street marquee's letterboard (cinema-3d.html showMarquee): empty = the automatic film text, "-" = a blank line
@@ -148,7 +148,11 @@ function normalize(def, value) {
   return Math.min(def.max, Math.max(def.min, stepped));
 }
 
-function createSettings({ file = null, log = () => {} } = {}) {
+// The arrivals queue with its join overlay and guest tools (nuddel's Cinema Lab, 29 Dec 2026): the local server only.
+const QUEUE = { ...bool('queue', 'Arrivals queue', false, 'People', 'guests sign up and wait until you let them in; off = everybody walks in on their own'), card: 'queue' };
+
+function createSettings({ file = null, log = () => {}, queue = false } = {}) {
+  const SCHEMA = queue ? { ...BASE_SCHEMA, lobby: [...BASE_SCHEMA.lobby, QUEUE] } : BASE_SCHEMA;
   const values = { lobby: {}, auditorium: {} };
   if (file) {
     try {
@@ -217,4 +221,4 @@ function createSettings({ file = null, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createSettings, SCHEMA };
+module.exports = { createSettings, SCHEMA: BASE_SCHEMA };

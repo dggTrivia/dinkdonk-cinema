@@ -102,9 +102,23 @@
   .state { color: var(--dim); font-size: 13px; }
   .state b { color: var(--text); font-weight: 600; }
   .state:empty { display: none; }
+  .seat-cleanup { border-block: 1px solid var(--line); padding: 10px 0; margin: 10px 0; }
+  #queue-pace[aria-pressed="true"] { background: var(--acc); color: #111820; }
+  .seat-cleanup h3 { font-size: 13px; margin: 0 0 8px; }
+  .seat-cleanup .row { margin: 6px 0; }
+  .seat-cleanup input[type="number"] { width: 6em; }
   .grp .state { margin-top: 8px; }
   .grp .state + .state { margin-top: 3px; }
   /* what the chosen timed event does and needs (7 Dec 2026, from a chatter's suggestion) */
+  #night-dashboard .tile-room, #night-dashboard #lobby-queue { flex: 1 1 42%; min-width: min(100%, 300px); }
+  #guest-counts, #admission-note { margin: 6px 0; line-height: 1.55; }
+  #admission-note { color: #f8c570; }
+  .event-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,152px),1fr)); gap:7px; margin:8px 0; }
+  .event-cards button { text-align:left; white-space:normal; padding:10px; line-height:1.25; border-left:3px solid #ff9999; }
+  .event-cards button[data-state="ready"] { border-left-color:#65dbaa; }
+  .event-cards button[data-state="waiting"] { border-left-color:#f8c570; }
+  .event-cards button[aria-pressed="true"] { background:#253953; outline:1px solid #8cbbee; }
+  .event-cards small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:5px; color:var(--soft); font-size:12px; }
   .event-info { margin-top: 8px; font-size: 13px; color: var(--dim); display: grid; gap: 3px; }
   .event-info:empty { display: none; }
   .event-info b { color: var(--text); font-weight: 600; margin-right: 6px; }
@@ -313,8 +327,88 @@
   #cue-desk ol{padding:0;margin:10px 0;list-style:none}#cue-desk li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}
   #cue-desk li small{display:block;color:var(--dim);overflow-wrap:anywhere}#cue-desk [data-state=playing] strong{color:#b3eec1}
   #cue-desk [data-desk=reason],#cue-desk [data-desk=feedback]{font-size:12px;margin:4px 0;color:var(--dim)}
+
+#sp-load:not([hidden]){display:flex;align-items:center;gap:10px;margin:8px 0 12px;padding:7px 10px;border-radius:9px;background:#10141d;color:#bdc6d5;font:600 13px system-ui}
+#sp-load-state{flex:1}
+#sp-load-state:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px}
+#sp-load[data-state=ready]{color:#80dfbc}
+#sp-load[data-state=preparing]{color:#ffcd81}
+#sp-load[data-state=error]{color:#ff9f93}
+#sp-prep{padding:5px 11px;font-size:13px}
 </style>
-</head>
+<style>
+#guest-tools{margin-top:10px;font-size:13px;overflow-wrap:anywhere}
+#guest-tools summary{cursor:pointer}
+#guest-tools select,#guest-tools input{min-width:0;max-width:100%}
+#guest-tools button{font-size:13px}
+#guest-tools progress{width:100%;accent-color:#54d5a6}
+#guest-tools .row{margin:6px 0}
+#guest-feedback,#admission-note{color:#f9c87a}
+</style><style>
+#lab-crowd {gap:6px;margin-left:0}
+#lab-crowd .seg button {padding:5px 10px;color:#aee9da}
+#lab-crowd .seg button:disabled {opacity:.5}
+#lab-crowd strong {font-size:12px;color:#aee9da;white-space:nowrap}
+#agents-panel {order:2;--mint:#8ce8d2;--indicator:#f5c47a;container-type:inline-size;border-color:#3b4e56}
+#agents-panel[data-state="ready"] {--indicator:var(--mint)}
+#agents-panel[data-state="active"] {--indicator:#ff9286;border-color:#aa625e}
+#agents-panel .card-h {justify-content:space-between;align-items:center}
+#agents-panel h2 {color:var(--mint)}
+.sp-mode {font-size:12px;color:#b4c5cf}
+.sp-feature {position:relative;isolation:isolate;overflow:hidden;background:#10141e;border:1px solid #35414f;border-radius:10px}
+.sp-art {position:absolute;inset:0 0 0 48%;background:linear-gradient(90deg,#10141e,transparent 31%),url(shared/agents-cover.png) 28% 56%/cover;z-index:-1}
+.sp-copy {width:53%;box-sizing:border-box;padding:16px;color:#c4cdd9;font-size:13px;line-height:1.42}
+.sp-meta {font-size:10px;color:#f3cc8d;letter-spacing:.12em;font-weight:750}
+#agents-panel h3 {font-size:clamp(19px,4.1cqw,27px);line-height:1.1;margin:6px 0 8px;color:#fff;letter-spacing:-.025em}
+.sp-options,.sp-footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-options {margin:12px 0 7px}
+#agents-panel label {display:inline-flex;align-items:center;gap:7px;color:#d2dae5;cursor:pointer;font-size:13px;padding:6px 9px;border:1px solid #394451;border-radius:7px}
+#agents-panel label:has(:checked){background:#173633;color:#b9f4e7;border-color:#36655f}
+#agents-panel input[type=checkbox] {margin:0;accent-color:var(--mint);width:15px;height:15px}
+.sp-hint {color:#b8c2d0;font-size:12px;line-height:1.5}
+#sp-flash {color:#ffcf90}
+.sp-footer {margin-top:12px;border-top:1px solid #35414f;padding-top:12px}
+.sp-status {display:flex;align-items:center;gap:8px;flex:1 1 150px;font-size:13px;color:var(--indicator)}
+.sp-status:before {content:"";flex:none;background:currentColor;width:8px;height:8px;border-radius:50%}
+#feature{margin-top:18px;padding-top:16px;border-top:1px solid #465055}
+#feature .sp-feature{background:linear-gradient(115deg,#161923,#593729);padding:16px}
+#feature[data-show=kernel] .sp-feature{background:linear-gradient(90deg,#171420 24%,#171420df 52%,transparent),url('kernel/poster.webp') right center/auto 100% no-repeat #171420}
+#feature[data-show=kernel] #feature-blurb{max-width:60%}
+#feature[data-show=nope] .sp-feature{background:linear-gradient(115deg,#1a1516,#563425)}
+#tunnel-eligible summary {cursor:pointer}
+#tunnel-eligible p {margin:6px 0 0}
+#feature[data-show=ufo] .sp-feature{background:linear-gradient(115deg,#161923,#10463e)}
+#feature[data-show=cctv] .sp-feature{background:linear-gradient(115deg,#161923,#384535)}
+#feature select{flex:1;min-width:130px;max-width:100%}
+#feature [hidden]{display:none}
+#feature-run{background:#8ce8d2;color:#082420;font-weight:bold}
+#kiss-panel{margin-top:18px;padding-top:18px;border-top:1px solid #465055}
+#kiss-panel .sp-feature{background:radial-gradient(circle at 83% 40%,#af2055,#4b1930 33%,#171521 72%);overflow:hidden}
+#kiss-panel .sp-copy{width:68%}
+#kiss-panel .sp-feature:after{content:"♥";position:absolute;right:7%;top:47%;transform:translateY(-50%) rotate(-13deg);font:bold 87px Arial;color:#ffcfcb;text-shadow:0 5px #dd2454,0 0 20px #fa3977}
+#kiss-panel .sp-meta{color:#ffaecc}
+#kiss-seat{width:100%;margin-top:12px}
+#kiss-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#kiss-side button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:9px}
+#kiss-side button[aria-pressed=true]{background:#511c35;color:#ffd2df;border-color:#fa6896}
+#kiss-run{background:#ffa4c2;color:#31061e;border:0}
+#kiss-run,#kiss-stop{min-height:38px;font-weight:700}
+#dig-panel{border-top:1px solid #465055;margin-top:18px;padding-top:18px}
+#dig-guest{max-width:100%;flex:1 1 175px}
+#dig-panel .dig-feature{background:linear-gradient(110deg,#12141d 40%,#41242a 85%,#853b21)}
+#dig-panel .dig-feature .sp-copy{width:56%}
+#dig-run{background:#ffcb87;color:#25180b;border:0}
+#dig-stop:enabled{background:#612b31;color:white}
+#dig-run,#dig-stop,#agent-run,#agent-stop {font-weight:700;min-height:38px}
+#agent-run {background:var(--mint);color:#102521;border:0}
+#agent-stop:enabled {color:#ffd4d0;border-color:#b95150;background:#612b31}
+@container(max-width:470px){
+.sp-art {position:relative;inset:auto;height:clamp(100px,36cqw,155px);background:linear-gradient(transparent 70%,#10141e),url(shared/agents-cover.png) center 53%/cover}
+.sp-copy {padding:8px 12px 13px;width:100%}
+.sp-status{flex-basis:100%}
+#agent-run {flex:1}
+}
+</style><link rel="stylesheet" href="shared/special-desk.css"></head>
 <body data-scene="lobby">
 <header class="top">
   <div class="top-in">
@@ -327,18 +421,47 @@
     <div class="scene top-fps" role="group" aria-label="Frame rate for both rooms"><span class="scene-l">Frame rate</span><div class="seg" id="fpsseg">
       <button data-fps="30" title="Both rooms draw at a steady 30 fps (the default)">30</button><button data-fps="60" title="Both rooms draw at up to 60 fps">60</button><button data-fps="0" title="Both rooms draw as fast as the PC can (OBS's own source fps still applies)">Uncapped</button></div></div>
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
+    <div class="scene" id="lab-crowd" hidden>
+      <button id="sp-jump" type="button" aria-controls="agents-panel" title="Go to the special events of the auditorium">Special events ↓</button>
+    </div>
     <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
       <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div>
       <button id="resetall" class="reset-all" title="A fresh evening on every screen: a cataclysm is repaired, events stop, everyone leaves both rooms, the auditorium goes back to Seating, weather, filters and City view go back to normal. Bubbles, names, limits, volume and frame rate stay. Happens by itself after 6 hours with no screen open.">Reset all</button></div>
   </div>
+  <div id="sp-live" hidden><strong id="sp-live-name"></strong><span id="sp-live-note"></span><button id="sp-live-stop">■ Stop event</button></div>
 </header>
 
 <main class="wrap">
   <!-- what is happening now: the shared room, the camera, and the selected scene's show (poll, or phase and film) -->
   <section class="now" id="now" aria-label="Now">
     <h2 class="now-h">Now</h2>
-    <div class="tiles">
-      <div class="tile tile-room" id="roomcard" hidden><div class="tile-l">Room</div><div id="roomstate"></div><button id="open-seating-plan" type="button">Seating plan</button></div>
+    <div class="tiles" id="night-dashboard">
+      <div class="tile tile-room" id="roomcard" hidden><div class="tile-l">Room</div><div id="roomstate"></div><button id="open-seating-plan" type="button">Seating plan</button>
+        <div id="guest-tools" hidden>
+          <progress id="seat-percent" max="100" aria-label="Seated percentage"></progress>
+          <div id="guest-counts"></div><div id="admission-note"></div>
+          <div id="watch-note" role="status"></div>
+          <details><summary id="guest-tools-title">Find a guest</summary>
+            <div class="row"><input id="guest-name" type="search" maxlength="25" placeholder="DGG username" aria-label="Guest name"><button id="watch-guest">Watch arrival</button></div>
+            <div id="guest-results"></div>
+            <div class="row queue-only"><select id="seat-choice" aria-label="Available seat"></select><button id="reserve-guest">Reserve</button></div>
+            <div class="queue-only">Holds a regular seat until the guest joins, you release it or cinema resets.</div>
+            <div id="bookings"></div>
+          </details>
+          <div id="guest-feedback" role="status"></div>
+        </div></div>
+      <div class="tile" id="lobby-queue" hidden>
+        <div class="tile-l">Lobby arrivals</div>
+        <div class="row">
+          <button type="button" id="queue-intake" disabled>Pause new signups</button>
+          <button type="button" id="queue-entrance" disabled>Release queue</button>
+          <button type="button" id="queue-pace" disabled title="Release guests more often and speed up their walks">Release with Fast fill</button>
+          <button type="button" id="queue-clear" disabled title="Clear people waiting to enter the lobby">Clear waiting queue</button>
+          <button type="button" id="join-overlay" disabled aria-pressed="false" title="Show the current chat signup instructions on both cinema views">Show join overlay</button>
+        </div>
+        <div id="queue-status" role="status"></div>
+        <div class="state">While queued, type !sitwith @name to request a neighboring seat. Signups expire after 15 minutes without chat. As regular seats fill, queued Yees get first access to open front seats.</div>
+      </div>
       <div class="tile"><div class="tile-l">Camera</div><div class="val" id="dirstate"></div></div>
       <div class="tile lobby-only"><div class="tile-l">Poll</div><div class="val" id="pollstate"></div></div>
       <div class="tile aud-only"><div class="tile-l">Show</div><div class="val" id="phasestate"></div></div>
@@ -398,6 +521,7 @@
           </div>
         </div>
       </section>
+
 
       <section class="card" id="cameracard">
         <div class="card-h"><h2>Camera</h2></div>
@@ -492,13 +616,126 @@
         </div>
       </section>
 
+      <section class="card aud-only" id="agents-panel" aria-labelledby="sp-heading" data-state="waiting">
+        <div class="card-h"><h2 id="sp-heading">Special events</h2><span class="sp-mode" id="lab-seats"></span><button type="button" id="lab-clear" hidden title="The Ratatouille show leaves its MovieCritic in a seat; this sends him away">Release MovieCritic</button></div>
+        <div id="sp-load" hidden><span id="sp-load-state" role="status"></span><button id="sp-prep" type="button">Preload</button></div>
+        <div id="sp-feedback"  role="status"></div><div id="sp-current" hidden><div id="sp-playing-art" aria-hidden="true"></div><div><strong id="sp-title"></strong><div id="sp-phase"></div></div><span id="sp-time"></span><button id="sp-end">■ Stop event</button></div>
+        <progress id="sp-progress" hidden aria-label="Playback"></progress>
+        <div id="sp-edit">
+          <div id="sp-nav">
+           <button id="sp-browse" type="button" aria-expanded="false" aria-controls="sp-library">Browse events</button>
+           <span id="sp-index"></span>
+           <button id="sp-prev" type="button" aria-label="Previous event" title="Previous event">‹</button>
+           <button id="sp-next" type="button" aria-label="Next event" title="Next event">›</button>
+          </div>
+          <div id="sp-library">
+           <input type="search" id="sp-search" placeholder="Find a movie or event" aria-label="Find a movie or event">
+           <div id="sp-list" role="group" aria-label="Special events"></div>
+           <p id="sp-none" hidden>No matches. Try a shorter name.</p>
+          </div>
+          <div id="sp-setup">
+          <div class="sp-hero"><div id="sp-artwork" aria-hidden="true"></div><div class="sp-detail"><div class="desk-head"><h3 id="sp-name" aria-live="polite"></h3><select hidden id="sp-pick" aria-label="Choose a special event" aria-describedby="sp-desc"></select></div>
+          <div class="sp-facts"><span id="sp-length"></span><span id="sp-cast"></span></div>
+          <div id="sp-desc"></div></div></div>
+          <div id="agent-panel">
+        <div class="sp-feature">
+          <div class="sp-art" aria-hidden="true"></div>
+          <div class="sp-copy"><div class="sp-meta">MEN IN BLACK &nbsp; / &nbsp; 1 MIN 55 SEC</div>
+            <h3>Men in Black · Double Exposure</h3>
+            <div>Two agents track a missing galaxy to a cat’s collar.</div>
+          </div>
+        </div>
+        <div class="sp-options">
+          <label><input type="checkbox" id="agent-soft"> Gentle flash</label>
+          <label><input type="checkbox" id="agent-sound" checked> Effects</label>
+          <label><input type="checkbox" id="agent-music" checked> MIB music</label>
+        </div>
+        <div class="sp-hint"><span id="sp-flash">One bright flash</span> · Camera locked during playback</div>
+        <div class="sp-footer">
+          <div class="sp-status"><span id="agent-note" role="status">Checking auditorium…</span></div>
+          <button id="agent-run" disabled>▶ &nbsp;Run event</button><button id="agent-stop" disabled>■ &nbsp;Stop</button>
+        </div>
+        </div>
+        <div id="dig-panel" hidden>
+          <div class="sp-feature dig-feature">
+            <svg viewBox="0 0 200 112" aria-hidden="true" style="position:absolute;right:0;top:0;height:100%;width:47%" shape-rendering="crispEdges">
+              <path fill="#ee6024" d="M0 112v-8h35v-9h22v7h47V90h31v8h22V86h43v26z"/>
+              <path fill="#ffba31" d="M30 112v-5h32v-4h16v9m40 0v-9h32v9m19-19h10v9h-10M33 78h6v6h-6"/>
+              <g transform="rotate(43 100 55)"><path fill="#a0582b" stroke="#201b21" stroke-width="4" d="M94 27h12v77H94z"/><path fill="#f5bc59" d="M95 55h9v5h-9m0 27h9v6h-9"/>
+              <path stroke="#10333b" stroke-width="4" fill="#a3a5af" d="M58 55V35h9V25h15V16h36v9h15v10h9v20l-14-14h-18v6H90v-6H72Z"/><path fill="#ffffff" d="M85 19h30v7H85z"/></g>
+            </svg>
+            <div class="sp-copy"><div class="sp-meta">VOXEL MINING &nbsp; / &nbsp; 54 SEC</div>
+              <h3>Minecraft · Never Dig Straight Down</h3><div>Six blocks, a lava pit and a very discreet janitor.</div>
+            </div>
+          </div>
+          <div class="sp-options">
+            <select id="dig-guest" aria-label="Miner"><option value="">Random seated chatter</option></select>
+            <label><input type="checkbox" id="dig-respawn"> Respawn</label>
+            <label><input type="checkbox" checked id="dig-sound"> Effects</label>
+            <label><input type="checkbox" id="dig-music" checked> Mice on Venus</label>
+          </div>
+          <div class="sp-hint" id="dig-hint">The miner loses their seat on death.</div>
+          <div id="dig-audio-note" role="status" style="color:#ffcb87;font-size:13px"></div><div class="sp-footer"><div class="sp-status"><span id="dig-note" role="status"></span></div>
+           <button id="dig-retry" hidden>Retry assets</button><button id="dig-run" disabled>▶ &nbsp;Run event</button><button id="dig-stop" disabled>■ &nbsp;Stop</button></div>
+        </div>
+        <div id="feature" hidden>
+         <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option></select></div>
+         <div class="sp-feature"><div class="sp-meta" id="feature-meta"></div><h3 id="feature-title"></h3><div id="feature-blurb"></div></div>
+         <a hidden id="kernel-preview" style="display:inline-block;margin-top:12px;color:#ffd398" href="kernel/preview.html" target="kernel-preview">Rehearse without an audience ↗</a>
+         <select id="kernel-clip" aria-label="Flashback clip" hidden style="width:100%;margin-top:12px">
+          <option value="">Shuffle all six</option>
+          <option value="rvZdVqdrkN4">Rate Destiny's New Coat · 0:41–1:05</option>
+          <option value="bfSB-T4dCug">Destiny tries telling a joke - Starcraft 2 · 1:10–1:52</option>
+          <option value="GbP9e5UV7qI">My 10.5g Shrooms Trip · 26:31.8–26:51.8</option>
+          <option value="YqWWjJFFkZE">I feel like I've outpaced him, intellectually · Full</option>
+          <option value="nel1PuR0y4g">Vaush has cold hands · Full</option>
+          <option value="nO2_XFbG7-Y">IT'S BECAUSE YOU'RE YELLING · Full</option>
+         </select>
+         <div id="sorting-options" hidden style="margin:8px 0"><label>Guests <select id="sort-count"><option>1</option><option>2</option><option>3</option></select></label> <label><input type="checkbox" id="sort-change"> Keep house emotes</label><div class="sp-options" id="sort-row0"><select aria-label="Guest 1" id="sort-guest0"></select><select aria-label="House 1" id="sort-house0"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row1"><select aria-label="Guest 2" id="sort-guest1"></select><select aria-label="House 2" id="sort-house1"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row2"><select aria-label="Guest 3" id="sort-guest2"></select><select aria-label="House 3" id="sort-house2"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div></div><div class="sp-options"><select id="feature-a" aria-label="First guest"></select><select id="feature-b" aria-label="Second guest"></select></div>
+         <details id="tunnel-eligible" class="sp-hint" hidden>
+          <summary>Eligible emotes (34)</summary>
+          <p id="tunnel-emotes">AlienPls · Aware · BINGQILIN · CHILLS · COPIUM · Cucked · Dancer · DankWave · EatFresh · FishShy · FiveHead · FLIPMYBURGER · GAMBA · GatoPls · mhm · monkaSMEGA · monkaVIRUS · NAILS · NODDERS · NOPERS · OOOO · PepegaCredit · PepeSteer · POPPERS · PoroPls · RainbowPls · SHROOMSTINY · SideEye · Skip · ThisIsFine · TINYING · VeryPog · VIDEOGAMES · YAP</p>
+         </details>
+         <div id="feature-options" class="sp-options"><select id="feature-winner" aria-label="Winner"><option value="-1">Random winner</option><option value="0">Pepe wins</option><option value="1">Yee wins</option></select>
+          <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
+         <div id="tunnel-options" class="sp-options" hidden>
+          <label><input type="checkbox" id="tunnel-music" checked> Music</label>
+          <select id="tunnel-track" aria-label="Soundtrack">
+           <option value="time">Time</option>
+           <option value="destabilization">Destabilization</option>
+          </select>
+         </div>
+         <div class="sp-footer"><div class="sp-status" id="feature-info"></div><button id="feature-run" disabled>▶ Run event</button><button id="feature-stop" disabled>■ Stop</button></div>
+        </div>
+        <div id="kiss-panel" hidden>
+          <div class="sp-feature"><div class="sp-copy"><div class="sp-meta">LIVE CAM &nbsp; / &nbsp; 12–22 SEC</div>
+          <h3>Kiss Cam</h3>Up to two pairs pass before your picks get the spotlight.</div></div>
+          <select id="kiss-seat" aria-label="Kiss Cam seat"></select>
+          <div id="kiss-side"><button id="kiss-left" disabled>← Left</button><button id="kiss-right" disabled>Right →</button></div>
+          <div class="sp-hint">Left and right are from the camera’s view.</div>
+          <div class="sp-options">
+           <label><input id="kiss-fx" type="checkbox" checked> Kiss &amp; cheers</label>
+           <label><input id="kiss-music" type="checkbox"> Romantic music</label>
+          </div>
+          <div class="sp-footer"><div class="sp-status"><span id="kiss-note" role="status"></span></div>
+           <button id="kiss-run" disabled>♥ &nbsp;Run event</button><button id="kiss-stop" disabled>■ &nbsp;Stop</button></div>
+        </div>
+        </div>
+        </div>
+      </section>
       <section class="card" id="eventcard">
+        <div class="grp aud-only" id="crowd-actions">
+          <div class="grp-l">Audience reactions</div>
+          <div class="btns"><button data-crowd="wave">Wave</button><button data-crowd="phones">Phone lights</button>
+          <button data-crowd="ovation">Standing ovation</button><button data-crowd="lost">Wrong row</button></div>
+          <div class="state" id="crowd-status" role="status"></div>
+        </div>
         <div class="card-h"><h2>Events</h2></div>
         <div class="grps">
           <div class="grp" id="quake">
             <div class="grp-l">Cataclysm (both rooms)</div>
             <div class="btns">
-              <button type="button" id="quake-go" title="Earthquake in the lobby and the auditorium at the same time. It never starts by itself">Start the cataclysm</button>
+              <button type="button" id="quake-go" disabled title="Earthquake in the lobby and the auditorium at the same time. It never starts by itself">Start the cataclysm</button>
               <button type="button" id="quake-fix" disabled title="The power goes for two seconds, then everything is whole again">Repair everything</button>
             </div>
             <label title="How loud the cataclysm's sound is, in both rooms. All the way to the left: no sound">Sound <input id="quakesound" type="range" min="0" max="1" step="0.05" disabled> <span id="quakesoundv" class="cityv"></span></label>
@@ -602,10 +839,15 @@
           <div class="grp room-only">
             <div class="grp-l">Shared room</div>
             <div class="btns">
-              <label>Who walks in <select id="who"><option value="tag">Only chatters who tag…</option><option value="everyone">Everyone who chats</option></select></label>
+              <label>Who walks in <select id="who"><option value="tag">Only chatters who tag…</option><option value="tag-or-cinema" hidden>Tag or !cinema</option><option value="cinema" hidden>!cinema only</option><option value="everyone">Everyone who chats</option></select></label>
               <input id="whonick" placeholder="nick" maxlength="25" style="width:160px">
               <button id="whoset">Set</button>
             </div>
+          <div class="grp room-only" id="queue-switch" hidden>
+            <div class="grp-l">Arrivals queue</div>
+            <div class="btns"><button type="button" id="queue-toggle" aria-pressed="false">Turn on</button></div>
+            <div class="state" id="queue-switch-note"></div>
+          </div>
           </div>
         </div>
       </details>
@@ -625,6 +867,21 @@
       <section class="card people" id="peoplecard">
         <div class="card-h"><h2>In the cinema</h2><button id="reset" class="danger" hidden>Empty the auditorium (everyone leaves)</button></div>
         <div class="state" id="housestate" hidden style="margin-bottom:8px"></div>
+        <section class="seat-cleanup" id="sleeper-tools" aria-labelledby="seat-cleanup-title" hidden>
+          <h3 id="seat-cleanup-title">Free seats</h3>
+          <button id="auto-refill">Enable auto refill</button>
+          <div class="state" id="refill-info"></div>
+          <div class="row">
+            <label for="sleeper-minutes">Minutes asleep before removal</label>
+            <input type="number" id="sleeper-minutes" min="0" max="1440" step="1" value="30">
+            <span class="state" id="eligible-sleepers"></span>
+          </div>
+          <div class="row">
+            <button type="button" id="kick-sleepers">Kick sleepers &amp; refill</button>
+            <button type="button" id="kick-sleepers-only">Kick sleepers only</button>
+          </div>
+          <div class="state" id="sleeper-status" role="status"></div>
+        </section>
         <div class="people-scroll">
           <table>
             <thead><tr><th>Chatter</th><th>Emote</th><th>Where</th><th></th></tr></thead>
@@ -647,11 +904,15 @@
   }
   let controlVersion = 0;
   const send = (cmd) => {
+    if(locked() && /^(fly|flyback|scene|cut|cut-to-lobby|cut-to-cinema|phase|movie|shot|runEvent|camera|houseOut|outro|follow|remove|reeducate|intermission|crowdAction|random|wide|next|lights|director|zoom|phaseAuto)$/.test(cmd.cmd))return;
     const page = cmd.page || $('page').value;
     if (page === 'auditorium' && controlVersion < 2) { $('screens').textContent = 'Restart standby-server.js to enable safe auditorium controls.'; return; }
     return fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cmd, page }), signal: AbortSignal.timeout(3500) })
-    .then((r) => r.json()).then((j) => { if (!j.screens) $('screens').textContent = 'No screen is open: start the standby screen (or the OBS source) first.'; })
-    .catch(() => { $('screens').textContent = 'The standby server is not reachable (start-standby.bat).'; });
+    .then(r=>r.json()).then(j=>{
+      if(!j.screens)$('screens').textContent=j.error||'Open the standby screen or OBS source first.';
+      return j;
+    })
+    .catch(()=>{const error='The standby server is not reachable (start-standby.bat).';$('screens').textContent=error;return {error}});
   };
   let dir = null;
   let preshow = null;
@@ -696,7 +957,7 @@
   $('movie').onclick = () => aud({ cmd: 'movie' });
   $('outro').onclick = () => aud({ cmd: 'camera', value: 'out' });
   $('houseout').onclick = () => aud({ cmd: 'houseOut', on: !preshow?.houseOut });
-  $('yeefront').onclick = () => aud({ cmd: 'yeefront' });
+  $('yeefront').onclick = () => !locked() && aud({ cmd: 'yeefront' });
   $('reset').onclick = () => aud({ cmd: 'reset' });
   $('screenpick').onchange = (e) => aud({ cmd: 'screen', value: e.target.value });
   $('litter').onclick = () => aud({ cmd: 'litter', on: !(preshow?.litter ?? true) });
@@ -716,6 +977,513 @@
   $('pollzoom').onclick = () => send({ cmd: 'pollzoom', page: 'lobby' });
   // one Fly per 3 s: a double click started two fly-throughs (audit 15 Nov 2026, F1; the lobby ignores a second one too)
   let world = null, worldHall = null;
+  let pendingRun=null, labPending=false, stopping=false, labOffline=false;
+  let quakeState, quakeClockOffset=0, quakePending=false, quakeError='', timedPlaying=false;
+  const quakeBlock = () => quakePending ? 'Wait for the cataclysm command' :
+    quakeState?.repair ? 'Wait for repairs to finish' :
+    quakeState ? 'Repair the cataclysm before running a show' : '';
+  async function labCommand(cmd,extra={}) {
+    if(labPending||locked()||labOffline||!worldHall?.id)return;
+    const clear=cmd==='labTestClear',feedback=$('sp-feedback');
+    if(!clear&&quakeBlock()){feedback.textContent=quakeBlock();return;}
+    const id=worldHall.id,request=crypto.randomUUID();
+    labPending=true;
+    const run=pendingRun=clear?null:{id,request,show:extra.show||({labDig:'dig',labKiss:'kiss'})[cmd]||'agent'};
+    feedback.textContent=clear?'Sending MovieCritic away…':'Starting event…';
+    updateOnStream();
+    try {
+      resetPrepare();
+      const delivery=send({cmd,request,page:'auditorium',id,...extra});
+      if(run)run.delivery=delivery;
+      const result=await delivery;
+      if(run?.cancelled)return;
+      if(!result?.screens){
+        feedback.textContent=result?.error||'No open screen answered. Check the auditorium.';
+        return;
+      }
+      for(let i=0;i<15;i++){
+        await new Promise(resolve=>setTimeout(resolve,300));
+        const a=worldHall?.agents;
+        if(run?.cancelled||worldHall?.id!==id)return;
+        if(run&&a?.preload?.request===request&&a.preload.state==='error'){
+          feedback.textContent=a.preload.message;
+          return;
+        }
+        if(clear ? a?.testCount===0 : a?.active&&a.preload?.request===request){
+          feedback.textContent='';
+          return;
+        }
+      }
+      feedback.textContent=clear?'Not confirmed. Try again.':'Start not confirmed. Check the auditorium and try again.';
+    } finally {pendingRun=null;labPending=false;updateOnStream()}
+  }
+  $('lab-clear').onclick=()=>labCommand('labTestClear');
+  const local3D = !window.DD_WEB;   // the shows run from this PC's own server
+  const featureCopy={
+    heist:['VAULT HEIST   /   108 SEC','Two seated guests sneak through the left door and lower an operative into the vault.'],
+    sorting:['THE SORTING HAT   /   54–93 SEC','The Sorting Hat assigns up to three guests to Hogwarts houses.'],
+    kernel:['FLASHBACK   /   57–84 SEC','One bite of popcorn sends MovieCritic back to a classic DGG clip.'],
+    oz:['THE WIZARD OF OZ   /   1 MIN 30 SEC','A guest brings back a poster that transforms the cinema into Oz.'],
+    'dune-training':['DUNE   /   1 MIN 34 SEC','A trainee learns how a slow blade slips through a shield.'],
+    tunnel:['ROTATING CORRIDOR   /   ABOUT 70 SEC','The cinema doors reopen onto a rotating hotel corridor. One guest has to find the way back.'],
+    horizon:['SKY EXIT   /   2 MIN 32 SEC','A guest spots a hidden camera and escapes through the sky.'],
+    western:['WESTERN   /   75 SEC','PEPE and YEE face off in a quick-draw duel.'],
+    nope:['CREATURE HORROR   /   1 MIN 22 SEC','A creature unfolds overhead and devours a guest in a bloody attack.'],
+    ufo:['SCI-FI   /   33 SEC','A UFO beams up a guest and sends them back as Glorp.'],
+    cctv:['CCTV   /   NIGHT VISION','Night vision catches an unseen force dragging a guest into the tunnel.']
+  };
+  const pickerEvent=$('sp-pick');
+  const extras={
+    agent:['Men in Black · Double Exposure','1 min 55 sec','A cat leads two agents to a secret observatory.'],
+    dig:['Minecraft · Never Dig Straight Down','54 sec','A miner digs into lava. A janitor covers up the hole.'],
+    kiss:['Kiss Cam','12–22 sec','The kiss cam puts two unsuspecting neighbors in the spotlight.']
+  };
+  const catalog=new Map(Object.entries(extras));
+  for(const option of $('feature-show').options){
+    const [meta,summary]=featureCopy[option.value];
+    catalog.set(option.value,[option.text,option.value==='cctv'?'37 sec':meta.split('/').pop().trim().toLowerCase(),summary]);
+  }
+  const groups={
+    'Movies':['dune-training','tunnel','heist','sorting','agent','nope','cctv','kernel','horizon','oz','western'],
+    'Games':['dig'],
+    'Cinema originals':['kiss','ufo']
+  };
+  const remaining=new Set(catalog.keys());
+  for(const [name,ids] of Object.entries(groups)){
+    const group=document.createElement('optgroup');group.label=name;
+    for(const id of ids)if(remaining.delete(id))group.append(new Option(catalog.get(id)[0],id));
+    pickerEvent.append(group);
+  }
+  for(const id of remaining)pickerEvent.add(new Option(catalog.get(id)[0],id));
+  const eventAudio=new Map();
+  const eventRows=new Map();
+  const eventOrder=Array.from(pickerEvent.options,o=>o.value);
+  const browse=$('sp-browse'),library=$('sp-library'),search=$('sp-search'),list=$('sp-list');
+  const aliases={agent:'mib men in black',dig:'minecraft',ufo:'alien glorp',nope:'alien abduction sky air dancers horror',western:'pepe yee',kernel:'moviecritic dgg flashbacks popcorn',sorting:'harry potter',heist:'mission impossible vault golden glorp',cctv:'security camera',tunnel:'inception rotating tunnel hotel lift '+$('tunnel-emotes').textContent};
+  function showLibrary(open){
+    browse.setAttribute('aria-expanded',String(open));
+    browse.textContent=open?'Close list':'Browse events';
+    library.classList.toggle('open',open);
+  }
+  function revealEvent(){
+    const row=eventRows.get(pickerEvent.value);
+    if(!row||row.hidden||!list.clientHeight)return;
+    const y=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    if(y<0||y+row.offsetHeight>list.clientHeight){
+      const group=row.parentElement,heading=group.previousElementSibling;
+      const first=row.getBoundingClientRect().bottom-heading.getBoundingClientRect().top<list.clientHeight
+        ?heading:row.previousElementSibling||row;
+      list.scrollTop+=first.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    }
+  }
+  function filterEvents(){
+    const query=search.value.trim().toLowerCase();
+    for(const row of eventRows.values())row.hidden=!row.dataset.keywords.includes(query);
+    for(const heading of list.querySelectorAll('h4'))heading.hidden=!heading.nextElementSibling.querySelector('button:not([hidden])');
+    $('sp-none').hidden=!!list.querySelector('button:not([hidden])');
+    list.scrollTop=0;
+  }
+  function chooseEvent(id){
+    if(pickerEvent.disabled)return;
+    const compact=browse.offsetWidth>0;
+    if(search.value){search.value='';filterEvents()}
+    pickerEvent.value=id;pickerEvent.onchange();
+    if(compact){showLibrary(false);if(library.contains(document.activeElement))browse.focus({preventScroll:true})}
+    revealEvent();
+  }
+  for(const option of pickerEvent.options){
+    const id=option.value,[title,time]=catalog.get(id);
+    const category=option.parentElement.label||'More';
+    if(list.lastElementChild?.dataset.group!==category){
+      const heading=document.createElement('h4'),section=document.createElement('div');
+      heading.textContent=category;section.dataset.group=category;list.append(heading,section);
+    }
+    const row=document.createElement('button'),thumb=document.createElement('span'),copy=document.createElement('span'),runtime=document.createElement('small');
+    row.type='button';row.className='sp-row';row.dataset.keywords=[title,category,aliases[id],id].join(' ').toLowerCase();
+    thumb.className='sp-thumb';thumb.setAttribute('aria-hidden','true');drawEventArt(thumb,id);
+    copy.textContent=title;runtime.textContent=time;copy.append(runtime);row.append(thumb,copy);
+    row.onclick=()=>chooseEvent(id);list.lastElementChild.append(row);eventRows.set(id,row);
+  }
+  search.oninput=filterEvents;
+  library.onkeydown=e=>{
+    if(e.key==='Escape'){
+      search.value='';filterEvents();showLibrary(false);revealEvent();
+      (browse.offsetWidth?browse:eventRows.get(pickerEvent.value)).focus();return;
+    }
+    const rows=[...eventRows.values()].filter(row=>!row.hidden);
+    if(!rows.length)return;
+    if(e.key==='Enter'&&e.target===search){e.preventDefault();rows[0].click()}
+    if(['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();const index=rows.indexOf(e.target);
+      rows[index<0?0:(index+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
+    }
+  };
+  browse.onclick=()=>{showLibrary(!library.classList.contains('open'));revealEvent();if(library.classList.contains('open'))search.focus({preventScroll:true})};
+  for(const [id,step] of [['sp-prev',-1],['sp-next',1]])$(id).onclick=()=>{
+    chooseEvent(eventOrder[(pickerEvent.selectedIndex+step+eventOrder.length)%eventOrder.length]);
+  };
+  function selectEvent(id){
+    if(id==='studio')id='horizon';
+    if(!catalog.has(id))id='agent';
+    $('sp-feedback').textContent='';
+    pickerEvent.value=id;
+    $('sp-index').textContent=(pickerEvent.selectedIndex+1)+' / '+eventOrder.length;
+    $('sp-name').textContent=catalog.get(id)[0];
+    for(const [value,row] of eventRows)row.setAttribute('aria-pressed',String(value===id));
+    const panel=extras[id]?id:'feature';
+    for(const key of ['agent','dig','kiss','feature'])$(key==='feature'?key:key+'-panel').hidden=key!==panel;
+    if(panel==='feature'){
+      const prev=$('feature-show').value;
+      if(prev!==id){
+        for(const field of ['feature-fx','feature-voice']){
+          const el=$(field);
+          eventAudio.set(prev+field,el.checked);
+          el.checked=eventAudio.get(id+field)??el.defaultChecked;
+        }
+      }
+      $('feature-show').value=id;
+    }
+    $('sp-length').textContent=catalog.get(id)[1];
+    $('sp-cast').textContent=({sorting:'1–3 guests',agent:'No guests required',dig:'1 miner',kiss:'2 guests, up to 6 on camera',western:'2 guests',ufo:'1 guest',nope:'1 guest · leaves seat',tunnel:'1 seated guest',cctv:'1 guest',horizon:'1 guest',oz:'1 guest','dune-training':'2 roles',heist:'2 seated guests',kernel:'0 or 1 guest'})[id]||'Auto cast';
+    drawEventArt($('sp-artwork'),id);
+    $('sp-desc').textContent=catalog.get(id)[2];
+  }
+  function drawEventArt(art,id){
+    if(art.dataset.art===id)return;
+    art.dataset.art=id;
+    art.replaceChildren();
+    art.style.backgroundImage="url(special-events/"+id+"/cover.webp)";
+    art.style.backgroundSize=id==='oz'?'contain':'cover';
+    art.style.backgroundRepeat='no-repeat';
+    if(art.classList.contains('sp-thumb'))art.style.aspectRatio='16 / 9';
+  }
+  selectEvent(localStorage.getItem('lab.show'));
+  new ResizeObserver(revealEvent).observe(list);
+  let prepTimer,prepTicket;
+  function resetPrepare(){
+    clearTimeout(prepTimer);
+    prepTicket=null;
+  }
+  async function prepareSelected(cancel=false){
+    resetPrepare();
+    if(locked()||labPending||labOffline||!worldHall?.id||(!cancel&&quakeBlock()))return;
+    const id=worldHall.id,show=pickerEvent.value;
+    const ticket=prepTicket=crypto.randomUUID();
+    const preloadRequest=cancel?worldHall.agents?.preload?.request:undefined;
+    const audio=cancel?{}:show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
+      show==='nope'?{music:$('nope-music').checked}:{};
+    const result=await send({cmd:cancel?'labUnload':'labPrepare',show,page:'auditorium',id,request:ticket,preloadRequest,...audio});
+    if(ticket===prepTicket&&id===worldHall?.id&&!result?.screens)$('sp-feedback').textContent=result?.error||'Waiting for the auditorium';
+  }
+  $('sp-prep').onclick=()=>prepareSelected($('sp-load').dataset.state==='preparing'||$('sp-load').dataset.state==='ready');
+  function updatePreload(a){
+    const el=$('sp-load'),p=a?.preload;
+    el.hidden=!p||!!a.active;
+    if(el.hidden)return;
+    const state=el.dataset.state=p.id===pickerEvent.value?p.state:'idle';
+    const note=({idle:'Load on run',preparing:'Preparing assets…',ready:'Assets ready',error:p.message||'Preparation failed'})[state]||'Waiting';
+    const status=$('sp-load-state'),button=$('sp-prep');
+    const blocked=state==='idle'||state==='error' ? quakeBlock() : '';
+    if(status.textContent!==(blocked||note))status.textContent=blocked||note;
+    const action=({preparing:'Cancel',ready:'Unload',error:'Retry'})[state]||'Preload';
+    if(button.textContent!==action)button.textContent=action;
+    button.disabled=labPending||labOffline||!!blocked;
+  }
+  pickerEvent.onchange=()=>{
+    resetPrepare();
+    selectEvent(pickerEvent.value);
+    localStorage.setItem('lab.show',pickerEvent.value);
+    const renderer=worldHall?.id;
+    prepTimer=setTimeout(()=>{if(renderer===worldHall?.id)prepareSelected()},400);
+    updateOnStream();
+  };
+  const locked=()=>local3D&&!!(pendingRun||stopping||worldHall?.agents?.active);
+  const stopSpecial=async()=>{
+    if(!locked()||stopping)return;
+    const a=worldHall?.agents,run=a?.active?null:pendingRun;
+    const id=run?.id||worldHall?.id,runRequest=run?.request||a?.preload?.request;
+    if(!id||!runRequest)return;
+    if(pendingRun)pendingRun.cancelled=true;
+    stopping=true;
+    updateDesk(a);
+    try{
+      // Deliver Stop after Run even when both clicks precede the first viewer report.
+      if(run)await run.delivery;
+      const result=await send({cmd:'labAgents',value:'stop',page:'auditorium',id,runRequest});
+      const stillLive=()=>worldHall?.id===id&&worldHall.agents?.active&&worldHall.agents.preload?.request===runRequest;
+      if(result?.screens){
+        for(let i=0;i<12&&stillLive();i++)await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      $('sp-feedback').textContent=!result?.screens||stillLive()?result?.error||'Stop unconfirmed. Check the preview and retry.':'';
+    }finally{
+      stopping=false;
+      updateOnStream();
+    }
+  };
+  $('sp-end').onclick=$('sp-live-stop').onclick=stopSpecial;
+  for(const id of ['sp-end','sp-live-stop']){
+    $(id).setAttribute('aria-keyshortcuts','Escape');
+    $(id).title='Stop event (Esc)';
+  }
+  addEventListener('keydown',e=>{
+    if(!local3D||e.defaultPrevented||e.key!=='Escape'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
+    if(locked()){e.preventDefault();stopSpecial();return}
+    if($('sp-load').dataset.state==='preparing'&&!$('sp-load').hidden){
+      e.preventDefault();prepareSelected(true);
+    }
+  });
+  function updateDesk(a){
+    if(a?.active)resetPrepare();
+    else if(pendingRun)a={active:true,feature:pendingRun.show,note:'Starting event…'};
+    updatePreload(a);
+    const live=!!a?.active;
+    const chosen=pickerEvent.value, key=extras[chosen]?chosen:'feature';
+    const playing=a?.feature||(a?.mining?'dig':a?.kissing?'kiss':'agent');
+    const label=catalog.get(playing)?.[0]||'Special event';
+    for(const id of ['sp-end','sp-live-stop']){
+      $(id).disabled=stopping;
+      $(id).textContent=stopping?'Stopping…':'■ Stop event';
+    }
+    $('yeefront').disabled=live||labPending;
+    if(labOffline){
+      $(key+'-run').disabled=true;
+      $('lab-clear').disabled=true;
+    }
+    if(live)drawEventArt($('sp-playing-art'),playing);
+    $('agents-panel').dataset.state=live?'active':$(key+'-run').disabled?'waiting':'ready';
+    pickerEvent.disabled=labPending||live;
+    $('sp-library').inert=$('sp-nav').inert=pickerEvent.disabled;
+    $('sp-live').hidden=$('sp-current').hidden=$('sp-progress').hidden=!live;
+    $('kiss-side').hidden=!$('kiss-seat').value;
+    $('kiss-side').nextElementSibling.hidden=!$('kiss-seat').value;
+    if(!live)return;
+    const clock=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+    const elapsed=clock(a.elapsed||0);
+    $('sp-title').textContent=$('sp-live-name').textContent=label;
+    $('sp-phase').textContent=a.note;
+    $('sp-live-note').textContent=labOffline?'Connection lost · Last known event':elapsed+' · '+a.note+' · Camera locked';
+    $('sp-time').textContent=elapsed+(a.duration?' / '+clock(a.duration):'');
+    if(a.duration){$('sp-progress').max=a.duration;$('sp-progress').value=a.elapsed||0}
+    else $('sp-progress').removeAttribute('value');
+  }
+  function updateFeature(a,msg){
+    const menu=$('feature-show'),id=menu.value,tunnel=id==='tunnel',western=id==='western',dune=id==='dune-training',heist=id==='heist',dual=western||dune||heist;
+    const players=tunnel?(a?.tunnelPlayers||[]):heist?(a?.heistPlayers||[]):
+      ((dune?a?.dunePlayers:western?a?.westernPlayers:null)||a?.players||[]).filter(p=>!['ufo','nope'].includes(id)||!/^glorp$/i.test(p[2]));
+    const busy=!!a?.active||labPending;
+    $('feature').dataset.show=id;
+    $('feature-meta').textContent=featureCopy[id][0];
+    $('feature-title').textContent=menu.selectedOptions[0].text;
+    $('feature-blurb').textContent=featureCopy[id][1];
+    const first=$('feature-a'),second=$('feature-b');
+    second.hidden=!dual;
+    const sorting=id==='sorting';
+    $('sorting-options').hidden=!sorting;
+    $('tunnel-eligible').hidden=!tunnel;
+    $('feature-options').hidden=tunnel;
+    $('tunnel-options').hidden=!tunnel;
+    first.parentElement.style.display=sorting?'none':'';
+    let sortingIssue='';
+    if(sorting){
+      const named=new Set(),count=Number($('sort-count').value);
+      if(players.length<count)sortingIssue='Seat more guests or reduce the count';
+      for(let i=0;i<3;i++){
+        $('sort-row'+i).style.display=i<count?'flex':'none';
+        const el=$('sort-guest'+i),last=el.value,key=JSON.stringify(players);
+        if(!busy&&el.dataset.names!==key){
+          el.replaceChildren(new Option('Guest '+(i+1)+' · Random',''),...players.map(([n,row,em])=>new Option(row+' · '+n+' ('+em+')',n)));
+          if(last&&!players.some(([n])=>n===last))el.add(new Option(last+' (unavailable)',last));
+          el.value=last;el.dataset.names=key;
+        }
+        if(i>=count||!last)continue;
+        if(named.has(last))sortingIssue='Choose distinct guests';
+        if(!players.some(([n])=>n===last))sortingIssue='Choose an available guest';
+        named.add(last);
+      }
+    }
+    $('western-music').parentElement.hidden=id!=='western';
+    $('kernel-clip').hidden=$('kernel-music').parentElement.hidden=id!=='kernel';
+    $('kernel-preview').hidden=id!=='kernel';
+    $('feature-winner').hidden=!western;
+    $('oz-music').parentElement.hidden=id!=='oz';
+    $('dune-music').parentElement.hidden=!dune;
+    $('sky-music').parentElement.hidden=id!=='horizon';
+    $('nope-music').parentElement.hidden=id!=='nope';
+    $('feature-voice').parentElement.hidden=!sorting&&!dune&&id!=='kernel'&&id!=='horizon';
+    $('feature-voice').parentElement.lastChild.textContent=id==='kernel'?' Voice':' Dialogue';
+    $('night-bed').parentElement.hidden=id!=='cctv';$('feature-scare').parentElement.hidden=id!=='cctv';
+    for(const el of $('feature').querySelectorAll('select,input'))el.disabled=busy;
+    const teams=dune?['Trainee','Instructor']:heist?['Operative','Accomplice']:['Pepe','Yee'];
+    const pools=teams.map(team=>western?players.filter(p=>p[3]===team):players);
+    if(dune||heist)players.sort((a,b)=>Number(b[3])-Number(a[3])||a[0].localeCompare(b[0],undefined,{numeric:true}));
+    const key=id+JSON.stringify(players);
+    for(const el of [first,second]){
+      const i=el===first?0:1,pool=pools[i];
+      el.disabled=busy||(!pool.length&&!el.value);
+      el.setAttribute('aria-label',dual?teams[i]:tunnel?'Tunnel guest':'Guest');
+      if(!busy&&el.dataset.names!==key){
+        el.savedGuests??=new Map();
+        if(el.dataset.event)el.savedGuests.set(el.dataset.event,el.value);
+        const last=el.savedGuests.get(id)||'';
+        el.dataset.event=id;
+        if(western){
+          el.replaceChildren(new Option(teams[i]+' / '+(pool.length?'Random ('+pool.length+')':'None seated'),''));
+          for(const asleep of [false,true]){
+            const group=document.createElement('optgroup');
+            group.label=asleep?'Sleeping - wakes on start':'Awake';
+            for(const [name,row,em,,sleep] of pool)if(!!sleep===asleep)
+              group.append(new Option(name+' / '+em+' / '+row+(asleep?' (asleep)':''),name));
+            if(group.children.length)el.append(group);
+          }
+        }else if(dune){
+          el.replaceChildren(new Option(teams[i]+' · Random audience member',''));
+          for(const staff of [true,false]){
+            const group=document.createElement('optgroup');
+            group.label=staff?'Janitors':'Audience';
+            for(const [name,row,em,jan] of pool)if(!!jan===staff)
+              group.append(new Option(name+' · '+(jan?row:'Row '+row)+' ('+em+')',name));
+            if(group.children.length)el.append(group);
+          }
+        }else if(tunnel){
+          el.replaceChildren(new Option('Random eligible guest',''),...pool.map(([nick,row,emote])=>new Option(nick+' · '+emote+' · Row '+row,nick)));
+        }else el.replaceChildren(new Option(id==='kernel'?'Auto · MovieCritic / random if full':dual?teams[i]+' ('+pool.length+') · '+(pool.length?'Random':'None seated'):'Random guest',''),...pool.map(([n,row,em])=>new Option(row+' · '+n+'  ('+em+')',n)));
+        if(last&&!pool.some(([n])=>n===last))el.add(new Option(last+' (unavailable)',last));
+        el.value=last;el.dataset.names=key;
+        el.disabled=!pool.length&&!last;
+      }
+    }
+    const bad=[first,...dual?[second]:[]].some((el,i)=>el.value&&!pools[i].some(([n])=>n===el.value));
+    const randomSlots=[first,second].filter(el=>!el.value).length;
+    const remaining=players.filter(([n,,,jan])=>!jan&&n!==first.value&&n!==second.value).length;
+    const full=id==='kernel'&&a?.capacity>0&&a.occupied>=a.capacity;
+    const tunnelIssue=!a?.canTunnel?'Wait for the tunnel to become available':bad?'Choose another eligible guest':!players.length?'Needs a seated guest with an eligible emote':'';
+    const ready=heist?a?.canPlayHeist:a?.canPlay;
+    const unavailable=heist&&a?.ready&&world?.room==='aud'&&!busy
+      ? ['seating','dim'].includes(a.phase)?'Wait for the current event or camera move':'Choose Seating or Pre-show first'
+      : msg;
+    const heistIssue=bad?'Choose an available seated guest':players.length<2?'Needs two seated guests':
+      first.value&&first.value===second.value?'Choose two different guests':'';
+    const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':tunnel?tunnelIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
+    $('feature-info').textContent=issue||(dune||heist?teams.map((role,i)=>role+' · '+([first,second][i].value||'Random')).join('   /   '):id==='kernel'?(first.value?'Cast '+first.value+' as MovieCritic':full?'Full house · reuses MovieCritic or casts a random guest':'MovieCritic · uses a free seat first'):western?'Pepe '+pools[0].length+'  vs  Yee '+pools[1].length:'Ready · '+players.length+' eligible');
+    $('feature-run').disabled=!!issue||busy;
+    $('feature-stop').disabled=!a?.feature;
+  }
+  for(const id of ['feature-show','feature-a','feature-b','sort-count','sort-guest0','sort-guest1','sort-guest2'])$(id).onchange=()=>updateOnStream();
+  $('kernel-clip').onchange=()=>{
+    $('kernel-preview').href='kernel/preview.html?clip='+encodeURIComponent($('kernel-clip').value);
+  };
+  $('feature-run').onclick=()=>{
+    const show=$('feature-show').value,first=$('feature-a').value;
+    if(show==='tunnel'){
+      const guest=worldHall?.agents?.tunnelPlayers?.find(([nick])=>nick===first);
+      if(first&&!guest){updateOnStream();return}
+      return labCommand('labFeature',{
+        show,first,emote:guest?.[2]||'',music:$('tunnel-music').checked,track:$('tunnel-track').value
+      });
+    }
+    const music={oz:'oz-music',western:'western-music',cctv:'night-bed',horizon:'sky-music',nope:'nope-music','dune-training':'dune-music'};
+    const sorting=show==='sorting'?{
+      sortChange:$('sort-change').checked,sortSlots:Array.from({length:Number($('sort-count').value)},(_,i)=>({name:$('sort-guest'+i).value,house:$('sort-house'+i).value}))
+    }:{};
+    return labCommand('labFeature',{...sorting,show,first,second:$('feature-b').value,memory:$('kernel-clip').value,music:$(music[show]||'kernel-music').checked,winner:Number($('feature-winner').value),sound:$('feature-fx').checked,voice:$('feature-voice').checked,scare:$('feature-scare').checked});
+  };
+  let kissSide='',kissPair=null;
+  function updateKiss(a,msg){
+    const list=a?.kissSeats||[],picker=$('kiss-seat'),locked=labPending||!!a?.active;
+    const signature=JSON.stringify(list);
+    if(!locked&&picker.dataset.list!==signature){
+      const last=picker.value;
+      picker.replaceChildren(new Option(list.length?'Random seated pair':'No neighbors seated',''),...list.map(p=>new Option(p.label+'  ·  '+p.nick,p.nick)));
+      if(last&&!list.some(p=>p.nick===last))picker.add(new Option(last+' (unavailable)',last));picker.value=last;
+      picker.dataset.list=signature;
+    }
+    const seat=list.find(p=>p.nick===picker.value);
+    if(!locked&&kissPair&&(seat?.[kissSide]!==kissPair.partner||seat?.label!==kissPair.seat))kissSide='';
+    for(const side of ['left','right']){
+      const btn=$('kiss-'+side),partner=seat?.[side];
+      btn.disabled=locked||!partner;
+      btn.textContent=(side==='left'?'← Left':'Right →')+(partner?' · '+partner:'');
+      btn.title=partner||'No seated neighbor';btn.setAttribute('aria-pressed',String(side===kissSide&&!!partner))
+    }
+    kissPair=!picker.value&&list.length?{random:true}:seat&&seat[kissSide]?{side:kissSide,nick:seat.nick,seat:seat.label,partner:seat[kissSide]}:null;
+    for(const el of [picker,$('kiss-fx'),$('kiss-music')])el.disabled=locked;
+    $('kiss-run').disabled=!!quakeBlock()||locked||!kissPair||!a?.canPlay||world?.room!=='aud';
+    $('kiss-stop').disabled=!a?.kissing;
+    $('kiss-note').textContent=a?.active||world?.room!=='aud'||!a?.canPlay?msg:!list.length?'Needs two seated neighbors':!seat?(picker.value?'Select another guest':'Random neighboring pair'):!kissPair?'Choose left or right':seat.nick+' + '+kissPair.partner;
+  }
+  $('kiss-seat').onchange=()=>{kissSide='';kissPair=null;updateOnStream()};
+  for(const side of ['left','right'])$('kiss-'+side).onclick=()=>{kissSide=side;kissPair=null;updateOnStream()};
+  $('kiss-run').onclick=()=>{if(kissPair)labCommand('labKiss',{...kissPair,sound:$('kiss-fx').checked,music:$('kiss-music').checked})};
+  function updateOnStream() {
+    renderQuake();
+    const reaction = worldHall?.reaction;
+    $('crowd-status').textContent = reaction?.note || 'Waiting for auditorium';
+    for (const b of document.querySelectorAll('[data-crowd]')) b.disabled = !reaction?.ready || world?.room !== 'aud';
+    if (!local3D) return;
+    const agents=worldHall?.agents;
+    const blockedByQuake=quakeBlock();
+    const msg=blockedByQuake||(world?.room!=='aud'?'Show Auditorium first':!agents?.ready?agents?.note||'Waiting for the auditorium':
+      agents.active?agents.note:agents.phase!=='seating'?'Choose Seating first':!agents.canPlay?'Wait for the current event or camera move':'Ready to play');
+    updateFeature(agents,msg);updateKiss(agents,msg);
+    $('agent-note').textContent=msg;
+    $('lab-seats').textContent=agents?.capacity?agents.occupied+' / '+agents.capacity+' seats':'';
+    $('lab-clear').hidden=!agents?.testCount;
+    $('lab-clear').disabled=labPending||!agents?.testCount||agents.active;
+    $('agent-run').disabled=!!blockedByQuake||labPending||!agents?.ready||!agents.canPlay||agents.active||world?.room!=='aud';
+    const digging=!!agents?.mining, names=agents?.miners||[], picker=$('dig-guest');
+    if(!agents?.active&&picker.dataset.names!==JSON.stringify(names)){
+      const selected=picker.value;
+      picker.replaceChildren(new Option('Random seated chatter',''),...names.map(n=>new Option(n,n)));
+      if(selected) {
+        if(!names.includes(selected))picker.add(new Option(selected+' (unavailable)',selected));
+        picker.value=selected;
+      }
+      picker.dataset.names=JSON.stringify(names);
+    }
+    const ok=names.length&&(!picker.value||names.includes(picker.value));
+    $('agent-stop').disabled=!agents?.active||digging||!!agents?.feature||!!agents?.kissing;
+    if(digging)$('agent-note').textContent='Mining event in progress';
+    $('dig-stop').disabled=!digging; $('dig-hint').hidden=digging;
+    $('dig-retry').hidden=!agents?.digError||!!agents.active;
+    $('dig-run').disabled=!!blockedByQuake||labPending||!agents?.canPlay||agents.active||world?.room!=='aud'||!agents.digReady||!ok;
+    $('dig-note').textContent=digging?agents.note:agents?.active?(agents.feature?agents.note:agents.kissing?'Kiss Cam in progress':'Men in Black · Double Exposure in progress'):agents?.digError||(!agents?.digReady?'Loading mining assets…':!agents.canPlay||world?.room!=='aud'?msg:'')||(!names.length?'Needs a seated chatter':!ok?'Choose another chatter':'Ready to play');
+    if(blockedByQuake){$('kiss-note').textContent=blockedByQuake;$('dig-note').textContent=blockedByQuake;}
+    for(const id of ['dig-guest','dig-respawn','dig-sound','dig-music'])$(id).disabled=labPending||!!agents?.active;
+
+    updateDesk(agents);
+    for(const id of ['agent-soft','agent-sound','agent-music'])$(id).disabled=!!agents?.active;
+  }
+  if (!local3D) $('agents-panel').style.display='none';
+  if (local3D) {
+    $('sp-jump').onclick=()=>{
+      $('pg-auditorium').click();
+      requestAnimationFrame(()=>{
+        const card=$('agents-panel');
+        const top=document.querySelector('header.top').offsetHeight;
+        window.scrollBy(0,card.getBoundingClientRect().top-top-Math.max(10,(innerHeight-top-card.offsetHeight)/2));
+        if(!locked()&&!labPending){
+          search.value='';filterEvents();revealEvent();
+          (browse.offsetWidth?browse:search).focus({preventScroll:true});
+        }
+      });
+    };
+    $('lab-crowd').hidden=false;
+  }
+  for (const button of document.querySelectorAll('[data-crowd]')) {
+    button.onclick = () => send({cmd:'crowdAction',value:button.dataset.crowd,page:'auditorium',id:worldHall?.id});
+  }
+  $('dig-respawn').onchange=()=>$('dig-hint').textContent=$('dig-respawn').checked?'Seat reserved. The miner returns through the entrance.':'The miner loses their seat on death.';
+  $('dig-retry').onclick=()=>send({cmd:'labRetryDig',page:'auditorium',id:worldHall?.id});
+  $('dig-run').onclick=async()=>{
+    if(labPending||locked()||labOffline)return;
+    const request={nick:$('dig-guest').value,respawn:$('dig-respawn').checked,sound:$('dig-sound').checked};
+    const viewer=worldHall?.id;
+    $('dig-audio-note').textContent='';
+    if(!labOffline&&viewer===worldHall?.id&&!$('dig-run').disabled)labCommand('labDig',{...request,music:$('dig-music').checked?'local':false});};
+  $('dig-stop').onclick=stopSpecial;
+  $('agent-soft').onchange=()=>$('sp-flash').textContent=$('agent-soft').checked?'One gentle flash':'One bright flash';
+  $('agent-run').onclick=()=>labCommand('labAgents',{value:'run',soft:$('agent-soft').checked,sound:$('agent-sound').checked,music:$('agent-music').checked});
+  $('feature-stop').onclick=$('kiss-stop').onclick=$('agent-stop').onclick=$('dig-stop').onclick;
   const travel = cmd => world && send({ cmd, page: 'lobby', id: world?.id });
   $('flyback').onclick = () => { if (world) travel('flyback'); };
   let flyAt = 0;
@@ -754,10 +1522,10 @@
   };
   $('clearlobby').onclick = () => { if (confirm('Empty the lobby on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'lobby' })).then(refresh); };
   $('clearaud').onclick = () => { if (confirm('Empty the auditorium on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'auditorium' })).then(refresh); };
-  $('who').onchange = () => { $('whonick').hidden = $('who').value !== 'tag'; };
+  $('who').onchange = () => { $('whonick').hidden = !['tag', 'tag-or-cinema'].includes($('who').value); };
   $('whoset').onclick = () => fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cmd: 'who', page: 'lobby', value: $('who').value, nick: $('whonick').value.trim() }), signal: AbortSignal.timeout(3500) })
-    .then(refreshRoom).catch(() => {});
+    .then(response => { if (response.ok) { whoEdited = false; return refreshRoom(); } }).catch(() => {});
   let whoEdited = false;
   for (const id of ['who', 'whonick']) $(id).addEventListener('focus', () => { whoEdited = true; });
   let breakRoomKnown = false;
@@ -770,11 +1538,197 @@
   }
   const updateQuestions=()=>{};   // audience question desk removed from the panel (owner, 28 Nov 2026)
   let roomRequest=0, roomApplied=0;
+  let queueState, queueBusy = false;
+  function showLobbyQueue(queue, error = '') {
+    if (!!queue !== !!queueState) setBuiltFor = '';   // the auditorium's "leave" setting belongs to one of the two
+    queueState = queue;
+    $('lobby-queue').hidden = !queue;
+    if (!queue) return;
+    $('queue-intake').textContent = queue.intakeOpen ? 'Pause new signups' : 'Start queueing';
+    $('queue-entrance').textContent = queue.entranceOpen ? 'Pause arrivals' : 'Release queue';
+    $('queue-intake').disabled = queueBusy;
+    $('queue-entrance').disabled = queueBusy;
+    $('queue-clear').disabled = queueBusy || !queue.waiting;
+    $('join-overlay').disabled = queueBusy || typeof queue.joinOverlay !== 'boolean';
+    $('join-overlay').textContent = queue.joinOverlay ? 'Hide join overlay' : 'Show join overlay';
+    $('join-overlay').setAttribute('aria-pressed', String(queue.joinOverlay === true));
+    const paceButton = $('queue-pace');
+    paceButton.disabled = queueBusy || typeof queue.fastFill !== 'boolean';
+    paceButton.textContent = queue.entranceOpen ? 'Fast fill' : 'Release with Fast fill';
+    if (queue.entranceOpen) paceButton.setAttribute('aria-pressed', String(queue.fastFill === true));
+    else paceButton.removeAttribute('aria-pressed');
+    const waitingForLobby = queue.lobbyConnected === false ? ' · waiting for lobby browser' : '';
+    $('queue-status').textContent = error || `${queue.waiting} waiting · ${queue.intakeOpen ? 'signups open' : 'signups paused'} · ${queue.entranceOpen ? 'admitting as seats open' : 'entrances held'}${waitingForLobby}`;
+  }
+  async function setLobbyQueue(target, on, fastFill) {
+    if (!queueState || queueBusy) return;
+    queueBusy = true;
+    showLobbyQueue(queueState);
+    let message = '';
+    try {
+      const response = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'lobbyQueue', page: 'lobby', target, on, fastFill }), signal: AbortSignal.timeout(3500) });
+      if (!response.ok) throw new Error();
+      queueState = await response.json();
+      if (target === 'clear') message = 'Cleared ' + queueState.cleared + ' from the waiting queue.';
+    } catch { message = 'Could not update the lobby queue.'; }
+    finally {
+      roomApplied = roomRequest;
+      queueBusy = false;
+      showLobbyQueue(queueState, message);
+    }
+  }
+  $('queue-clear').onclick = () => setLobbyQueue('clear');
+  $('join-overlay').onclick = () => setLobbyQueue('overlay', !queueState?.joinOverlay);
+  $('queue-pace').onclick = () => {
+    if (queueState.entranceOpen) return setLobbyQueue('pace', !queueState.fastFill);
+    return setLobbyQueue('entrance', true, true);
+  };
+  let sleepAges = null;
+  function renderEligibleSleepers() {
+    const field = $('sleeper-minutes');
+    $('eligible-sleepers').textContent = !sleepAges ? 'Waiting for auditorium report'
+      : !field.value || !field.checkValidity() ? ''
+      : sleepAges.filter(age => age >= field.valueAsNumber * 60).length + ' eligible';
+  }
+  $('sleeper-minutes').addEventListener('input', renderEligibleSleepers);
+  async function kickSleepers(refill) {
+    if(locked())return;
+    const field = $('sleeper-minutes');
+    const status = $('sleeper-status');
+    const buttons = [$('kick-sleepers'), $('kick-sleepers-only')];
+    if (buttons[0].disabled) return;
+    if (!field.value || !field.checkValidity()) {
+      status.textContent = 'Enter a whole number of minutes from 0 to 1440.';
+      field.focus();
+      return;
+    }
+    buttons.forEach(button => { button.disabled = true; });
+    status.textContent = 'Checking sleepers…';
+    try {
+      const response = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'kickSleepers', page: 'auditorium', seconds: field.valueAsNumber * 60,
+          openArrivals: refill }), signal: AbortSignal.timeout(3500) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not remove sleepers.');
+      if (!Number.isInteger(result.removed)) throw new Error('Restart Cinema Christmas to load the new controls.');
+      const freed = result.removed === 1 ? 'Freed 1 seat.' : 'Freed ' + result.removed + ' seats.';
+      const expired = result.expired ? ' Removed ' + result.expired + ' inactive signups.' : '';
+      status.textContent = freed + expired + (result.arrivalsOpened ? ' The queue will admit guests as seats open.' : '');
+      refreshRoom();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  $('kick-sleepers').onclick = () => kickSleepers(true);
+  $('kick-sleepers-only').onclick = () => kickSleepers(false);
+  $('queue-intake').onclick = () => setLobbyQueue('intake', !queueState.intakeOpen);
+  $('queue-entrance').onclick = () => setLobbyQueue('entrance', !queueState.entranceOpen, false);
+  let flow, flowKey='', seatKey='', bookingKey='';
+  const watched=new Set(), noticed=new Set();
+  const guestName=()=>$('guest-name').value.trim().toLowerCase();
+  function guestButton(text,action){
+    return Object.assign(document.createElement('button'),{type:'button',textContent:text,onclick:action});
+  }
+  async function guestAction(fields){
+    try {
+      const response=await fetch('/ctl/cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({cmd:'lobbyQueue',page:'lobby',...fields}),signal:AbortSignal.timeout(3500)});
+      const result=await response.json();
+      if (!response.ok) throw Error(result.error);
+      $('guest-feedback').textContent='';
+      await refreshRoom();
+    }catch(e){$('guest-feedback').textContent=e.message;}
+  }
+  function findGuests(){
+    if(!flow)return;
+    const name=guestName();
+    const matches=name?flow.guests.filter(([n])=>n.toLowerCase().includes(name))
+      .sort(([a],[b])=>Number(b.toLowerCase()===name)-Number(a.toLowerCase()===name)).slice(0,8):[];
+    const key=JSON.stringify([name,matches]);
+    $('watch-guest').textContent=watched.has(name)?'Unwatch':'Watch arrival';
+    if(key===flowKey)return;
+    flowKey=key;
+    $('guest-results').replaceChildren(...matches.map(([nick,page,status])=>{
+      const line=document.createElement('div');
+      line.textContent=nick+' · '+page+' · '+status+' ';
+      if(page!=='queue' && !['waiting outside','Pending','No report'].includes(status))
+        line.append(guestButton('Follow',()=>send({cmd:'follow',nick,page})));
+      return line;
+    }));
+    if(name&&!matches.length)$('guest-results').textContent='No current match';
+  }
+  $('guest-name').oninput=findGuests;
+  $('watch-guest').onclick=()=>{
+    const name=guestName();if(!name)return;
+    if(watched.has(name)){watched.delete(name);noticed.delete(name);}else watched.add(name);
+    findGuests();showWatches();
+  };
+  function showWatches(){
+    const inside=new Set(flow.guests.filter(g=>g[1]!=='queue').map(g=>g[0].toLowerCase()));
+    for(const name of watched)if(inside.has(name))noticed.add(name);
+    const text=[...watched].map(n=>n+(noticed.has(n)?' arrived':' · watching')).join(' / ');
+    if($('watch-note').textContent!==text)$('watch-note').textContent=text;
+  }
+  $('reserve-guest').onclick=()=>{
+    if(guestName() && $('seat-choice').value)guestAction({target:'reserve',nick:guestName(),seat:$('seat-choice').value});
+    else $('guest-feedback').textContent='Enter a name and select a seat.';
+  };
+  $('auto-refill').onclick=()=>{
+    const minutes=flow.refillMinutes===null?$('sleeper-minutes').valueAsNumber:null;
+    if(minutes!==null && (!Number.isInteger(minutes)||minutes<1||minutes>1440)){
+      $('refill-info').textContent='Choose 1–1440 minutes first.';return;
+    }
+    guestAction({target:'refill',minutes});
+  };
+  function renderFlow(a){
+    flow=a.audience||(a.guests&&{guests:a.guests});
+    $('guest-tools').hidden=!flow;
+    $('auto-refill').hidden=!a.audience;
+    for(const el of [$('seat-percent'),$('guest-counts'),$('admission-note'),$('watch-note'),$('watch-guest'),...document.querySelectorAll('#guest-tools .queue-only')])el.hidden=!a.audience;
+    $('guest-tools-title').textContent=a.audience?'Find a guest · watch arrivals · reserve seats':'Find a guest';
+    if(!flow)return;
+    if(!a.audience){findGuests();return;}
+    const pct=a.sitting==null||!a.seats?null:Math.floor(a.sitting*100/a.seats);
+    if(pct===null)$('seat-percent').removeAttribute('value');else $('seat-percent').value=pct;
+    const asleep = a.sleepAges?.length;
+    const active = a.sitting == null || asleep == null ? '—' : Math.max(0,a.sitting-asleep);
+    const eligible = a.sleepAges?.filter(age=>age >= $('sleeper-minutes').valueAsNumber*60).length;
+    const counts=[flow.guests.filter(g=>g[1]==='queue').length+' queued',flow.guests.filter(g=>g[1]==='lobby').length+' in lobby'];
+    if(flow.traffic){
+      const {walking,leaving,away,waiting}=flow.traffic;
+      if(waiting)counts.push(waiting+' at the door');
+      counts.push(walking+' walking in',leaving+' leaving',away+' stepped out');
+    }
+    if(pct===null)counts.push('Waiting for auditorium report');
+    else counts.push(a.sitting+'/'+a.seats+' seated ('+pct+'%)',active+' awake',(asleep??'—')+' asleep',(eligible??'—')+' eligible to free');
+    $('guest-counts').textContent=counts.join(' · ');
+    $('admission-note').textContent=[flow.reason,flow.yeePriority?'Yee guests have priority for open front seats.':'',
+      flow.refillPaused?'Auto refill paused for the special event.':''].filter(Boolean).join(' ');
+    if(flow.reason && $('queue-status').textContent.includes('admitting as seats open'))
+      $('queue-status').textContent=$('queue-status').textContent.replace('admitting as seats open','admissions waiting');
+    $('auto-refill').textContent=flow.refillMinutes===null?'Enable auto refill':'Disable auto refill';
+    $('refill-info').textContent=(flow.refillMinutes===null?'Off · Uses minutes below when enabled.':'On · '+flow.refillMinutes+' min asleep. Disable to change.')+' One sleeper at a time when regular seats are full and arrivals are open with guests waiting.';
+    const ids=JSON.stringify(flow.seats);
+    if(ids!==seatKey){
+      seatKey=ids;const old=$('seat-choice').value;
+      $('seat-choice').replaceChildren(new Option('Choose seat',''),...flow.seats.map(id=>new Option(flow.labels[id],id)));
+      if(flow.seats.includes(old))$('seat-choice').value=old;
+    }
+    const holds=JSON.stringify(flow.bookings);
+    if(bookingKey!==holds){
+      bookingKey=holds;
+      $('bookings').replaceChildren(...flow.bookings.map(([nick,id])=>guestButton('Release '+nick+' · '+flow.labels[id],()=>guestAction({target:'reserve',nick,seat:null}))));
+    }
+    findGuests();showWatches();
+  }
   async function refreshRoom() {
     const request=++roomRequest;
     let r, serverTime;
     try {
-      const endpoint='/ctl/room-state';
+      const endpoint='/ctl/room-state?sleepers=1';
       const res = await fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(3500) });
       if (!res.ok) throw new Error();
       serverTime = Date.parse(res.headers.get('Date')) || Date.now();
@@ -783,8 +1737,12 @@
     if(request<roomApplied)return;
     roomApplied=request;
     $('roomcard').hidden = false;
+    if (!queueBusy) showLobbyQueue(r.lobby.queue);
     const a = r.auditorium;
     updateQuestions(a.questionDesk);
+    renderFlow(a);
+    sleepAges = a.sleepAges ?? null;
+    renderEligibleSleepers();
     roomNoticeKnown = Object.hasOwn(a.show || {}, 'noticeText');
     if (roomNoticeKnown) showNoticeState(a.show, !!a.show.intermissionUntil);
     breakRoomKnown = Object.hasOwn(a.show || {}, 'intermissionUntil');
@@ -797,13 +1755,17 @@
     // only, owner's rule: shared/room.js chooseSeat), so "seated" says so; it read like a bug (audit 15 Nov 2026, F17)
     const div = (className, text = '', ...kids) => { const d = Object.assign(document.createElement('div'), { className, textContent: text }); d.append(...kids); return d; };
     const stat = (label, value, ...notes) => div('stat', '', div('stat-l', label), div('stat-v', value), ...notes.map((t) => div('stat-s', t)));
-    showQuake(r.cataclysm, serverTime);
+    quakeState=r.cataclysm;
+    quakeClockOffset=serverTime-Date.now();
+    updateOnStream();
     $('roomstate').replaceChildren(
       div('stats', '', stat('Lobby', String(r.lobby.people), r.lobby.people === 1 ? 'person' : 'people'),
-        stat('Auditorium', `${a.seated}/${a.seats}`, 'seats assigned (front row: Yee only)', `${a.waiting} waiting outside`, ...(a.held ? [`${a.held} held for re-entry`] : []))),
-      div('room-note', `Walk in: ${r.tag ? `chatters who tag ${r.tag}` : 'everyone who chats'}${r.fromPanel ? '' : ' (from the screen links; Set overrides them)'}`
-        + ` · ${n} screen${n === 1 ? '' : 's'} on the room. The room keeps filling with no screen open.`));
-    if (!whoEdited) { $('who').value = r.tag ? 'tag' : 'everyone'; $('whonick').value = r.tag || ''; $('whonick').hidden = !r.tag; }
+        r.queueOn ? stat('Seated', `${a.sitting ?? '—'}/${a.seats}`, a.seated+' assigned · '+(a.audience?.bookings.length||0)+' reserved', `${a.waiting} waiting outside`, ...(a.held ? [`${a.held} held for re-entry`] : []))
+          : stat('Auditorium', `${a.seated}/${a.seats}`, 'seats assigned (front row: Yee only)', `${a.waiting} waiting outside`, ...(a.held ? [`${a.held} held for re-entry`] : []))),
+      div('room-note', `Walk in: ${r.tag ? `chatters who tag ${r.tag}${r.joinCommand ? ' or type !cinema' : ''}` : r.joinCommand ? 'chatters who type !cinema' : 'everyone who chats'}${r.fromPanel ? '' : ' (from the screen links; Set overrides them)'}`
+        + ` · ${n} screen${n === 1 ? '' : 's'} on the room. ${r.queueOn ? 'With the queue on, guests come in through the open lobby screen.' : 'The room keeps filling with no screen open.'}`));
+    for (const mode of ['tag-or-cinema', 'cinema']) $('who').querySelector(`[value="${mode}"]`).hidden = !r.queueOn;
+    if (!whoEdited) { $('who').value = r.joinCommand ? (r.tag ? 'tag-or-cinema' : 'cinema') : r.tag ? 'tag' : 'everyone'; $('whonick').value = r.tag || ''; $('whonick').hidden = !r.tag; }
   }
   // ---------- scene settings (shared/settings.js: the server's list, its remembered values; the screens apply them) ----------
   let setSchema = null;
@@ -817,6 +1779,22 @@
   const fmt = (v) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
   const optLabel = (def, v) => (def.kind === 'select' ? (def.options.find((o) => String(o[0]) === String(v))?.[1] ?? fmt(v)) : fmt(v));
   const sendSetting = (key, value) => Promise.resolve(send({ cmd: 'setting', key, value })).then(refreshSettings);
+  // the arrivals queue with its join overlay and guest tools: one switch, off by default (shared/settings.js 'queue')
+  roomSettingCards.push(() => {
+    const has = setSchema?.lobby?.some(d => d.key === 'queue'), on = setValues?.lobby?.queue === true;
+    $('queue-switch').hidden = !has;
+    $('queue-toggle').textContent = on ? 'Turn off' : 'Turn on';
+    $('queue-toggle').setAttribute('aria-pressed', String(on));
+    $('queue-switch-note').textContent = on ? 'On: guests sign up and wait until you let them in (Lobby arrivals, at the top).' : 'Off: everybody walks in on their own.';
+  });
+  $('queue-toggle').onclick = async () => {
+    const on = setValues?.lobby?.queue === true;
+    if (!confirm(on ? 'Turn the arrivals queue off? Everyone waiting is dropped, and chat walks in on its own again.'
+      : 'Turn the arrivals queue on? Both rooms start empty, and nobody comes in until you release the queue.')) return;
+    const r = await send({ cmd: 'setting', page: 'lobby', key: 'queue', value: !on });
+    if (r?.error) { alert(r.error); return; }
+    await refreshSettings(); refreshRoom();
+  };
   // the top bar's Frame rate: one choice for both rooms, stored as each page's fps setting (30 = the default)
   {
     const seg = $('fpsseg');
@@ -885,16 +1863,35 @@
     },
   };
   // The cataclysm runs from the server's clock, in both rooms at once (shared/cataclysm.js)
-  function showQuake(c, now = Date.now()) {   // (now = the server's time: this PC's clock may be off)
-    if (c === undefined) { $('quake-go').disabled = $('quake-fix').disabled = true; $('quake-state').textContent = 'The server has to be restarted once before this works.'; return; }
-    const t = c?.at ? (now - c.at) / 1000 : -1, mending = !!c?.repair;
-    $('quake-go').disabled = !!c; $('quake-fix').disabled = !c || mending;
-    $('quake-state').textContent = !c ? 'Everything is in one piece.' : mending ? 'Repairing…' : t < 8 ? 'It begins…' : t < 92 ? `Running, ${Math.round(t)} s` : 'Wrecked. Repair puts everything back.';
+  function renderQuake() {
+    const c=quakeState;
+    const t=c?.at?(Date.now()+quakeClockOffset-c.at)/1000:-1;
+    const playing=locked()||timedPlaying;
+    $('quake-go').disabled=c===undefined||!!c||playing||quakePending;
+    $('quake-fix').disabled=!c||!!c.repair||quakePending;
+    $('quake-state').textContent=quakeError||(quakePending?'Sending request…':
+      c===undefined?'Waiting for the room server':
+      c?.repair?'Repairing. Shows will be available when repairs finish.':
+      c?(t<8?'It begins…':t<92?`Running, ${Math.round(t)} s`:'Wrecked. Repair everything to run another show.'):
+      playing?'Wait for the current show to finish before starting the cataclysm.':'Everything is in one piece.');
   }
-  const quakeCmd = async (on) => {
-    try { const res = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: 'lobby', cmd: 'cataclysm', on }), signal: AbortSignal.timeout(3500) }); if (!res.ok) throw new Error(); }
-    catch { $('quake-state').textContent = 'The server did not answer. Try again.'; return; }
-    showQuake(on ? { at: Date.now() } : { at: Date.now() - 1e5, repair: Date.now() });
+  const quakeCmd = async on => {
+    if($(on?'quake-go':'quake-fix').disabled)return;
+    quakePending=true;
+    quakeError='';
+    updateOnStream();
+    try {
+      const response=await fetch('/ctl/cmd', {method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({page:'lobby',cmd:'cataclysm',on}),signal:AbortSignal.timeout(3500)});
+      const result=await response.json();
+      if(!response.ok||result.error)throw Error(result.error||'The server rejected the cataclysm command.');
+      await refreshRoom();
+    } catch(error) {
+      quakeError=error.message||'The server did not answer. Try again.';
+    } finally {
+      quakePending=false;
+      updateOnStream();
+    }
   };
   $('quake-go').onclick = () => quakeCmd(true);
   $('quake-fix').onclick = () => quakeCmd(false);
@@ -912,12 +1909,50 @@
     const status = document.querySelector('[data-event-status="'+page+'"]');
     for (const [id, label] of Object.entries(names)) select.add(new Option(label, id));
     const infoBox = document.querySelector('[data-event-info="'+page+'"]');
+    const cards = document.createElement('div');
+    cards.className = 'event-cards';
+    select.hidden = true;
+    group.before(cards);
+    const cardMap = new Map();
+    for (const [id,name] of Object.entries(names)) {
+      const card = guestButton(name, () => {
+        select.value = id;
+        select.dispatchEvent(new Event('change'));
+      });
+      card.append(Object.assign(document.createElement('small'), {textContent:eventInfo[page]?.[id]?.[0] || ''}));
+      cards.append(card);
+      cardMap.set(id,card);
+    }
     const showInfo = () => {
       const info = eventInfo[page], [does, needs] = info?.[select.value] || [];
       const line = (label, text) => { const d = document.createElement('div'); if (label) d.append(Object.assign(document.createElement('b'), { textContent: label })); d.append(text); return d; };
       infoBox?.replaceChildren(...(does ? [line('What it does', does), line('What it needs', needs)] : []), ...(info?.rule ? [line('', info.rule)] : []));
     };
-    select.addEventListener('change', showInfo);
+    const random=guestButton('Random eligible',()=>{
+      if(!choices.length || sending || !ready || random.disabled)return;
+      select.value=choices[Math.floor(Math.random()*choices.length)];
+      showInfo();paintEligibility();button.click();
+    });
+    let reasons={},choices=[];
+    const live=document.createElement('div');
+    live.setAttribute('role','status');
+    button.after(random);infoBox.after(live);
+    function paintEligibility(){
+      const reason=reasons[select.value]??'Waiting for room report';
+      live.style.color=!reason?'#65dbaa':/waiting|need|busy|checking|queued|playing/i.test(reason)?'#f8c570':'#ff9999';
+      live.textContent=(reason||'Ready now')+' · '+choices.length+' eligible';
+      random.disabled=sending||!ready||!choices.length;
+      for(const option of select.options){
+        if(!names[option.value])continue;
+        const why=reasons[option.value]??'Waiting for room report';
+        const label=(why===''?'🟢 ':/waiting|need|busy|checking|queued|playing/i.test(why||'')?'🟡 ':'🔴 ')+names[option.value];
+        const card=cardMap.get(option.value);
+        card.dataset.state=why===''?'ready':label.startsWith('🟡')?'waiting':'blocked';
+        card.title=why||'Ready now';
+        card.setAttribute('aria-pressed',String(option.value===select.value));
+      }
+    }
+    select.addEventListener('change',()=>{showInfo();paintEligibility();});
     showInfo();
     let submitted = null, sending = false, ready = false;
     button.onclick = async () => {
@@ -925,18 +1960,31 @@
       const token = globalThis.crypto?.randomUUID?.() || ('cue-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
       submitted = { id: token, kind: select.value, sent: Date.now() };
       sending = true;
+      random.disabled = true;
       button.disabled = true;
       status.textContent = 'Sending ' + names[select.value] + '…';
       try {
         const response = await sendRunEvent(page,select.value,token);
-        if (!response.screens) { submitted = null; status.textContent = 'Open the ' + page + ' screen to run an event.'; }
+        if (!response.screens) { submitted = null; status.textContent = response.error || 'Open the ' + page + ' screen to run an event.'; }
       } catch { submitted = null; status.textContent = 'Could not send the event request.'; }
       finally { sending = false; button.disabled = !ready; }
     };
-    eventCards.set(page, screen => {
+    eventCards.set(page, (screen,phase) => {
       const info = screen?.timedShow;
       ready = !!info && (page !== 'auditorium' || controlVersion >= 2);
       button.disabled = !ready || sending;
+      reasons={...info?.eligibility};
+      const phaseBlocked=page==='lobby'&&phase&&!['seating','up'].includes(phase.phase);
+      for(const kind of Object.keys(names)){
+        if(!ready)reasons[kind]='Room offline';
+        else if(Date.now()-screen.ts>5000 || (page==='lobby'&&!phase))reasons[kind]='Waiting for current room reports';
+        else if(submitted && submitted.id!==info.cue?.id && Date.now()-submitted.sent<10000)reasons[kind]='Waiting for acknowledgment';
+        else if(phaseBlocked)reasons[kind]='Auditorium must be in Seating or After the film';
+        else if(info.event||info.cue?.state==='waiting')reasons[kind]='Event playing or queued';
+        else if(reasons[kind]==null)reasons[kind]='Reload the OBS browser source';
+      }
+      choices=Object.keys(names).filter(kind=>reasons[kind]==='');
+      paintEligibility();
       if (sending) return;
       if (!ready) { status.textContent = screen ? 'Reload the scene to enable event cues.' : 'Open the '+page+' screen to run an event.'; return; }
       const cue = info.cue;
@@ -1072,7 +2120,7 @@
     setBuiltFor = page;
     let group = '';
     for (const def of setSchema[page] || []) {
-      if (def.card) continue;   // shown on its scene's own card
+      if (def.card || (queueState && page === 'auditorium' && def.key === 'leave')) continue;
       if (def.group !== group) { group = def.group; box.append(Object.assign(document.createElement('h3'), { textContent: group })); }
       const lab = Object.assign(document.createElement('div'), { className: 'lab', textContent: def.label });
       const cell = document.createElement('div');
@@ -1184,7 +2232,13 @@
   }
   async function refreshState() {
     let data;
-    try { data = await (await fetch('/ctl/state', { cache: 'no-store', signal: AbortSignal.timeout(3500) })).json(); } catch { cueDesk?.offline();$('screens').textContent = 'The standby server is not reachable (start-standby.bat).'; return; }
+    try { data = await (await fetch('/ctl/state', { cache: 'no-store', signal: AbortSignal.timeout(3500) })).json(); } catch { if(local3D){
+      labOffline=true;
+      $('sp-feedback').textContent='Connection lost. Waiting for the server…';
+      updateOnStream();
+    }
+    for(const render of eventCards.values())render(null,null);cueDesk?.offline();$('screens').textContent = 'The standby server is not reachable (start-standby.bat).'; return; }
+    if(labOffline){labOffline=false;$('sp-feedback').textContent=''}
     controlVersion = data.controlVersion || 0;
     for (const render of roomSettingCards) render();
     const page = $('page').value;
@@ -1192,8 +2246,8 @@
     const screens = all.filter((s) => (s.page || 'lobby') === page);
     const blocked = page === 'auditorium' && controlVersion < 2;
     for (const el of document.querySelectorAll('button:not([data-run-event]), input:not([data-timed-events])')) {
-      // only what this turned off comes back on: buttons that are off for a reason of their own stay off
-      if(el.closest('#cue-desk'))continue;
+      // Lobby queue controls are owned by showLobbyQueue, which polls independently.
+      if (el.closest('#agents-panel, #crowd-actions, .event-cards, #cue-desk, #lobby-queue, #guest-tools, #sleeper-tools, [data-event-controls]')) continue;
       if(blocked){if(!el.disabled){el.disabled=true;el._blocked=true;}}
       else if(el._blocked){el.disabled=false;el._blocked=false;}
     }
@@ -1204,16 +2258,19 @@
     // the OBS source is the one shown here (screens report obs: true inside OBS); else the biggest screen. A bigger
     // preview tab (a 4K monitor) used to win and the panel showed its chatters and director state, not the stream's
     const preferred = list => list.sort((a, b) => (b.obs === true) - (a.obs === true) || b.size[0] * b.size[1] - a.size[0] * a.size[1])[0];
-    const s = preferred(screens);
+    const playingHall=local3D&&all.find(x=>x.page==='auditorium'&&x.agents?.active&&x.world?.id&&Date.now()-x.ts<5000);
+    timedPlaying=all.some(x=>x.timedShow?.event&&Date.now()-x.ts<5000);
+    const s = (playingHall&&screens.find(x=>x.world?.id===playingHall.world.id))||preferred(screens);
     localPanel?.(all);
     // Each world posts two records. Camera commands go to its lobby stream,
     // even from the auditorium card. Never send them to a preview as well.
     const pair = s?.world?.id ? all.filter(x => x.world?.id === s.world.id) : [];
     world = pair.find(x => x.page === 'lobby')?.world || s?.world || null;
-    worldHall = pair.find(x => x.page === 'auditorium');
+    worldHall = playingHall||pair.find(x => x.page === 'auditorium');
+    updateOnStream();
     sceneControls(page);
     const w = world;
-    const canFly = w?.visible && w.hallReady && w.layoutReady && !w.loading && !w.direction && worldHall;
+    const canFly = !locked() && w?.visible && w.hallReady && w.layoutReady && !w.loading && !w.direction && worldHall;
     $('worldstate').textContent = w ? [
       '3D · ' + (w.room === 'aud' ? 'Auditorium' : w.room === 'lobby' ? 'Lobby' : 'In transit'),
       !w.visible && 'Off air', w.loading && 'Loading', w.direction && (w.direction > 0 ? 'Forward' : 'Reverse'),
@@ -1224,19 +2281,23 @@
     if (w) {
       $('fly').disabled = blocked || !canFly || w.room !== 'lobby';
       $('flyback').disabled = blocked || !canFly || w.room !== 'aud';
-      $('cutwarm').disabled = blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
-      $('cutlobby').disabled = blocked || (w.room === 'lobby' && !w.destination);
+      $('cutwarm').disabled = locked() || blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
+      $('cutlobby').disabled = locked() || blocked || (w.room === 'lobby' && !w.destination);
     } else {
       for (const id of ['fly','flyback','cutwarm','cutlobby']) $(id).disabled = true;
     }
+    const houseScreen = page === 'auditorium' ? s : preferred(all.filter(screen => screen.page === 'auditorium'));
+    const housePhase = houseScreen && Date.now()-houseScreen.ts<5000 ? houseScreen.preshow : null;
     for (const [room, render] of eventCards) {
       const target=room===page?s:preferred(all.filter(screen=>(screen.page||'lobby')===room));
-      render(target);cueDesk?.update(room,target,controlVersion);
+      render(target,housePhase);
+      cueDesk?.update(room,target,controlVersion);
     }
     setScreen = s?.settings ? s : null;   // the scene settings show what this screen uses
     if (setBuiltFor === page) showSettings();
     const house = s?.house;
     $('housestate').hidden = page !== 'auditorium' || !house;
+    $('sleeper-tools').hidden = page !== 'auditorium' || !queueState;
     $('housestate').textContent = house ? `${house.occupied}/${house.capacity} seats reserved or occupied · ${house.waiting} waiting outside (up to ${house.queueLimit}). A free seat admits the next arrival; the front row is for Yee only.` : '';
     preshow = s?.preshow || null;
     // screen shots: T1 from the Film phase with the lights down, T2 once T1 has ended (film full screen), T3 from the hold;

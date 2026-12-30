@@ -254,16 +254,8 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   window.addEventListener('obsSourceActiveChanged',e=>{obsActive=e.detail?.active!==false;if(!obsActive)suspend('OBS source inactive');});
   window.addEventListener('obsSourceVisibleChanged',e=>{obsVisible=e.detail?.visible!==false;if(!obsVisible)suspend('OBS source hidden');});
   window.addEventListener('pagehide',()=>interrupt('page unloaded'));
-  async function start(label,named,cue){
-    const oneShot=cue?.manual===true && manual?.state==='waiting' && manual.id===cue.requestId;
-    if((!enabled&&!oneShot)||!known(label)||active||blocked()||!visible())return false;
-    const definition=incidents[label];
-    // A named doorway preview waits for a real ticket holder to clear the usher.
-    // A short corridor leg may last less than the usual three-second retry.
-    if(named&&!oneShot&&definition?.waitForCast){requested=label;retryAt=performance.now()+250;}
-    const startGeneration=generation;
-    if(!definition?.waitForCast||performance.now()-checked>1000)await readPhase();
-    if(startGeneration!==generation||active||blocked()||!visible()||!phaseOK())return false;
+  // The panel runs only the selection portion, never mounting or moving actors.
+  function prepareCast(label,definition,named,cue){
     const kind=label;
     const a=anchors(),crowd=[...walkers.values()].filter(onFoot);
     if(kind==='mirrorball' && (!a.juke||crowd.length<2))return false;
@@ -292,6 +284,42 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
       if(candidates.length<2)return false;
       candidates.sort((a,b)=>Math.hypot(a.u-floor[0],a.v-floor[1])-Math.hypot(b.u-floor[0],b.v-floor[1])).forEach((w,i)=>cast.set(w,i));
     }
+    return {kind,a,center,z,prize,cast,floor};
+  }
+  let checkedCast=-Infinity, cachedCast={};
+  function eligibility(){
+    const now=performance.now();
+    if(now-checkedCast<2000)return cachedCast;
+    checkedCast=now;
+    const reason=active?'Another event is playing':manual?.state==='waiting'?'Event already queued':
+      !visible()?'Show the lobby in OBS':blocked();
+    const result={};
+    for(const kind of ['black-hole','mirrorball','infinity-foyer','glyph-cascade','yee-vs-pepe','restroom-gag','quickdraw','aristortle','marquee-photo']){
+      const def=incidents[kind];
+      try {
+        result[kind]=reason || (!known(kind)?'Event unavailable':def?.unavailable?.() ||
+          (prepareCast(kind,def,true,{manual:true})?'':({
+            'black-hole':'Need two inside and the claw machine','mirrorball':'Need jukebox and two reachable dancers',
+            'infinity-foyer':'Waiting for a guest near Screen 3','glyph-cascade':'Need eight reachable guests',
+            'marquee-photo':'Need two reachable picture avatars'
+          }[kind]||'Waiting for a suitable pair')));
+      } catch { result[kind]='Checking cast'; }
+    }
+    return cachedCast=result;
+  }
+  async function start(label,named,cue){
+    const oneShot=cue?.manual===true && manual?.state==='waiting' && manual.id===cue.requestId;
+    if((!enabled&&!oneShot)||!known(label)||active||blocked()||!visible())return false;
+    const definition=incidents[label];
+    // A named doorway preview waits for a real ticket holder to clear the usher.
+    // A short corridor leg may last less than the usual three-second retry.
+    if(named&&!oneShot&&definition?.waitForCast){requested=label;retryAt=performance.now()+250;}
+    const startGeneration=generation;
+    if(!definition?.waitForCast||performance.now()-checked>1000)await readPhase();
+    if(startGeneration!==generation||active||blocked()||!visible()||!phaseOK())return false;
+    const prepared=prepareCast(label,definition,named,cue);
+    if(!prepared)return false;
+    const {kind,a,center,z,prize,cast,floor}=prepared;
     const root=mount(world,center,z);
     let scene;
     try{
@@ -437,7 +465,7 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
   // the Black Hole's cast keep their bubbles over their heads (their cries), everyone else's move off the ring
   const inShow=w=>active?.label==='black-hole'&&active.cast.has(w);
   return {step,pose,concealed,inShow,
-    performer:w=>active?.cast.has(w)?active.label:null,play,request,interrupt,setEnabled,syncGuestTravel,get camera(){return camera;},
+    performer:w=>active?.cast.has(w)?active.label:null,play,request,interrupt,setEnabled,syncGuestTravel,protectsCamera:()=>active?.kind==='black-hole'||active?.kind==='mirrorball',get camera(){return camera;},
     get actionRect(){
       if(!active)return null;
       const [x,y]=active.center;
@@ -453,6 +481,6 @@ export function createLobbyEvents({world,project,toScreen,depth,walkers,anchors,
       }
       return null;
     },
-    status:()=>({enabled,cue:manual&&{...manual},event:active?.label||null,queued:requested,staging:!!active?.staging,seconds:active?.t||0,duration:active?.seconds||0,participants:active?.cast.size||0,
+    eligibility, status:()=>({enabled,cue:manual&&{...manual},event:active?.label||null,queued:requested,staging:!!active?.staging,seconds:active?.t||0,duration:active?.seconds||0,participants:active?.cast.size||0,
       camera,phase,lastFinished,lastStop,lastEventStop:lastEventStop&&{...lastEventStop},nextIn:enabled&&(requested||timed)?Math.max(0,(requested||smallQueue.length?retryAt:Math.max(retryAt,Math.min(next,smallEvents.length?nextSmall:Infinity)))-performance.now())/1000:null})};
 }

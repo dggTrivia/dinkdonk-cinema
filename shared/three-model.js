@@ -904,6 +904,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
   setLights((q.get('state')||q.get('lights'))==='down'?1:0);
   renderer.setSize(W,H,false);
   const pass=preview?()=>renderer.render(scene,camera):roomPass(renderer,agx,lights);
+  const compileEvent=stage=>pass.compileEvent?.(stage,camera,scene)??renderer.compileAsync(stage,camera,scene);
   if(preview)renderer.setClearColor(0x16132a);
   // The lobby draws into HDR. Warming the screen variants instead makes
   // the first HDR draw link the same materials again, one at a time.
@@ -1041,6 +1042,15 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     if(!lost)await flight.ready();
   })().catch(error=>console.warn('[three-model] flight data waits for the first flight',error.message));
   const hallScale=audRoot.getObjectByName('RoomCamera')?.projectionMatrix.elements[5];
+  let updatePerch,perchStarted=false;
+  const perchEnabled=!aud&&!preview&&q.get('perch')!=='0';
+  function startPerch(){
+    perchStarted=true;
+    const controller=new AbortController();
+    window.addEventListener('pagehide',e=>{if(!e.persisted)controller.abort()},{once:true});
+    import('./orion-perch.js').then(m=>m.mountPerch(lobbyRoot,controller.signal))
+     .then(update=>{updatePerch=update}).catch(e=>{if(!controller.signal.aborted)console.warn('Lobby cat unavailable',e)});
+  }
   let previousFade;
   // The fading street marquee renders on its own (three-post.js, queue 97). isolate() hides everything else for that
   // render (lights stay), solid() gives its own materials their full opacity and depth for it.
@@ -1108,10 +1118,10 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     const w=Math.round(W*scale*devicePixelRatio),h=Math.round(H*scale*devicePixelRatio);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     sized=true;
-    if(aud){pass(scene,camera,true,uniforms.down.value);return;}
+    if(aud){pass(scene,camera,true,uniforms.down.value);scene.userData.studioFeed?.(canvas);return;}
     lights?.update(t,camera);
     // Both every frame: around the doorway a flight draws both rooms, from a camera that turns.
-    const still=!!flight&&!flight.direction&&!flight.approach;
+    const still=!!flight&&!flight.direction&&!flight.approach&&!scene.userData.labPlaying;
     const front=still&&flight.part==='lobby'&&along(camera,axes.lobby),near=front&&cam.z>=.995&&!quake?.active,far=front&&!controls.manual&&cam.z<.6&&!quake?.active;
     if(!near)cuts.lobby?.set(false);
     cuts.city?.set(far);
@@ -1125,7 +1135,12 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
       const args=[scene,camera,true,uniforms.down.value,flight.stops,flight.part];
       if(still&&flight.part==='aud'&&pass.still)pass.still(audRoot,[...args.slice(3,5),...library.look()],...args);
       else pass(...args);
+      scene.userData.studioFeed?.(canvas);
       return;
+    }
+    if(perchEnabled&&lobbyRoot.visible){
+      if(!perchStarted)startPerch();
+      updatePerch?.(performance.now()/1000);
     }
     const approach=flight?.approach;
     const opacity=approach||controls.manual?1:cam.mqa??1;
@@ -1140,7 +1155,7 @@ export async function createThreeWorld({canvas,q,fail,art,shots,traffic,sirens,w
     pass(scene,camera,false,0,flight?.stops,approach?'A':'',ghost,approach?flight.toHall:0);
     snow.prepare(renderer,camera,pass.roomDepth);
   }
-  return {quake,get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,get textureBytes(){return library.textureBytes;},
+  return {quake,get trolley(){return trolley;},roomDepth:pass.roomDepth,groundHeight,subway:entrance?subway:null,lights,scene,lobbyRoot,audRoot,aud,housing,uniforms,setLights,flight,compileEvent,get textureBytes(){return library.textureBytes;},
     get ghost(){return ghost?pass.ghost:null;},
     get snowVisible(){return snow?.visible&&!flight?.inHall;},
     get blizzard(){return snow?.blizzard||0;},

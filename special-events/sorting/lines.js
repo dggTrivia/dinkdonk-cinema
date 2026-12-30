@@ -1,0 +1,22 @@
+export const lines = [
+  "Hmm... difficult. Very difficult.",
+  "Ah, right then. Plenty of courage, I see.",
+  "Interesting. You typed that with the film still playing?",
+  "Not a bad mind, either.",
+  "Oh, a free thinker. Who told you that?",
+  "You may stop thinking so loudly. I am right here.",
+  "A thirst for knowledge! Ah. Just thirst.",
+  "Two houses to choose from, and you want a recount?",
+  "I see great ambition. Mostly for the armrest.",
+  "Curious. Your last three thoughts were all the same frog.",
+  "A sharp wit! Oh, pardon me. That was the fellow behind you.",
+  "You would do well in either house. How inconvenient.",
+  "A brave heart. A steady nerve. A dreadful username.",
+  "You've come prepared, I see. Is that a bribe?",
+  "You needn't whisper. I can hear the bit you left out.",
+  "Ah, loyalty. To whichever side is winning.",
+  "No, you may not try me on again tomorrow.",
+  "I haven't even touched your head and you're appealing?",
+  "Such patience. You waited all through the credits.",
+  "Well, well. A lurker. At last, a little peace."
+];

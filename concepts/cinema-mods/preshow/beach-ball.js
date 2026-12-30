@@ -11,9 +11,10 @@ function guestsOf(host) {
 // where a guest's hand meets the ball: just above the head, on the side the ball comes from or goes to
 const hitPoint = (g, side) => [g.x + side*(g.w.emW*.3+6)*g.scale, g.top - radius - 6];
 
-export function startBeachBall(host, reduced) {
+export function startBeachBall(host, reduced, probe=false) {
   const pool = guestsOf(host);
   if (pool.length < 4) return null;
+  if(probe)return true;
   const hands = new Map();   // guest -> arm element, made on their first touch
   function arm(g) {
     if (hands.has(g)) return hands.get(g);

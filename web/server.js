@@ -617,7 +617,7 @@ async function controlRoute(req, res, pathname, key) {
     req.on('close', () => { clearInterval(ping); off(); room.roomSubs -= 1; roomScreenClosed(key); });
     return;
   }
-  if (pathname === '/ctl/room-state' && req.method === 'GET') return json(res, 200, { ...ensureRoom(key).summary(url.searchParams.get('questions')==='1'), asleep: roomAsleep(key) });
+  if (pathname === '/ctl/room-state' && req.method === 'GET') return json(res, 200, { ...ensureRoom(key).summary(url.searchParams.get('questions')==='1', url.searchParams.get('sleepers')==='1'), asleep: roomAsleep(key) });
   // read-only roster (no subscription): the lobby's fly-through needs who sits where in the auditorium
   if (pathname === '/ctl/room-roster' && req.method === 'GET') {
     return json(res, 200, ensureRoom(key).snapshot(url.searchParams.get('page') === 'auditorium' ? 'auditorium' : 'lobby'));
