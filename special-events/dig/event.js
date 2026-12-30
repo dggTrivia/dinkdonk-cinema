@@ -40,7 +40,7 @@ function audio(ctx,options,track,hitClip,signal){
   track.play().then(()=>{if(!signal.aborted)duckMusic()}).catch(error=>{if(!signal.aborted)console.warn('Lab track unavailable',error)});
  }
  if(!options.sound)return;
- const master=ctx.createGain();master.gain.value=.29;master.connect(ctx.destination);
+ const master=ctx.createGain();master.gain.value=.62;master.connect(ctx.destination);
  const noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),samples=noise.getChannelData(0);
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
  function hit(t,hz,to,d,v,wave='triangle'){
@@ -60,14 +60,15 @@ function audio(ctx,options,track,hitClip,signal){
   }
   hit(17.54+j*1.85,2900,87,.51,.7,'dust')
  }
- hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.82,'dust');
+ hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.58,'dust');
  // Skip encoder padding so the impact lands on each heart drop.
  const waveform=hitClip.getChannelData(0);
  const onset=Math.max(0,waveform.findIndex(v=>Math.abs(v)>.025)/hitClip.sampleRate-.003);
  for(const cue of damage){
   const at=zero+cue+5,clip=ctx.createBufferSource(),gain=ctx.createGain();
   clip.buffer=hitClip;clip.connect(gain).connect(master);
-  gain.gain.setValueAtTime(.95,at+.26);
+  gain.gain.value=.45;
+  gain.gain.setValueAtTime(.45,at+.26);
   gain.gain.linearRampToValueAtTime(0,at+.34);
   clip.start(at,onset,.34)
  }

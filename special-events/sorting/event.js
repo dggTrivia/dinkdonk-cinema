@@ -448,7 +448,7 @@ function audio(o,win,signal,reads,score,takes){
    ctx.createMediaElementSource(score).connect(scoreGain).connect(ctx.destination);
  }
  if(ctx&&(o.sound||o.voice)){
-   master=ctx.createGain();master.gain.value=.82;master.connect(ctx.destination);
+   master=ctx.createGain();master.gain.value=.55;master.connect(ctx.destination);
    noise=ctx.createBuffer(1,3*ctx.sampleRate,ctx.sampleRate);
    const data=noise.getChannelData(0);
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -509,7 +509,9 @@ function audio(o,win,signal,reads,score,takes){
    if(bank.has(key)&&ctx.state==='running'){
      const {buf,env}=bank.get(key),src=ctx.createBufferSource();
      const state={kind,guest,index:-1,at:ctx.currentTime,env,ended:false};
-     src.buffer=buf;src.connect(master);src.onended=()=>{state.ended=true};
+     src.buffer=buf;
+     // The house shouts sit closer to the spoken lines.
+     const level=ctx.createGain();level.gain.value=kind==='house'?.68:1;src.connect(level).connect(master);src.onended=()=>{state.ended=true};
      phrase=state;src.start();return;
    }
    if(!speech||!o.voice||!win.SpeechSynthesisUtterance)return;

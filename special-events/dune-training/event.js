@@ -719,8 +719,8 @@ export function createEvent({ T, root, win, marks, travel, signal }) {
     if (!audioStarted && sound?.state==='running') {
       const now=sound.currentTime;
       const output=score?scoreBus():sound.destination;
-      playStem(voices,0,t,.93,now,output);
-      playStem(effects,10,t,.85,now,output);
+      playStem(voices,0,t,.44,now,output);
+      playStem(effects,10,t,.32,now,output);
       playScore(t,now,output,prepared.signal);
       audioStarted=true;
     }

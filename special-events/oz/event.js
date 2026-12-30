@@ -6,7 +6,7 @@ import {createJourney} from './oz-journey.js';
 import {createFoley} from './oz-audio.js';
 import {disposeOwned} from '../../shared/event-dispose.js';
 import {primeEventTextures} from '../../shared/event-model.js';
-import {registerScore,releaseMedia,scoreFade,waitForMedia} from '../../shared/feature-media.js';
+import {emoteFramesSoon,registerScore,releaseMedia,scoreFade,waitForMedia} from '../../shared/feature-media.js';
 
 const prelude=5, enter=10, foyerSeconds=9, back=49+foyerSeconds, duration=76+prelude+foyerSeconds;
 const scoreVolume=.88, scoreFadeSeconds=4;
@@ -20,7 +20,7 @@ function loadScore(win,s,signal){
   return waitForMedia(track,s.signal,'Could not load the Oz soundtrack. Retry or turn Music off.');
 }
 async function portrait(T,win,name,signal) {
-  const job=await win.GLEmotes.emoteFrames(name)||await win.GLEmotes.emoteFrames('PEPE');   // (an emote DGG has dropped)
+  const job=await emoteFramesSoon(win,name,signal);
   signal.throwIfAborted();
   if(!job?.frames.length)throw Error('Could not load '+name+' for Oz');
   const {frames,w,h}=job;

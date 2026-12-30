@@ -1,7 +1,9 @@
 // Original foley. No soundtrack or dialogue from the film.
 export function createFoley(win,score=true){
   const ctx=new win.AudioContext(),out=ctx.createGain();
-  out.gain.value=score?.32:.55;out.connect(ctx.destination);
+  // Beside the score .32 was all but inaudible on stream. The limiter only holds the few closest steps and latches.
+  const limit=ctx.createDynamicsCompressor();limit.threshold.value=-12;limit.knee.value=6;limit.ratio.value=8;limit.attack.value=.002;limit.release.value=.12;
+  out.gain.value=score?3:1.1;out.connect(limit).connect(ctx.destination);
   const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
   const data=noise.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -24,8 +26,8 @@ export function createFoley(win,score=true){
   for(const e of events.slice(offset))e.at+=10;
   steps(10.2,5,.44,true);
   cue(12.62,.08,3300,680,.23);cue(12.71,.13,207,90,.13,'triangle');
-  cue(12.84,2.28,310,130,.037,'triangle',.47);
-  cue(13,4.8,380,900,.12,'noise',1.5);
+  cue(12.84,2.28,310,130,.065,'triangle',.47);
+  cue(13,4.8,380,900,.21,'noise',1.5);
   for(let i=0;i<14;i++)cue(14+i*2,3,2300,3100,.029,'noise',1);
   steps(16.4,7,.49);steps(20,13,.455,true);steps(26,16,.44);
   for(let i=0;i<90;i++){
@@ -36,8 +38,8 @@ export function createFoley(win,score=true){
   cue(36.58,.2,220,60,.12,'triangle');steps(37.7,30,.34,true);
   cue(51.9,.85,920,2700,.09,'noise',.32);
   cue(55.8,.065,3800,1050,.31);cue(55.86,.24,270,76,.19,'triangle');
-  cue(56,2.9,120,640,.21,'noise',1.16);
-  cue(57,5,1200,6670,.115,'noise',2);
+  cue(56,2.9,120,640,.15,'noise',1.16);
+  cue(57,5,1200,6670,.08,'noise',2);
   // The latch chord opens out over the bridge, then resolves row by row at home.
   function chime(at,note,gain=.085,length=2.3){
     const f=440*2**((note-69)/12);
@@ -55,7 +57,7 @@ export function createFoley(win,score=true){
     [62.32,[45,52,61,66,69,73,76],.3],[66.83,[43,55,62,66,71],.32],
     [70.65,[50,57,62,69,76,78],.26],[73.1,[74,86],.12]
   ])notes.forEach((n,i)=>chime(at+i*step,n,n<60?.12:.063,n<60?4.6:2.55));
-  for(let i=0;i<24;i++)cue(56.5+i*.263,.32,1250+i*271%1700,1290+i*271%1700,.011,'sine',.03);
+  for(let i=0;i<24;i++)cue(56.5+i*.263,.32,1250+i*271%1700,1290+i*271%1700,.028,'sine',.03);
   cue(70.6,3.6,1100,270,.08,'noise',.7);
   events.sort((a,b)=>a.at-b.at);
   let index=0;

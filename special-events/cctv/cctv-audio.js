@@ -10,7 +10,7 @@ export function prepareAudio(win, {sound,music,scare}, shots, hits=[], signal) {
  const requestSignal=signal?AbortSignal.any([signal,requests.signal]):requests.signal;
  const c=new Context();
  const main=c.createGain(), compressor=c.createDynamicsCompressor();
- main.gain.value=.88;
+ main.gain.value=1.2;
  compressor.threshold.value=-16;
  compressor.knee.value=16;
  compressor.ratio.value=3;
@@ -95,7 +95,7 @@ export function prepareAudio(win, {sound,music,scare}, shots, hits=[], signal) {
    level.gain.setValueAtTime(0,zero);
    for(const [at,gain] of [[1.85,1.12],[13.65,1.12],[14.7,.34],[15.6,.34],
     [16.8,1.12],[27.8,1.12],[30.7,.52],[32.15,.32],[33.2,.32],[36.6,0]]){
-    level.gain.linearRampToValueAtTime(gain,zero+at);
+    level.gain.linearRampToValueAtTime(gain*.733,zero+at)   /* main went from .88 to 1.2; the theme keeps its level */;
    }
    track.play().then(()=>{if(!requestSignal.aborted)duckMusic()})
     .catch(error=>{if(!requestSignal.aborted)console.warn('CCTV theme playback',error)});

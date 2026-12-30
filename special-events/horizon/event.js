@@ -227,34 +227,36 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
      gain.gain.linearRampToValueAtTime(volume*fraction,zero+sec);
     music.play().catch(error=>{if(active&&!signal.aborted)console.warn('Sky Exit score',error)});
    }
-   function track(buffer,at,length,volume){
+   function track(buffer,at,length,volume,levels=[]){
     at+=zero+29;
     const src=ac.createBufferSource(),gain=ac.createGain();
     src.buffer=buffer;src.connect(gain).connect(ac.destination);
     gain.gain.setValueAtTime(volume,at);
     gain.gain.setValueAtTime(volume,at+length-.55);
     gain.gain.linearRampToValueAtTime(0,at+length);
+    for(const [sec,level] of levels)gain.gain.linearRampToValueAtTime(volume*level,at+sec);
     src.start(at,0,length)
    }
-   if(o.voice)track(farewell,86.9,23.1,1);
+   if(o.voice)track(farewell,86.9,23.1,1.6,[[5.9,1],[6.3,1.58],[8.8,1.58],[9.2,1],[12.9,1],[13.1,.63],[14.2,.63],[14.6,1]])   /* the last words up, the shout down */;
    if(!o.sound)return;
    for(const [at,len,vol] of [[105,5.8,.84],[109.85,5.7,.61],[114.6,4.4,.36]])
     track(stands,at,len,vol);
    const buf=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+   let near=1;   // the steps carry whole stretches of this show
    function fx(t,f,end,len,vol,noise=false){
     if(t>=32)t+=8;
     t+=zero;
     const n=noise?audio.createBufferSource():audio.createOscillator(),a=audio.createGain(),filter=audio.createBiquadFilter();
     if(noise){n.buffer=buf;filter.Q.value=.48}else n.type='triangle';
     const k=noise?filter.frequency:n.frequency;k.setValueAtTime(f,t);k.exponentialRampToValueAtTime(end,t+len);
-    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(vol,t+.015);a.gain.exponentialRampToValueAtTime(.0001,t+len);
+    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(near*Math.max(vol,Math.min(vol*2.3,.3)),t+.015)   /* lifts the quiet cues, not the bangs */;a.gain.exponentialRampToValueAtTime(.0001,t+len);
     n.connect(filter).connect(a).connect(audio.destination);if(noise)n.start(t,((t-zero)*.37)%Math.max(.01,2-len));else n.start(t);n.stop(t+len)
    }
    // Cues use the original clock, with an eight-second hold at the gallery.
    for(const at of [31.5,33.15,34.8,36.45,39.2]){
     const a=ac.createOscillator(),gain=ac.createGain(),cue=zero+at;
     a.frequency.value=at>39?856:475+37*(at-31.5);
-    gain.gain.setValueAtTime(.0001,cue);gain.gain.linearRampToValueAtTime(.035,cue+.006);
+    gain.gain.setValueAtTime(.0001,cue);gain.gain.linearRampToValueAtTime(.06,cue+.006);
     gain.gain.exponentialRampToValueAtTime(.0001,cue+(at>39?.31:.095));
     a.connect(gain).connect(ac.destination);a.start(cue);a.stop(cue+.34)
    }
@@ -266,6 +268,7 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
    // Land on each hop. Use a muted heel, a later scuff and a short tread resonance.
    function step(at,i,steel=false){
     const pitch=1+.055*Math.sin(i*4.47),level=i%2?.91:1;
+    near=1.58;
     fx(at,145*pitch,65,.123,.044*level);
     fx(at,steel?1080:665,152,.104,.111*level,true);
     fx(at+.047,490*pitch,97,.128,.054*level,true);
@@ -273,6 +276,7 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
      fx(at+.009,316*pitch,291*pitch,.23,.014*level);
      fx(at+.014,701*pitch,654*pitch,.118,.006*level)
     }
+    near=1;
    }
    const landing=u=>.5-Math.sin(Math.asin(1-2*u)/3);
    for(const [start,n,len] of [[13,18,8],[21,5,3.4],[26,6,5],[34,4,3]])
