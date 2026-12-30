@@ -38,8 +38,8 @@ export function createFoley(win,score=true){
   cue(36.58,.2,220,60,.12,'triangle');steps(37.7,30,.34,true);
   cue(51.9,.85,920,2700,.09,'noise',.32);
   cue(55.8,.065,3800,1050,.31);cue(55.86,.24,270,76,.19,'triangle');
-  cue(56,2.9,120,640,.36,'noise',1.16);
-  cue(57,5,1200,6670,.2,'noise',2);
+  cue(56,2.9,120,640,.15,'noise',1.16);
+  cue(57,5,1200,6670,.08,'noise',2);
   // The latch chord opens out over the bridge, then resolves row by row at home.
   function chime(at,note,gain=.085,length=2.3){
     const f=440*2**((note-69)/12);

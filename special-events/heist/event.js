@@ -55,16 +55,19 @@ export function createEvent({T,root,win,marks,travel,signal}) {
   });
 
 
-  let audio,ctx,ready,disposed=false;
+  let audio,ctx,trim,ready,disposed=false;
+  // Rattles, spray and the metal burst come forward with the lift: these seconds of the show go down again (dB).
+  const trims=[[21.4,33.8,-4],[57.4,60.8,-5],[77.4,85.8,-4],[87.4,94.8,-4]];
   // The recording is very quiet with a few loud clanks: lift it, hold the clanks.
   function amplify(){
     if(ctx||!audio)return;
     try{
       ctx=new win.AudioContext();ctx.resume().catch(()=>{});
+      trim=ctx.createGain();
       const lift=ctx.createGain(),hold=ctx.createDynamicsCompressor();
       lift.gain.value=2.6;
       hold.threshold.value=-30;hold.knee.value=10;hold.ratio.value=5;hold.attack.value=.002;hold.release.value=.15;
-      ctx.createMediaElementSource(audio).connect(lift).connect(hold).connect(ctx.destination);
+      ctx.createMediaElementSource(audio).connect(lift).connect(hold).connect(trim).connect(ctx.destination);
     }catch(e){console.warn('Heist level',e)}
   }
   function prepare(options={}){
@@ -120,6 +123,10 @@ export function createEvent({T,root,win,marks,travel,signal}) {
           audio.play().catch(e=>{if(!signal.aborted)console.warn('Heist effects',e)});
         }else if(!audio.seeking&&Math.abs(audio.currentTime-elapsed)>.24)audio.currentTime=elapsed;
       }
+      if(trim){
+        const db=trims.find(([a,b])=>t>=a&&t<b)?.[2]??0;
+        trim.gain.setTargetAtTime(10**(db/20),ctx.currentTime,.05);
+      }
       r.film.frame(elapsed);
       return;
     }
@@ -145,7 +152,7 @@ export function createEvent({T,root,win,marks,travel,signal}) {
   }
   function dispose(){
     if(disposed)return;
-    disposed=true;close(false);door.dispose();releaseMedia(audio);audio=null;ctx?.close().catch(()=>{});ctx=null;
+    disposed=true;close(false);door.dispose();releaseMedia(audio);audio=null;ctx?.close().catch(()=>{});ctx=trim=null;
   }
   function status(t){
     if(t<ENTER)return 'Walking to the left door';

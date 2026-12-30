@@ -60,7 +60,7 @@ function audio(ctx,options,track,hitClip,signal){
   }
   hit(17.54+j*1.85,2900,87,.51,.7,'dust')
  }
- hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.82,'dust');
+ hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.58,'dust');
  // Skip encoder padding so the impact lands on each heart drop.
  const waveform=hitClip.getChannelData(0);
  const onset=Math.max(0,waveform.findIndex(v=>Math.abs(v)>.025)/hitClip.sampleRate-.003);
