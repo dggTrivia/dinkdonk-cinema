@@ -908,3 +908,5 @@ onto real walls; ripples read as ring outlines in a still - check they stay soft
 154. Performance run over the whole cinema (28 Dec 2026). Owner: "you will start a whole profiling and perf optimization run that will iterate". **DONE** 28 Dec 2026, live everywhere: the auditorium in motion costs about half. Notes: `NOTES-154-perf-28dec.md`.
 
 155. nuddel's shows, reactions and queue (29 Dec 2026). Owner: "I actually like these events so we should include them. On our main." **DONE** 29 Dec 2026: on this PC, GitHub and the zip; the website has everything except the shows and the queue. Polishing the shows comes later. How it works: `docs/special-events.md`.
+
+156. The shows' volume (30 Dec 2026). Owner: "Only fix the volume". **DONE** 30 Dec 2026: on this PC, GitHub and the zip; the website has no shows.
