@@ -42,28 +42,33 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
  const flat=new T.Quaternion(),orientation=new T.Quaternion(),palmAngle=new T.Quaternion().setFromEuler(new T.Euler(.22,0,.23));
  let palm,cuts,actor,origin,path,scare,audio,screen,filter,fixture,lit,pose,loading,writtenFilter,writtenLight,last=-1,serial=0,disposed=false;
  const exposure={value:1};
+ const reveal={value:0};
  async function build(){
   const scene=await loadEventModel(new URL('./cctv/witness.glb',assetBase),signal,'The Witness');
   if(disposed||signal?.aborted){disposeOwned(scene);signal?.throwIfAborted();return}
   ghost.add(scene);
   const animate=rigWitness(T,scene);
-  // A camera-mounted IR illuminator. Keep the sockets unlit, even at the lens.
+  // The camera's IR catches the silhouette before the lunge exposes the face.
   const mats=new Map();
   scene.traverse(o=>{
    if(!o.isMesh)return;
    const src=o.material;
    if(!mats.has(src)){
     const mat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
+    const face={value:Number(src.name==='Pitted bone mask'||src.name==='Socket lining')};
     mat.customProgramCacheKey=()=> 'witness-ir';
     mat.onBeforeCompile=shader=>{
      shader.uniforms.ir=exposure;
+     shader.uniforms.reveal=reveal;
+     shader.uniforms.face=face;
      shader.vertexShader='varying vec3 surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsurface=normalize(normalMatrix*normal);');
-     shader.fragmentShader='varying vec3 surface; uniform float ir;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     shader.fragmentShader='varying vec3 surface; uniform float ir, reveal, face;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec3 n=normalize(surface); if(n.z<0.) n=-n;
       float light=max(0.,dot(n,normalize(vec3(-.51,.73,.5))));
       float rim=pow(1.-abs(n.z),3.);
-      diffuseColor.rgb*=ir*(.24+1.13*light+.46*rim);
+      float silhouette=(.045+.62*rim)*(1.-face);
+      diffuseColor.rgb*=ir*mix(silhouette,.24+1.13*light+.46*rim,reveal);
      `)
     };
     mats.set(src,mat)
@@ -218,6 +223,7 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
   const reverse=t>=30&&t<33;
   const cover=reverse&&!scare?sm(32.41,32.62,t):0;
   const lunge=reverse&&scare?sm(32.34,32.61,t):0;
+  reveal.value=Math.min(1,1.8*lunge);
   if(fixture){
    if(fixture.visible!==writtenLight)lit=fixture.visible;
    fixture.visible=writtenLight=lit&&!(t>=9.68&&t<15.12);

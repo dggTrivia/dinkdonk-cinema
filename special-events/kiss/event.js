@@ -1,4 +1,5 @@
 import {Vector3,MathUtils} from 'three';
+import {effectClock} from './effect-clock.js';
 import {duckMusic} from '../../shared/agents-sound.js';
 import {decodeEventAudio,registerScore,releaseMedia,waitForMedia} from '../../shared/feature-media.js';
 
@@ -8,9 +9,7 @@ const tease=5.15, finale=12, contact=5.15;
 const clearContact=1/3;
 const heart=new Path2D('M0 40 C-12 28 -47 7 -47 -17 C-47 -44 -13 -50 0 -27 C13 -50 47 -44 47 -17 C47 7 12 28 0 40Z');
 const rim=new Path2D('M640 151 C453 -41 134 109 215 352 C262 490 518 547 640 659 C762 547 1018 490 1065 352 C1146 109 827 -41 640 151Z');
-function soundtrack(ctx,lead,clips){
- ctx.resume().catch(console.warn);
- const zero=ctx.currentTime;
+function soundtrack(ctx,lead,clips,zero){
  function cue(name,at){
    at+=zero;
    const buffer=clips[name];
@@ -200,6 +199,8 @@ export function createKiss({win,marks,travel,signal}){
    const cue=(options.cast.length-1)*tease;
    if(options.music)await waitForMedia(track,signal,'Could not seek Kiss Cam score',16000,2*tease-cue);
    signal.throwIfAborted();
+   const zero=options.sound?await effectClock(context=new win.AudioContext(),win,signal):0;
+   signal.throwIfAborted();
    cast=options.cast;
    for(const {w} of cast.flat()){
     if(!castFlags.has(w))castFlags.set(w,w.kissCast);
@@ -207,7 +208,7 @@ export function createKiss({win,marks,travel,signal}){
    }
    lead=cue;marks.before(canvas);canvas.style.display='block';
    if(options.sound){
-    context=new win.AudioContext();soundtrack(context,lead,effects);
+    soundtrack(context,lead,effects,zero);
    }
    if(options.music){
     track.play().then(()=>{if(!signal.aborted)duckMusic()}).catch(error=>{

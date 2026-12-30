@@ -1,17 +1,36 @@
-// The shows never touch OBS or its audio sources (the owner's setup stays his): they only play their own sound.
-let playback;
+let playback,lease;
+const request=(id,action)=>fetch('/lab-music',{method:'POST',keepalive:true,headers:{'X-Lab-Session':id,'X-Lab-Action':action}});
 export function silence(){
- const old=playback;
- playback=null;
+ const old=playback,session=lease;
+ playback=lease=null;
  if(old){
   clearTimeout(old.startTimer);
   old.theme?.pause();
   old.bus?.disconnect();
   old.ctx.close().catch(()=>{});
  }
+ if(session){
+  clearInterval(session.beat);
+  request(session.id,'stop').catch(()=>{});
+ }
 }
 window.addEventListener('pagehide',silence);
-const mixer=async()=>true;
+async function mixer(action){
+ // Only the production OBS viewer should touch background music.
+ if(!window.obsstudio || window.location?.port!=='19170' || !new URLSearchParams(window.location.search).has('bridge'))return true;
+ if(lease)return false;
+ const session=lease={id:crypto.randomUUID()};
+ try{
+  const r=await request(session.id,action);
+  if(lease!==session){if(r.ok)await request(session.id,'stop');return false}
+  if(!r.ok)throw Error('Mixer returned '+r.status);
+  session.beat=setInterval(()=>request(session.id,'beat').catch(()=>{}),1500);
+  return true
+ }catch(e){
+  if(lease===session){lease=null;console.warn('Background mixer unavailable',e);return true}
+  return false
+ }
+}
 export const duckMusic=()=>mixer('duck');
 export function score(flash,theme){
  silence();

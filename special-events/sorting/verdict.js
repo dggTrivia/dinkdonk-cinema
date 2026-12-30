@@ -166,7 +166,7 @@ export function createVerdict(win, marks, signal) {
       img.alt = '';
       const abort = () => img.removeAttribute('src');
       signal?.addEventListener('abort', abort, {once: true});
-      img.src = '/dgg/emote-img?u=' + encodeURIComponent('https://r2cdn.destiny.gg/emotes/' + filename);
+      img.src = new URL('../../avatar-4x/images/' + filename, import.meta.url).href;
       try {
         await img.decode();
         signal?.throwIfAborted();

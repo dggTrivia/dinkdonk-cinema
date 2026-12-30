@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  CONTROL PANEL for the d.gg cinema standby screens (cinema-3d.html). Open http://127.0.0.1:18770/control.html in
+  CONTROL PANEL for the d.gg cinema standby screens (cinema-3d.html). Open the standby server’s /control.html page in
   any browser on the stream PC; it talks to every open screen (OBS source included) through the standby
   server. Follow a chatter with the camera, go back to the wide shot, switch the automatic director on/off,
   add or remove chatters, make someone say something.
@@ -18,6 +18,8 @@
 <link rel="stylesheet" href="./concepts/seating-plan/plan.css">
 <link rel="stylesheet" href="./shared/house-notice.css">
 <script src="./shared/house-notice.js"></script>
+<script src="./shared/tunnel-fit.js"></script>
+<script src="./shared/nope-fit.js"></script>
 <script src="./concepts/cinema-mods/cue-desk.js"></script>
 <script defer src="./concepts/seating-plan/plan.js"></script>
 <style>
@@ -44,6 +46,19 @@
     box-shadow: inset 0 3px 0 var(--scene), 0 8px 20px rgba(0, 0, 0, .28); backdrop-filter: blur(10px); }
   .top-in { max-width: var(--maxw); margin: 0 auto; padding: 13px 20px 11px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
   .brand { min-width: 0; }
+  .room-switch { max-width:var(--maxw); margin:auto; padding:8px 20px 10px; border-top:1px solid var(--line); display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+  .room-switch strong { color:var(--acc); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-right:6px; }
+  .room-switch button { padding:7px 13px; font-weight:700; }
+  .room-switch button[aria-pressed="true"] { background:var(--ok); border-color:var(--ok); color:#071f15; opacity:1; }
+  .room-switch button[aria-pressed="true"]::before { content:"● "; }
+  #worldstate { color:#b7c7db; font-size:13px; margin-left:6px; overflow-wrap:anywhere; }
+  body[data-scene="lobby"] #scenecard { display:none; }
+  @media(max-width:720px) {
+    .room-switch { padding:6px 9px; gap:4px; }
+    .room-switch strong { font-size:10px; }
+    .room-switch button { font-size:12px; padding:6px 8px; }
+    #worldstate { font-size:11px; margin-left:2px; }
+  }
   h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .01em; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
   h1::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--scene); box-shadow: 0 0 12px var(--scene); }
   .brand > h1 + div { margin: 3px 0 0 !important; }   /* the hosted edition's "Film screen link" line (web/shim.js) */
@@ -77,6 +92,9 @@
   /* panel regroup (29 Nov 2026): Lights and People side by side; the scene buttons say what each one sets */
   .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
   #scenecard #preshow { grid-column: 1 / -1; }
+  #fresh-projector { order: 3; }
+  #fresh-projector iframe { display: block; width: 100%; min-height: 474px; border: 0; }
+  @media (max-width: 520px) { #fresh-projector iframe { min-height: 560px; } }
   .scene-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); }
   button.scene-btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 54px; padding: 7px 12px; text-align: left; }
   .scene-btn small { color: var(--faint); font-size: 11.5px; font-weight: 500; line-height: 1.3; }
@@ -168,6 +186,25 @@
   .tiles { display: flex; flex-wrap: wrap; gap: 10px; }
   .tile { flex: 1 1 200px; min-width: 0; padding: 11px 14px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
   .tile-room { flex: 1.7 1 360px; }
+  .obs-room-switch { display: grid; gap: 12px; padding: 14px 16px; }
+  .obs-room-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+  .obs-room-heading h3 { margin: 0; font-size: 15px; }
+  #obs-room-status { color: var(--soft); font-size: 13px; }
+  .obs-room-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 5px;
+    border: 1px solid var(--line2); border-radius: 12px; background: var(--bg); }
+  .obs-room-buttons button { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; min-height: 52px;
+    padding: 8px; font-size: 15px; font-weight: 750; text-align: center; border-radius: 8px; }
+  .obs-room-buttons button[aria-pressed="true"] { background: #85efbe; border-color: #85efbe; color: #0e3024; }
+  .obs-room-buttons .program-badge { display: none; align-items: center; gap: 4px; font-size: 11px; font-weight: 750; }
+  .obs-room-buttons [aria-pressed="true"] .program-badge { display: inline-flex; }
+  .program-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  #linked-eyes { border-top: 1px solid var(--line); padding-top: 9px; }
+  #linked-eyes summary { min-height: 30px; cursor: pointer; color: var(--soft); font-weight: 650; }
+  #linked-eye-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr)); gap: 6px 10px; }
+  .linked-eye-option { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 9px; border: 1px solid var(--line);
+    border-radius: 7px; color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+  .linked-eye-option:has(:checked) { border-color: #527d70; background: #192b29; }
+  .linked-eye-option input { flex: none; accent-color: #85efbe; }
   .tile-l { margin-bottom: 5px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
   .tile .val { color: var(--soft); font-size: 13.5px; }
   .tile .val b { color: var(--text); font-weight: 650; }
@@ -414,7 +451,7 @@
   <div class="top-in">
     <div class="brand"><h1>Cinema control</h1></div>
     <!-- two buttons (owner, 15 Nov 2026); the hidden select keeps the choice for the rest of the panel -->
-    <div class="scene" role="group" aria-label="3D room"><span class="scene-l">3D room</span><div class="seg"><button id="pg-lobby" class="on" title="Lobby controls">Lobby</button><button id="pg-auditorium" title="Auditorium controls">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby</option><option value="auditorium">Auditorium</option></select></div>
+    <div class="scene" role="group" aria-label="Room controls"><span class="scene-l">Edit controls</span><div class="seg"><button id="pg-lobby" class="on" title="Lobby controls">Lobby</button><button id="pg-auditorium" title="Auditorium controls">Auditorium</button></div><select id="page" hidden><option value="lobby">Lobby</option><option value="auditorium">Auditorium</option></select></div>
     <div class="conn" id="screens">looking for open screens…</div>
     <!-- one frame rate for both rooms (owner, 15 Dec 2026: "global ... on the top like the ones to empty the rooms");
          saved as the fps scene setting of both rooms (shared/settings.js, shared/fps-cap.js) -->
@@ -428,6 +465,14 @@
       <button id="clearlobby" class="room-only" title="Empties the lobby on every screen; chat fills it again">Lobby</button><button id="clearaud" class="room-only" title="Everyone leaves the auditorium on every screen; chat fills it again">Auditorium</button><button id="emptyall" title="Everyone leaves the lobby and the auditorium at once, on every screen (chat fills them again)">Both</button></div>
       <button id="resetall" class="reset-all" title="A fresh evening on every screen: a cataclysm is repaired, events stop, everyone leaves both rooms, the auditorium goes back to Seating, weather, filters and City view go back to normal. Bubbles, names, limits, volume and frame rate stay. Happens by itself after 6 hours with no screen open.">Reset all</button></div>
   </div>
+  <div class="room-switch" role="group" aria-label="Switch viewer scene">
+    <strong>Viewer scene</strong>
+    <button id="cutlobby" disabled aria-pressed="false" title="Switch the viewer to the lobby instantly">Show Lobby</button>
+    <button id="cutwarm" disabled aria-pressed="false" title="Switch the viewer to the auditorium instantly">Show Auditorium</button>
+    <button id="fly" hidden disabled>Fly to auditorium</button>
+    <button id="flyback" hidden disabled>Fly back to lobby</button>
+    <span id="worldstate" role="status">Waiting for viewer…</span>
+  </div>
   <div id="sp-live" hidden><strong id="sp-live-name"></strong><span id="sp-live-note"></span><button id="sp-live-stop">■ Stop event</button></div>
 </header>
 
@@ -435,6 +480,21 @@
   <!-- what is happening now: the shared room, the camera, and the selected scene's show (poll, or phase and film) -->
   <section class="now" id="now" aria-label="Now">
     <h2 class="now-h">Now</h2>
+    <section class="card obs-room-switch" id="obs-room-switch" aria-labelledby="obs-room-title" hidden>
+      <div class="obs-room-heading">
+        <h3 id="obs-room-title">On stream</h3>
+        <div id="obs-room-status" role="status">Checking OBS…</div>
+      </div>
+      <div class="obs-room-buttons" role="group" aria-label="Switch OBS Program scene">
+        <button type="button" id="obs-show-lobby" aria-pressed="false">Show Lobby <span class="program-badge" aria-hidden="true">On air</span></button>
+        <button type="button" id="obs-show-auditorium" aria-pressed="false">Show Auditorium <span class="program-badge" aria-hidden="true">On air</span></button>
+      </div>
+      <details id="linked-eyes">
+        <summary>Linked source visibility</summary>
+        <div id="linked-eye-list"></div>
+        <div id="linked-eye-status" role="status"></div>
+      </details>
+    </section>
     <div class="tiles" id="night-dashboard">
       <div class="tile tile-room" id="roomcard" hidden><div class="tile-l">Room</div><div id="roomstate"></div><button id="open-seating-plan" type="button">Seating plan</button>
         <div id="guest-tools" hidden>
@@ -500,10 +560,6 @@
           </div>
           <div class="grp">
             <div class="grp-l">3D camera and film transitions</div>
-            <div class="btns lobby-only">
-              <button id="fly" class="primary" title="Fly to the auditorium in this 3D source">Fly to the auditorium</button>
-              <button id="cutwarm" title="Switch this 3D source to the auditorium at once, without the flight">Switch to auditorium (instant)</button>
-            </div>
             <!-- Brief 102: the three rendered screen shots; each is enabled only when it makes sense (T2 after T1, T3 after T2) -->
             <div class="btns aud-only" id="shotrow">
               <button id="shot1" title="From the zoomed-in Film shot the camera flies into the screen (8 s), then OBS cuts to the fullscreen film. Needs the Film scene with the house lights down and the OBS bridge running">Into the film (T1)</button>
@@ -513,15 +569,17 @@
               <button id="shot3r" title="T3 backwards: from the wide view the camera rises over the heads (11 s), then holds there with everyone live. Needs the Film scene with the house lights down">Over the heads (T3 reversed)</button>
               <button id="shot2r" title="Return to the screen in this source. T2 brings the camera back.">Into the film from above (T2 reversed)</button>
               <button id="shotstop" class="danger" title="Ends whatever shot is playing or held and shows the live page again (OBS stays on the scene it is on)">Stop shots</button>
-              <button id="flyback" hidden>Fly back to lobby</button>
-              <button id="cutlobby" title="Switch this 3D source to the lobby at once, without the flight">Switch to lobby (instant)</button>
             </div>
-            <div class="state" id="worldstate" role="status"></div>
             <div class="state aud-only" id="shotstate"></div>
           </div>
         </div>
       </section>
 
+
+      <section class="card aud-only" id="fresh-projector" aria-labelledby="fresh-projector-title" hidden>
+        <div class="card-h"><h2 id="fresh-projector-title">Auditorium projector</h2></div>
+        <iframe title="Auditorium projector playback controls"></iframe>
+      </section>
 
       <section class="card" id="cameracard">
         <div class="card-h"><h2>Camera</h2></div>
@@ -616,7 +674,7 @@
         </div>
       </section>
 
-      <section class="card aud-only" id="agents-panel" aria-labelledby="sp-heading" data-state="waiting">
+      <section class="card aud-only" id="agents-panel" aria-labelledby="sp-heading" data-state="waiting" hidden>
         <div class="card-h"><h2 id="sp-heading">Special events</h2><span class="sp-mode" id="lab-seats"></span><button type="button" id="lab-clear" hidden title="The Ratatouille show leaves its MovieCritic in a seat; this sends him away">Release MovieCritic</button></div>
         <div id="sp-load" hidden><span id="sp-load-state" role="status"></span><button id="sp-prep" type="button">Preload</button></div>
         <div id="sp-feedback"  role="status"></div><div id="sp-current" hidden><div id="sp-playing-art" aria-hidden="true"></div><div><strong id="sp-title"></strong><div id="sp-phase"></div></div><span id="sp-time"></span><button id="sp-end">■ Stop event</button></div>
@@ -651,9 +709,10 @@
           <label><input type="checkbox" id="agent-music" checked> MIB music</label>
         </div>
         <div class="sp-hint"><span id="sp-flash">One bright flash</span> · Camera locked during playback</div>
+        <div class="sp-hint" id="sp-mix" hidden>Mutes the configured OBS background audio during playback.</div>
         <div class="sp-footer">
           <div class="sp-status"><span id="agent-note" role="status">Checking auditorium…</span></div>
-          <button id="agent-run" disabled>▶ &nbsp;Run event</button><button id="agent-stop" disabled>■ &nbsp;Stop</button>
+          <button id="agent-run" disabled>▶ Run event</button><button id="agent-stop" disabled>■ &nbsp;Stop</button>
         </div>
         </div>
         <div id="dig-panel" hidden>
@@ -676,7 +735,7 @@
           </div>
           <div class="sp-hint" id="dig-hint">The miner loses their seat on death.</div>
           <div id="dig-audio-note" role="status" style="color:#ffcb87;font-size:13px"></div><div class="sp-footer"><div class="sp-status"><span id="dig-note" role="status"></span></div>
-           <button id="dig-retry" hidden>Retry assets</button><button id="dig-run" disabled>▶ &nbsp;Run event</button><button id="dig-stop" disabled>■ &nbsp;Stop</button></div>
+           <button id="dig-retry" hidden>Retry assets</button><button id="dig-run" disabled>▶ Run event</button><button id="dig-stop" disabled>■ &nbsp;Stop</button></div>
         </div>
         <div id="feature" hidden>
          <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option></select></div>
@@ -691,7 +750,38 @@
           <option value="nel1PuR0y4g">Vaush has cold hands · Full</option>
           <option value="nO2_XFbG7-Y">IT'S BECAUSE YOU'RE YELLING · Full</option>
          </select>
-         <div id="sorting-options" hidden style="margin:8px 0"><label>Guests <select id="sort-count"><option>1</option><option>2</option><option>3</option></select></label> <label><input type="checkbox" id="sort-change"> Keep house emotes</label><div class="sp-options" id="sort-row0"><select aria-label="Guest 1" id="sort-guest0"></select><select aria-label="House 1" id="sort-house0"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row1"><select aria-label="Guest 2" id="sort-guest1"></select><select aria-label="House 2" id="sort-house1"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row2"><select aria-label="Guest 3" id="sort-guest2"></select><select aria-label="House 3" id="sort-house2"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div></div><div class="sp-options"><select id="feature-a" aria-label="First guest"></select><select id="feature-b" aria-label="Second guest"></select></div>
+         <div id="sorting-options" hidden style="margin:8px 0"><label>Guests <select id="sort-count"><option>1</option><option>2</option><option>3</option></select></label> <label><input type="checkbox" id="sort-change"> Keep house emotes</label><div class="sp-options" id="sort-row0"><select aria-label="Guest 1" id="sort-guest0"></select><select aria-label="House 1" id="sort-house0"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row1"><select aria-label="Guest 2" id="sort-guest1"></select><select aria-label="House 2" id="sort-house1"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div><div class="sp-options" id="sort-row2"><select aria-label="Guest 3" id="sort-guest2"></select><select aria-label="House 3" id="sort-house2"><option value="">Random house</option><option>PEPE</option><option>YEE</option></select></div></div>
+         <div class="sp-options" id="feature-guests">
+          <div id="cast-heading" hidden><strong>Cast a guest</strong><span>Sort by</span></div>
+          <input type="search" id="tunnel-search" aria-label="Search seated guests" aria-controls="feature-a" placeholder="Chatter, emote, row or tier" autocomplete="off" hidden>
+          <select id="cast-sort" hidden aria-label="Sort seated guests" aria-controls="feature-a tunnel-fit-list">
+           <option value="tier">Tier · highest first</option><option value="name">Chatter · A–Z</option>
+           <option value="emote">Emote · A–Z</option><option value="seat">Row · seat order</option>
+          </select>
+          <select id="feature-a" aria-label="First guest"></select><select id="feature-b" aria-label="Second guest"></select>
+          <small id="tunnel-search-status" class="sp-hint" role="status" hidden></small>
+         </div>
+         <div id="tunnel-cast" hidden>
+          <label title="Turn off for an unrestricted random draw"><input type="checkbox" id="tunnel-cinematic-fit" checked> Prefer top tiers for random picks</label>
+          <div id="tunnel-tiers" role="group" aria-label="Random casting tiers" aria-describedby="tunnel-tier-hint">
+           <div id="tunnel-tier-options"></div>
+           <small id="tunnel-tier-hint" class="sp-hint">Random uses the highest checked tier with guests. Manual picks ignore these checks.</small>
+          </div>
+          <details id="tunnel-fit-details">
+           <summary><span id="tunnel-fit-title">Guest tier list</span> <span id="tunnel-fit-count" class="sp-hint"></span></summary>
+           <div class="tunnel-fit-content">
+            <p id="tunnel-fit-help" class="sp-hint" style="margin:0 0 8px">Select a row to cast that guest.</p>
+            <div class="lotr-fit-controls">
+             <input type="search" id="tunnel-fit-search" aria-label="Find an eligible chatter, emote or seat" aria-controls="tunnel-fit-list" placeholder="Chatter, emote, row or tier" autocomplete="off" spellcheck="false">
+            </div>
+            <small id="tunnel-fit-results" class="sp-hint" role="status" hidden></small>
+            <div id="tunnel-fit-scroll">
+             <div class="fit-line fit-head" aria-hidden="true"><span id="tunnel-fit-column">Tier</span><span>Chatter</span><span>Emote</span><span>Row</span></div>
+             <ul id="tunnel-fit-list" aria-label="Seated guests by tier"></ul>
+            </div>
+           </div>
+          </details>
+         </div>
          <details id="tunnel-eligible" class="sp-hint" hidden>
           <summary>Eligible emotes (34)</summary>
           <p id="tunnel-emotes">AlienPls · Aware · BINGQILIN · CHILLS · COPIUM · Cucked · Dancer · DankWave · EatFresh · FishShy · FiveHead · FLIPMYBURGER · GAMBA · GatoPls · mhm · monkaSMEGA · monkaVIRUS · NAILS · NODDERS · NOPERS · OOOO · PepegaCredit · PepeSteer · POPPERS · PoroPls · RainbowPls · SHROOMSTINY · SideEye · Skip · ThisIsFine · TINYING · VeryPog · VIDEOGAMES · YAP</p>
@@ -718,7 +808,7 @@
            <label><input id="kiss-music" type="checkbox"> Romantic music</label>
           </div>
           <div class="sp-footer"><div class="sp-status"><span id="kiss-note" role="status"></span></div>
-           <button id="kiss-run" disabled>♥ &nbsp;Run event</button><button id="kiss-stop" disabled>■ &nbsp;Stop</button></div>
+           <button id="kiss-run" disabled>▶ Run event</button><button id="kiss-stop" disabled>■ &nbsp;Stop</button></div>
         </div>
         </div>
         </div>
@@ -983,7 +1073,7 @@
     quakeState?.repair ? 'Wait for repairs to finish' :
     quakeState ? 'Repair the cataclysm before running a show' : '';
   async function labCommand(cmd,extra={}) {
-    if(labPending||locked()||labOffline||!worldHall?.id)return;
+    if(!local3D||labPending||locked()||labOffline||!worldHall?.id)return;
     const clear=cmd==='labTestClear',feedback=$('sp-feedback');
     if(!clear&&quakeBlock()){feedback.textContent=quakeBlock();return;}
     const id=worldHall.id,request=crypto.randomUUID();
@@ -1018,7 +1108,146 @@
     } finally {pendingRun=null;labPending=false;updateOnStream()}
   }
   $('lab-clear').onclick=()=>labCommand('labTestClear');
-  const local3D = !window.DD_WEB;   // the shows run from this PC's own server
+  const localPanelOrigin = !window.DD_WEB && !new URLSearchParams(location.search).has('k') &&
+    ['127.0.0.1', 'localhost'].includes(location.hostname);
+  let local3D = false, eventMixer = false, stateOffline = true, serverShowLocked = false;
+
+  const programButtons = { lobby: $('obs-show-lobby'), auditorium: $('obs-show-auditorium') };
+  const eyeSettings = $('linked-eyes'), eyeList = $('linked-eye-list'), eyeStatus = $('linked-eye-status');
+  const projectorFrame = $('fresh-projector').querySelector('iframe');
+  let obsBridge = '', obsWorld = null;
+  let program = null, lastProgramRoom = null, switchingRoom = null, switchError = '', switchDeadline = 0, eyeBusy = false;
+  let programReading = false;
+
+  function applyCapabilities(capabilities) {
+    local3D = localPanelOrigin && capabilities?.specialEvents === true;
+    eventMixer = local3D && capabilities?.eventMixer === true;
+    $('agents-panel').hidden = $('lab-crowd').hidden = !local3D;
+    if (!local3D) {
+      resetPrepare();
+      $('sp-live').hidden = true;
+    }
+    const bridge = capabilities?.obsBridge;
+    const nextBridge = localPanelOrigin && typeof bridge === 'string' &&
+      /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(bridge) ? bridge : '';
+    if (nextBridge === obsBridge) return;
+    obsBridge = nextBridge;
+    program = lastProgramRoom = switchingRoom = null;
+    switchError = '';
+    eyeList.replaceChildren();
+    eyeStatus.textContent = '';
+    eyeSettings.open = false;
+    $('obs-room-switch').hidden = !obsBridge;
+    projectorFrame.removeAttribute('src');
+    if (obsBridge) refreshProgram();
+  }
+  function updateProgramControls() {
+    if (!obsBridge) return;
+    const room = obsWorld?.visible && !obsWorld.direction &&
+      (obsWorld.room === 'aud' ? 'auditorium' : obsWorld.room === 'lobby' ? 'lobby' : null);
+    const onAir = room && program?.page === room ? room : null;
+    if (switchingRoom && onAir === switchingRoom) switchingRoom = null;
+    if (onAir && onAir !== lastProgramRoom) $('pg-' + onAir).click();
+    if (onAir || !program?.page) lastProgramRoom = onAir;
+    if (switchingRoom && Date.now() > switchDeadline) {
+      switchingRoom = null;
+      switchError ||= 'The 3D room did not confirm the switch. Try again.';
+    }
+    const held = locked() || serverShowLocked || program?.specialEventLocked === true;
+    for (const [target, button] of Object.entries(programButtons)) {
+      button.disabled = stateOffline || held || !!switchingRoom || !program?.ready ||
+        !program.worldConnected || !obsWorld?.layoutReady || (target === 'auditorium' && !obsWorld.hallReady);
+      button.setAttribute('aria-pressed', String(onAir === target));
+    }
+    const message = stateOffline ? 'Waiting for the standby server' : switchError ||
+      (switchingRoom ? 'Switching to ' + switchingRoom + '…' :
+      held ? 'Switching is locked during the event' :
+      !program?.ready ? 'Waiting for OBS bridge' :
+      !program.worldConnected ? 'Waiting for the 3D browser source' :
+      onAir === 'lobby' ? 'Lobby on air' : onAir === 'auditorium' ? 'Auditorium on air' :
+      program.page && obsWorld?.direction ? 'Camera in transit' :
+      program.page ? 'Loading the 3D cinema' : (program.scene || 'OBS scene unavailable') + ' on air');
+    if ($('obs-room-status').textContent !== message) $('obs-room-status').textContent = message;
+  }
+  async function refreshProgram() {
+    if (!obsBridge || programReading || stateOffline) return;
+    programReading = true;
+    const bridge = obsBridge;
+    let result;
+    try {
+      const response = await fetch(bridge + '/program-scene', { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+      result = response.ok ? await response.json() : null;
+    } catch { result = null; }
+    finally { programReading = false; }
+    if (bridge !== obsBridge) return;
+    program = result;
+    if (program && !('page' in program)) {
+      program.page = { 'DinkDonk Lobby': 'lobby', 'DinkDonk Cinema': 'auditorium' }[program.scene] || null;
+    }
+    updateProgramControls();
+  }
+  async function showProgramRoom(room) {
+    if (programButtons[room].disabled || locked() || !obsBridge) return;
+    const bridge = obsBridge;
+    switchingRoom = room;
+    switchDeadline = Date.now() + 12000;
+    switchError = '';
+    updateProgramControls();
+    try {
+      const endpoint = room === 'lobby' ? '/cut-to-lobby' : '/cut-to-cinema';
+      const response = await fetch(bridge + endpoint, { method: 'POST', body: '{}', signal: AbortSignal.timeout(6000) });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'OBS could not switch rooms');
+    } catch (error) {
+      if (bridge === obsBridge) {
+        switchingRoom = null;
+        switchError = error.message;
+      }
+    } finally {
+      updateProgramControls();
+      await refreshProgram();
+    }
+  }
+  for (const [room, button] of Object.entries(programButtons)) {
+    button.onclick = () => showProgramRoom(room);
+  }
+  setInterval(refreshProgram, 1500);
+
+  async function updateEyeLinks(command = {}) {
+    if (!obsBridge || eyeBusy) return;
+    const bridge = obsBridge;
+    eyeBusy = true;
+    eyeStatus.textContent = 'Checking OBS…';
+    for (const input of eyeList.querySelectorAll('input')) input.disabled = true;
+    try {
+      const response = await fetch(bridge + '/linked-eyes', {
+        method: 'POST', body: JSON.stringify(command), signal: AbortSignal.timeout(4000),
+      });
+      const result = await response.json();
+      if (bridge !== obsBridge) return;
+      if (!response.ok) throw Error(result.error);
+      const rows = result.sources.map(source => {
+        const checkbox = Object.assign(document.createElement('input'), { type: 'checkbox', checked: source.linked });
+        const label = document.createElement('label');
+        label.className = 'linked-eye-option';
+        label.append(checkbox, source.name);
+        checkbox.onchange = () => {
+          const linked = checkbox.checked;
+          checkbox.checked = source.linked;
+          updateEyeLinks({ id: source.id, linked });
+        };
+        return label;
+      });
+      eyeList.replaceChildren(...rows);
+      eyeStatus.textContent = rows.length ? '' : 'No shared browser, text, or audio/video sources are in both rooms.';
+    } catch (error) {
+      if (bridge === obsBridge) eyeStatus.textContent = error.message === 'Failed to fetch' ? 'Start the 3D cinema bridge.' : error.message;
+    } finally {
+      eyeBusy = false;
+      for (const input of eyeList.querySelectorAll('input')) input.disabled = false;
+    }
+  }
+  eyeSettings.addEventListener('toggle', () => { if (eyeSettings.open) updateEyeLinks(); });
   const featureCopy={
     heist:['VAULT HEIST   /   108 SEC','Two seated guests sneak through the left door and lower an operative into the vault.'],
     sorting:['THE SORTING HAT   /   54–93 SEC','The Sorting Hat assigns up to three guests to Hogwarts houses.'],
@@ -1112,7 +1341,10 @@
     }
     const rows=[...eventRows.values()].filter(row=>!row.hidden);
     if(!rows.length)return;
-    if(e.key==='Enter'&&e.target===search){e.preventDefault();rows[0].click()}
+    if(e.key==='Enter'&&e.target===search){
+      e.preventDefault();
+      (eventRows.get(search.value.trim().toLowerCase())||rows[0]).click();
+    }
     if(['ArrowDown','ArrowUp'].includes(e.key)){
       e.preventDefault();const index=rows.indexOf(e.target);
       rows[index<0?0:(index+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
@@ -1166,7 +1398,7 @@
   }
   async function prepareSelected(cancel=false){
     resetPrepare();
-    if(locked()||labPending||labOffline||!worldHall?.id||(!cancel&&quakeBlock()))return;
+    if(!local3D||locked()||labPending||labOffline||!worldHall?.id||(!cancel&&quakeBlock()))return;
     const id=worldHall.id,show=pickerEvent.value;
     const ticket=prepTicket=crypto.randomUUID();
     const preloadRequest=cancel?worldHall.agents?.preload?.request:undefined;
@@ -1181,7 +1413,7 @@
     el.hidden=!p||!!a.active;
     if(el.hidden)return;
     const state=el.dataset.state=p.id===pickerEvent.value?p.state:'idle';
-    const note=({idle:'Load on run',preparing:'Preparing assets…',ready:'Assets ready',error:p.message||'Preparation failed'})[state]||'Waiting';
+    const note=({idle:'Preload is optional',preparing:'Preparing assets…',ready:'Event loaded',error:p.message||'Preparation failed'})[state]||'Waiting';
     const status=$('sp-load-state'),button=$('sp-prep');
     const blocked=state==='idle'||state==='error' ? quakeBlock() : '';
     if(status.textContent!==(blocked||note))status.textContent=blocked||note;
@@ -1266,9 +1498,134 @@
     if(a.duration){$('sp-progress').max=a.duration;$('sp-progress').value=a.elapsed||0}
     else $('sp-progress').removeAttribute('value');
   }
+  function guestFilter(query) {
+    const text=query.trim().toLowerCase();
+    const tier=text.match(/(?:^|\s)tier\s+([a-z]\+?|unrated)(?=\s|$)/);
+    const terms=(tier ? text.replace(tier[0],' ') : text).trim().split(/\s+/);
+    return (key,grade) => (!tier || (grade||'unrated').toLowerCase()===tier[1]) &&
+      terms.every(term=>key.includes(term));
+  }
+  // The V2 renderer reports eligible guests as [name, row, emote, ...].
+  // Keep the two shows' filters independent and never reorder the live roster.
+  const fitRules={tunnel:window.TunnelFit,nope:window.NopeFit};
+  const castSettings=new Map(), castSort=$('cast-sort'), searchCast=$('tunnel-search');
+  const castList=$('tunnel-fit-list'), castDetails=$('tunnel-fit-details');
+  const preferTiers=$('tunnel-cinematic-fit'), listSearch=$('tunnel-fit-search');
+  let fitShow='', listKey='', tierControls=[];
+  const selectedTiers=()=>tierControls.filter(t=>t.input.checked).map(t=>t.tier);
+  function configureFit(id){
+    if(fitShow===id)return;
+    if(fitShow)castSettings.set(fitShow,{sort:castSort.value,search:searchCast.value,
+      filter:listSearch.value,open:castDetails.open,best:preferTiers.checked,tiers:selectedTiers()});
+    fitShow=id;
+    listKey='';
+    for(const el of [$('cast-heading'),castSort,searchCast,$('tunnel-cast')])el.hidden=!id;
+    $('tunnel-search-status').hidden=true;
+    if(!id)return;
+    const rule=fitRules[id];
+    const prefs=castSettings.get(id)||{sort:'tier',best:true,tiers:rule.defaults};
+    castSort.value=prefs.sort;
+    searchCast.value=prefs.search||'';
+    listSearch.value=prefs.filter||'';
+    castDetails.open=!!prefs.open;
+    preferTiers.checked=prefs.best;
+    const holder=$('tunnel-tier-options');
+    holder.replaceChildren();
+    tierControls=rule.priority.map(tier=>{
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.value=tier;input.checked=prefs.tiers.includes(tier);
+      input.setAttribute('aria-label','Tier '+tier);
+      input.onchange=()=>updateOnStream();
+      const count=document.createElement('small');
+      label.append(input,tier,count);holder.append(label);
+      return {tier,input,count};
+    });
+  }
+  const compareFitNames=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:'base'});
+  function sortGuests(players,rule){
+    const rank=p=>{const i=rule.priority.indexOf(rule.grade(p[2]));return i<0?rule.priority.length:i};
+    const field={seat:1,emote:2,name:0}[castSort.value];
+    return players.slice().sort((a,b)=>(field===undefined?rank(a)-rank(b):compareFitNames(a[field],b[field]))||
+      compareFitNames(a[0],b[0]));
+  }
+  function matchingGuests(players,rule,query){
+    if(!query.trim())return players;
+    const match=guestFilter(query);
+    return players.filter(([name,row,emote])=>{
+      const tier=rule.grade(emote);
+      return match([name,emote,'row '+row,tier].join(' ').toLowerCase(),tier);
+    });
+  }
+  function fillGuestPicker(el,players,selected,rule){
+    const matches=matchingGuests(sortGuests(players,rule),rule,searchCast.value);
+    const status=$('tunnel-search-status');
+    status.hidden=!searchCast.value.trim();
+    status.textContent=matches.length?matches.length+' matching guests':'No matching guests';
+    const picked=players.find(p=>p[0]===selected);
+    if(picked&&!matches.includes(picked))matches.unshift(picked);
+    el.replaceChildren(new Option('Random seated guest',''),...matches.map(([nick,row,emote])=>
+      new Option([rule.grade(emote)||'Unrated',nick,emote,'Row '+row].join(' · '),nick)));
+  }
+  function drawGuestList(players,rule,selected,busy){
+    $('tunnel-fit-count').textContent='('+players.length+')';
+    if(!castDetails.open)return;
+    const key=JSON.stringify([fitShow,players,castSort.value,listSearch.value]);
+    if(listKey!==key){
+      listKey=key;
+      const matches=matchingGuests(sortGuests(players,rule),rule,listSearch.value);
+      $('tunnel-fit-results').hidden=!!matches.length;
+      $('tunnel-fit-results').textContent=players.length?'No matching guests':'No eligible guests seated';
+      $('tunnel-fit-scroll').hidden=!matches.length;
+      castList.replaceChildren(...matches.map(([nick,row,emote])=>{
+        const li=document.createElement('li'),btn=document.createElement('button');
+        btn.type='button';btn.className='fit-line';btn.dataset.nick=nick;
+        const grade=rule.grade(emote)||'—';
+        for(const [part,value] of [['grade',grade],['nick',nick],['emote',emote],['seat',row]]){
+          const span=document.createElement('span');
+          span.className='fit-'+part;span.textContent=value;
+          if(part==='grade')span.dataset.grade=grade;
+          btn.append(span);
+        }
+        btn.onclick=()=>{
+          const picker=$('feature-a');
+          if(picker.disabled||picker.dataset.event!==fitShow)return;
+          searchCast.value='';updateOnStream();
+          if(!Array.from(picker.options).some(o=>o.value===nick))return;
+          picker.value=nick;picker.onchange();
+        };
+        li.append(btn);return li;
+      }));
+    }
+    for(const btn of castList.querySelectorAll('button')){
+      btn.disabled=busy;
+      btn.setAttribute('aria-pressed',String(btn.dataset.nick===selected));
+    }
+  }
+  function eligibleCast(id,a){
+    return id==='tunnel'?(a?.tunnelPlayers||[]):(a?.players||[]).filter(p=>!/^glorp$/i.test(p[2]));
+  }
+  function drawPool(rule,players){
+    return rule.randomPool(players,selectedTiers(),p=>p[2]);
+  }
+  castSort.onchange=preferTiers.onchange=castDetails.ontoggle=()=>updateOnStream();
+  searchCast.oninput=listSearch.oninput=()=>updateOnStream();
+  searchCast.onkeydown=e=>{
+    if(!['ArrowDown','Enter'].includes(e.key))return;
+    e.preventDefault();
+    const picker=$('feature-a');
+    if(!picker.disabled&&e.key==='Enter'&&searchCast.value.trim()){
+      const guests=matchingGuests(eligibleCast(fitShow,worldHall?.agents),fitRules[fitShow],searchCast.value);
+      const exact=guests.find(p=>p[0].toLowerCase()===searchCast.value.trim().toLowerCase());
+      if(exact||guests.length===1){picker.value=(exact||guests[0])[0];picker.onchange()}
+    }
+    picker.focus();
+  };
+
   function updateFeature(a,msg){
     const menu=$('feature-show'),id=menu.value,tunnel=id==='tunnel',western=id==='western',dune=id==='dune-training',heist=id==='heist',dual=western||dune||heist;
-    const players=tunnel?(a?.tunnelPlayers||[]):heist?(a?.heistPlayers||[]):
+    const rule=fitRules[id];
+    configureFit(rule?id:'');
+    const players=rule?eligibleCast(id,a):heist?(a?.heistPlayers||[]):
       ((dune?a?.dunePlayers:western?a?.westernPlayers:null)||a?.players||[]).filter(p=>!['ufo','nope'].includes(id)||!/^glorp$/i.test(p[2]));
     const busy=!!a?.active||labPending;
     $('feature').dataset.show=id;
@@ -1316,7 +1673,8 @@
     const teams=dune?['Trainee','Instructor']:heist?['Operative','Accomplice']:['Pepe','Yee'];
     const pools=teams.map(team=>western?players.filter(p=>p[3]===team):players);
     if(dune||heist)players.sort((a,b)=>Number(b[3])-Number(a[3])||a[0].localeCompare(b[0],undefined,{numeric:true}));
-    const key=id+JSON.stringify(players);
+    const selected=first.dataset.event===id?first.value:first.savedGuests?.get(id)||'';
+    const key=id+JSON.stringify(players)+(rule?JSON.stringify([selected,castSort.value,searchCast.value]):'');
     for(const el of [first,second]){
       const i=el===first?0:1,pool=pools[i];
       el.disabled=busy||(!pool.length&&!el.value);
@@ -1344,8 +1702,8 @@
               group.append(new Option(name+' · '+(jan?row:'Row '+row)+' ('+em+')',name));
             if(group.children.length)el.append(group);
           }
-        }else if(tunnel){
-          el.replaceChildren(new Option('Random eligible guest',''),...pool.map(([nick,row,emote])=>new Option(nick+' · '+emote+' · Row '+row,nick)));
+        }else if(rule && !i){
+          fillGuestPicker(el,pool,last,rule);
         }else el.replaceChildren(new Option(id==='kernel'?'Auto · MovieCritic / random if full':dual?teams[i]+' ('+pool.length+') · '+(pool.length?'Random':'None seated'):'Random guest',''),...pool.map(([n,row,em])=>new Option(row+' · '+n+'  ('+em+')',n)));
         if(last&&!pool.some(([n])=>n===last))el.add(new Option(last+' (unavailable)',last));
         el.value=last;el.dataset.names=key;
@@ -1357,14 +1715,30 @@
     const remaining=players.filter(([n,,,jan])=>!jan&&n!==first.value&&n!==second.value).length;
     const full=id==='kernel'&&a?.capacity>0&&a.occupied>=a.capacity;
     const tunnelIssue=!a?.canTunnel?'Wait for the tunnel to become available':bad?'Choose another eligible guest':!players.length?'Needs a seated guest with an eligible emote':'';
+    let castIssue='',castStatus='';
+    if(rule){
+      const ranked=!first.value&&preferTiers.checked;
+      preferTiers.parentElement.hidden=!!first.value;
+      $('tunnel-tiers').hidden=!ranked;
+      if(ranked){
+        const pool=drawPool(rule,players);
+        for(const {tier,count} of tierControls){
+          const value=String(pool.counts[tier]);
+          if(count.textContent!==value)count.textContent=value;
+        }
+        if(players.length&&!pool.tier)castIssue='Choose a seated tier or pick a guest manually';
+        if(pool.tier)castStatus='Tier '+pool.tier+' · '+pool.players.length+' in draw';
+      }else if(first.value)castStatus='Cast · '+first.value;
+      drawGuestList(players,rule,first.value,busy);
+    }
     const ready=heist?a?.canPlayHeist:a?.canPlay;
     const unavailable=heist&&a?.ready&&world?.room==='aud'&&!busy
       ? ['seating','dim'].includes(a.phase)?'Wait for the current event or camera move':'Choose Seating or Pre-show first'
       : msg;
     const heistIssue=bad?'Choose an available seated guest':players.length<2?'Needs two seated guests':
       first.value&&first.value===second.value?'Choose two different guests':'';
-    const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':tunnel?tunnelIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
-    $('feature-info').textContent=issue||(dune||heist?teams.map((role,i)=>role+' · '+([first,second][i].value||'Random')).join('   /   '):id==='kernel'?(first.value?'Cast '+first.value+' as MovieCritic':full?'Full house · reuses MovieCritic or casts a random guest':'MovieCritic · uses a free seat first'):western?'Pepe '+pools[0].length+'  vs  Yee '+pools[1].length:'Ready · '+players.length+' eligible');
+    const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':tunnel?tunnelIssue||castIssue:castIssue?castIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
+    $('feature-info').textContent=issue||castStatus||(dune||heist?teams.map((role,i)=>role+' · '+([first,second][i].value||'Random')).join('   /   '):id==='kernel'?(first.value?'Cast '+first.value+' as MovieCritic':full?'Full house · reuses MovieCritic or casts a random guest':'MovieCritic · uses a free seat first'):western?'Pepe '+pools[0].length+'  vs  Yee '+pools[1].length:'Ready · '+players.length+' eligible');
     $('feature-run').disabled=!!issue||busy;
     $('feature-stop').disabled=!a?.feature;
   }
@@ -1373,7 +1747,15 @@
     $('kernel-preview').href='kernel/preview.html?clip='+encodeURIComponent($('kernel-clip').value);
   };
   $('feature-run').onclick=()=>{
-    const show=$('feature-show').value,first=$('feature-a').value;
+    const show=$('feature-show').value;
+    let first=$('feature-a').value;
+    // Send the chosen name through the existing V2 guest validation path.
+    // Recompute at click time. An empty ranked pool must never become unrestricted.
+    if(fitRules[show]&&!first&&preferTiers.checked){
+      const pool=drawPool(fitRules[show],eligibleCast(show,worldHall?.agents)).players;
+      if(!pool.length){updateOnStream();return}
+      first=pool[Math.floor(Math.random()*pool.length)][0];
+    }
     if(show==='tunnel'){
       const guest=worldHall?.agents?.tunnelPlayers?.find(([nick])=>nick===first);
       if(first&&!guest){updateOnStream();return}
@@ -1416,10 +1798,12 @@
   $('kiss-run').onclick=()=>{if(kissPair)labCommand('labKiss',{...kissPair,sound:$('kiss-fx').checked,music:$('kiss-music').checked})};
   function updateOnStream() {
     renderQuake();
+    updateProgramControls();
     const reaction = worldHall?.reaction;
     $('crowd-status').textContent = reaction?.note || 'Waiting for auditorium';
     for (const b of document.querySelectorAll('[data-crowd]')) b.disabled = !reaction?.ready || world?.room !== 'aud';
     if (!local3D) return;
+    updateMixerHint();
     const agents=worldHall?.agents;
     const blockedByQuake=quakeBlock();
     const msg=blockedByQuake||(world?.room!=='aud'?'Show Auditorium first':!agents?.ready?agents?.note||'Waiting for the auditorium':
@@ -1453,22 +1837,20 @@
     updateDesk(agents);
     for(const id of ['agent-soft','agent-sound','agent-music'])$(id).disabled=!!agents?.active;
   }
-  if (!local3D) $('agents-panel').style.display='none';
-  if (local3D) {
-    $('sp-jump').onclick=()=>{
-      $('pg-auditorium').click();
-      requestAnimationFrame(()=>{
-        const card=$('agents-panel');
-        const top=document.querySelector('header.top').offsetHeight;
-        window.scrollBy(0,card.getBoundingClientRect().top-top-Math.max(10,(innerHeight-top-card.offsetHeight)/2));
-        if(!locked()&&!labPending){
-          search.value='';filterEvents();revealEvent();
-          (browse.offsetWidth?browse:search).focus({preventScroll:true});
-        }
-      });
-    };
-    $('lab-crowd').hidden=false;
-  }
+  $('sp-jump').onclick=()=>{
+    $('pg-auditorium').click();
+    requestAnimationFrame(()=>{
+      const card=$('agents-panel');
+      const top=document.querySelector('header.top').offsetHeight;
+      window.scrollBy(0,card.getBoundingClientRect().top-top-Math.max(10,(innerHeight-top-card.offsetHeight)/2));
+      if(!locked()&&!labPending){
+        search.value='';filterEvents();revealEvent();
+        (browse.offsetWidth?browse:search).focus({preventScroll:true});
+      }
+    });
+  };
+  const updateMixerHint = () => { $('sp-mix').hidden = !eventMixer || !$('agent-music').checked; };
+  $('agent-music').onchange = updateMixerHint;
   for (const button of document.querySelectorAll('[data-crowd]')) {
     button.onclick = () => send({cmd:'crowdAction',value:button.dataset.crowd,page:'auditorium',id:worldHall?.id});
   }
@@ -1484,7 +1866,7 @@
   $('agent-soft').onchange=()=>$('sp-flash').textContent=$('agent-soft').checked?'One gentle flash':'One bright flash';
   $('agent-run').onclick=()=>labCommand('labAgents',{value:'run',soft:$('agent-soft').checked,sound:$('agent-sound').checked,music:$('agent-music').checked});
   $('feature-stop').onclick=$('kiss-stop').onclick=$('agent-stop').onclick=$('dig-stop').onclick;
-  const travel = cmd => world && send({ cmd, page: 'lobby', id: world?.id });
+  const travel = cmd => world && !stateOffline && !serverShowLocked && send({ cmd, page: 'lobby', id: world.id });
   $('flyback').onclick = () => { if (world) travel('flyback'); };
   let flyAt = 0;
   $('fly').onclick = () => { if (Date.now() - flyAt < 3000) return; flyAt = Date.now(); travel('fly'); };
@@ -1518,6 +1900,7 @@
     const reply = await fetch('/ctl/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'resetAll' }), signal: AbortSignal.timeout(5000) })
       .then((r) => r.json()).catch(() => null);
     if (!reply?.reset) alert('Not reset: the server did not answer, or it has to be restarted once to know this button.');
+    else if (reply.projectorWarning) alert('Rooms reset. The projector bridge did not confirm the reset.');
     refresh(); refreshPoll(); refreshSettings();
   };
   $('clearlobby').onclick = () => { if (confirm('Empty the lobby on every screen?')) Promise.resolve(send({ cmd: 'reset', page: 'lobby' })).then(refresh); };
@@ -2221,25 +2604,36 @@
   }
   // which controls belong to which scene: at once on a scene switch (C4) and again on every refresh
   function sceneControls(page) {
-    $('flyback').hidden = !world || page !== 'auditorium';
     $('reset').hidden = page !== 'auditorium';
     $('preshow').hidden = page !== 'auditorium';
     $('pollcard').hidden = page !== 'lobby';
+    const showProjector = !!obsBridge && page === 'auditorium';
+    $('fresh-projector').hidden = !showProjector;
+    if (showProjector && !projectorFrame.hasAttribute('src')) projectorFrame.src = obsBridge + '/preshow/control';
     $('pollzoom').hidden = page !== 'lobby';   // (the poll screen is in the lobby only)
-    $('fly').hidden = page !== 'lobby';        // (the fly-through starts in the lobby)
-    $('cutwarm').hidden = page !== 'lobby';
-    $('cutlobby').hidden = page !== 'auditorium';
   }
   async function refreshState() {
     let data;
-    try { data = await (await fetch('/ctl/state', { cache: 'no-store', signal: AbortSignal.timeout(3500) })).json(); } catch { if(local3D){
-      labOffline=true;
-      $('sp-feedback').textContent='Connection lost. Waiting for the server…';
+    try {
+      const response = await fetch('/ctl/state', { cache: 'no-store', signal: AbortSignal.timeout(3500) });
+      if (!response.ok) throw Error(response.status);
+      data = await response.json();
+    } catch {
+      stateOffline = true;
+      labOffline = local3D;
+      if (labOffline) $('sp-feedback').textContent = 'Connection lost. Waiting for the server…';
+      for (const id of ['fly', 'flyback', 'cutwarm', 'cutlobby']) $(id).disabled = true;
       updateOnStream();
+      for(const render of eventCards.values())render(null,null);
+      cueDesk?.offline();
+      $('screens').textContent = 'The standby server is not reachable (start-standby.bat).';
+      return;
     }
-    for(const render of eventCards.values())render(null,null);cueDesk?.offline();$('screens').textContent = 'The standby server is not reachable (start-standby.bat).'; return; }
-    if(labOffline){labOffline=false;$('sp-feedback').textContent=''}
+    stateOffline = false;
     controlVersion = data.controlVersion || 0;
+    serverShowLocked = data.specialEventLocked === true;
+    applyCapabilities(data.capabilities);
+    if(labOffline){labOffline=false;$('sp-feedback').textContent=''}
     for (const render of roomSettingCards) render();
     const page = $('page').value;
     const all = data.screens || [];
@@ -2247,7 +2641,7 @@
     const blocked = page === 'auditorium' && controlVersion < 2;
     for (const el of document.querySelectorAll('button:not([data-run-event]), input:not([data-timed-events])')) {
       // Lobby queue controls are owned by showLobbyQueue, which polls independently.
-      if (el.closest('#agents-panel, #crowd-actions, .event-cards, #cue-desk, #lobby-queue, #guest-tools, #sleeper-tools, [data-event-controls]')) continue;
+      if (el.closest('#agents-panel, #crowd-actions, .event-cards, #cue-desk, #lobby-queue, #obs-room-switch, #guest-tools, #sleeper-tools, [data-event-controls]')) continue;
       if(blocked){if(!el.disabled){el.disabled=true;el._blocked=true;}}
       else if(el._blocked){el.disabled=false;el._blocked=false;}
     }
@@ -2267,22 +2661,30 @@
     const pair = s?.world?.id ? all.filter(x => x.world?.id === s.world.id) : [];
     world = pair.find(x => x.page === 'lobby')?.world || s?.world || null;
     worldHall = playingHall||pair.find(x => x.page === 'auditorium');
+    const reports = all.filter(x => x.obs === true && x.page === 'lobby' && x.world?.id && Date.now() - x.ts < 5000);
+    obsWorld = (reports.find(x => x.world.visible) || preferred(reports))?.world || null;
     updateOnStream();
     sceneControls(page);
     const w = world;
-    const canFly = !locked() && w?.visible && w.hallReady && w.layoutReady && !w.loading && !w.direction && worldHall;
+    const canFly = !serverShowLocked && !locked() && w?.visible && w.hallReady && w.layoutReady && !w.loading && !w.direction && worldHall;
+    // The viewer reports the current room independently of the control tab.
+    $('cutlobby').setAttribute('aria-pressed', String(w?.room === 'lobby' && !w.direction));
+    $('cutwarm').setAttribute('aria-pressed', String(w?.room === 'aud' && !w.direction));
+    $('cutlobby').hidden = $('cutwarm').hidden = !!obsBridge && s?.obs === true;
+    $('fly').hidden = w?.room !== 'lobby';
+    $('flyback').hidden = w?.room !== 'aud';
     $('worldstate').textContent = w ? [
-      '3D · ' + (w.room === 'aud' ? 'Auditorium' : w.room === 'lobby' ? 'Lobby' : 'In transit'),
+      (s?.obs ? 'OBS · ' : 'Browser · ') + (w.room === 'aud' ? 'Auditorium' : w.room === 'lobby' ? 'Lobby' : 'In transit'),
       !w.visible && 'Off air', w.loading && 'Loading', w.direction && (w.direction > 0 ? 'Forward' : 'Reverse'),
       w.destination && ('To ' + (w.destination === 'aud' ? 'auditorium' : 'lobby')),
       !w.layoutReady ? 'Waiting for layout' : !w.hallReady ? 'Preparing auditorium' : !worldHall && 'Waiting for auditorium',
       w.error
-    ].filter(Boolean).join(' · ') : '';
+    ].filter(Boolean).join(' · ') : 'Waiting for viewer…';
     if (w) {
       $('fly').disabled = blocked || !canFly || w.room !== 'lobby';
       $('flyback').disabled = blocked || !canFly || w.room !== 'aud';
-      $('cutwarm').disabled = locked() || blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
-      $('cutlobby').disabled = locked() || blocked || (w.room === 'lobby' && !w.destination);
+      $('cutwarm').disabled = locked() || serverShowLocked || blocked || !w.layoutReady || !w.hallReady || !worldHall || (w.room === 'aud' && !w.destination);
+      $('cutlobby').disabled = locked() || serverShowLocked || blocked || (w.room === 'lobby' && !w.destination);
     } else {
       for (const id of ['fly','flyback','cutwarm','cutlobby']) $(id).disabled = true;
     }
@@ -2310,12 +2712,17 @@
     $('shot3').disabled = blocked || st !== 'hold';
     $('shot3r').disabled = blocked || st !== 'idle' || !filmOk;
     $('shot2r').disabled = blocked || st !== 'hold';
+    if (shotInfo?.movieReady === false) {
+      $('shot1').disabled = true;
+      $('shot2r').disabled = true;
+    }
     if (shotInfo?.ready === false) {
       for (const id of ['shot1','shot2','shot3','shot3r','shot2r']) $(id).disabled = true;
     }
     $('shotstop').disabled = blocked || !(shotInfo?.active ?? (st && st !== 'idle' && st !== 'blocked'));
     const shotLabel = { idle: 'ready', prep: 'getting ready', t1: 'T1 playing', film: 'film full screen (T2 next)', t2wait: 'T2: OBS cuts back',
-      t2: 'T2 playing', hold: 'holding over the heads (T3 or T2 reversed next)', t3: 'T3 playing', t3r: 'T3 reversed playing', t2r: 'T2 reversed playing' }[st];
+      t2: 'T2 playing', hold: 'holding over the heads (T3 or T2 reversed next)', t3: 'T3 playing', t3r: 'T3 reversed playing', t2r: 'T2 reversed playing',
+      cutting: 'Switching to Movie', checking: 'Checking capture' }[st];
     // where the jannies mop now (Scene settings: Janny area; owner 15 Nov 2026)
     const ji = s?.jannies;
     const where = { screen: 'around the screen', front: 'on the front floor', all: 'across the whole cinema and the hallway' }[ji?.area] || ji?.area;
@@ -2323,6 +2730,9 @@
       : `Jannies: ${ji.count ? `${ji.count} mopping` : 'none in the hall'}, ${where}${ji.setting === 'auto' ? ` (Auto: ${ji.duty ? 'a show mode is on' : 'no show mode on'})` : ''}. Change it in Scene settings: Janny area.`;
     $('shotstate').textContent = page !== 'auditorium' ? '' : !shotInfo ? 'Screen shots: this screen has no shot player.'
       : `Screen shots: ${shotLabel || st}${shotInfo.frames ? ` · frame ${shotInfo.frame}/${shotInfo.frames}` : ''}${st === 'idle' && !filmOk ? ' · T1 and T3 reversed need the Film scene with the house lights down' : ''}${shotInfo.note && st !== 'idle' ? ` · ${shotInfo.note}` : shotInfo.note && /failed|needs|stopped/.test(shotInfo.note) ? ` · ${shotInfo.note}` : ''}`;
+    if (page === 'auditorium' && shotInfo?.movieReady === false && !shotInfo.reason && ['idle', 'hold'].includes(st)) {
+      $('shotstate').textContent += ' · Select Play mpv for the Movie transition';
+    }
     if (page === 'auditorium' && shotInfo?.reason)
       $('shotstate').textContent = 'Screen shots · Needs ' + shotInfo.reason;
     const labels = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };

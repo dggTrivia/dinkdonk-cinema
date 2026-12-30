@@ -279,6 +279,19 @@ test('the shows never ask for another program\'s sound',async t=>{
  assert.equal(asked.mock.callCount(),0);
 });
 
+test('the private OBS viewer ducks and restores background music with one lease', async t=>{
+ Object.defineProperty(globalThis,'window',{value:{obsstudio:{},location:{port:'19170',search:'?bridge=127.0.0.1:19190'}},configurable:true});
+ t.after(()=>{delete globalThis.window});
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,{headers})=>{calls.push([url,headers['X-Lab-Action'],headers['X-Lab-Session']]);return {ok:true}});
+ const {duckMusic,silence}=await import('./shared/agents-sound.js');
+ assert.equal(await duckMusic(),true);
+ assert.equal(await duckMusic(),false);
+ silence();
+ assert.deepEqual(calls.map(c=>c.slice(0,2)),[['/lab-music','duck'],['/lab-music','stop']]);
+ assert.equal(calls[0][2],calls[1][2]);
+});
+
 test('tunnel guest list matches available animation atlases and the entire camera track',async()=>{
  const load=name=>readFile(new URL('special-events/tunnel/'+name,import.meta.url));
  const cast=JSON.parse(await load('cast.json'));

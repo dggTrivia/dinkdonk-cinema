@@ -1,3 +1,5 @@
+import {createFootsteps} from './footsteps.js';
+import {walkCycle} from './walk.js';
 import {createDressing} from './dressing.js';
 const assetBase = new URL('../../shared/', import.meta.url);
 import {reverseAngle} from './reverse.js';
@@ -174,9 +176,17 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
    fx.tick(t,u,i,line,actor.nick,house,spoken);
    fx.mixScore(t,end);
    const speech=fx.pose(i);
-   const walk=smooth(u,.28,5.78)*(1-smooth(u,19.8,24.86));
-   const point=routes[i].getPointAt(walk);
-   point.y+=Math.abs(sin(walk*routes[i].getLength()*8))*.048*(1-smooth(walk,.96,1));
+   const path=routes[i],distance=path.getLength();
+   const gait=walkCycle(u,distance),walk=gait.progress;
+   const anchor=path.getPointAt(walk);
+   // Smooth corners locally. Keep the camera independent of the footfalls.
+   const radius=Math.min(.18/distance,walk,1-walk);
+   const before=path.getPointAt(walk-radius),after=path.getPointAt(walk+radius);
+   anchor.lerp(before.clone().lerp(after,.5),.42);
+   const tangent=after.sub(before);
+   const side=gait.sway/Math.max(.001,Math.hypot(tangent.x,tangent.z));
+   const point=anchor.clone().add(v(-tangent.z*side,gait.lift,tangent.x*side));
+   if(gait.contact)fx.step(i,gait,1-smooth(anchor.z,2.54,3.72),Math.tanh((anchor.x-X)*.4)*.34,spoken);
    for(const [j,{actor:p,head,boots,arms,x}] of casts.entries()){
      const seated=j?1:0;
      p.visible=stage.visible;
@@ -248,6 +258,7 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
    const cam=(eye,focus,fov=40,w=1)=>{
      if(portrait&&moveFace){
        const view=eye.clone().sub(portrait.mesh.position);
+       portrait.mesh.rotation.z=gait.roll;
        portrait.mesh.rotation.order='YXZ';
        portrait.mesh.rotation.y=Math.atan2(view.x,view.z);
        portrait.mesh.rotation.x=-Math.atan2(view.y,Math.hypot(view.x,view.z))*(1-held)*.91;
@@ -289,17 +300,17 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
      const push=smooth(u,cutToClap,19.54);
      stageCam(1.49,1.35,.86-.063*push,1.56,1.365,-.72,29);
    }else if(u<4.52||u>=21.02){
-     const focus=point.clone().add(v(0,.3,0));
+     const focus=anchor.clone().add(v(0,.3,0));
      const side=actor.pos[0]>X?-1:1;
      const eye=focus.clone().add(v(side*1.71,1.58,-2.28));
      eye.z=Math.max(1.6,eye.z);
-     const near=smooth(4.22-point.z,0,1.32);
-     eye.z+=near*(point.z+.17-eye.z);
+     const near=smooth(4.22-anchor.z,0,1.32);
+     eye.z+=near*(anchor.z+.17-eye.z);
      eye.x-=side*.35*near;
      eye.y+=.04*near;
      cam(eye,focus,46);
    }else if(u<5.68||u>=19.66){
-     stageCam(.23,2.92,2.65,point.x-X,point.y+.33,.62,43);
+     stageCam(.23,2.92,2.65,anchor.x-X,anchor.y+.33,.62,43);
    }else if(u<9.2||u>=18.42){
      stageCam(-.36,1.84,3.88,-.245,1.61,.49,34);
    }else if(u<13.5||u>=15.48&&u<cutToClap){
@@ -335,7 +346,7 @@ export function createEvent({T,root,win,marks,travel,world,signal}){
    disposeOwned(model);
    wall=clap=stageHands=performHat=professor=model=casts=lighting=props=load=null;
  }
- return {prepare,begin,frame,close,dispose,get duration(){return duration},status:t=>t<7.2?'Candlelight':t<18?'The roll call':t>duration-11?'Lights up':'Sorting · '+opts.cast[Math.min(opts.cast.length-1,Math.floor((t-18)/guestSlot))].nick};
+ return {prepare,begin,frame,close,dispose,get duration(){return duration},status:t=>t<7.2?'Candlelight':t<18?'The roll call':t>duration-11?'Lights up':'Sorting Â· '+opts.cast[Math.min(opts.cast.length-1,Math.floor((t-18)/guestSlot))].nick};
 }
 
 // Independent brow, gaze, eyelids and speaking shapes share a clock with the roll call.
@@ -437,7 +448,7 @@ function chooseTakes(houses){
 function audio(o,win,signal,reads,score,takes){
  const calls=o.houses.map((house,i)=>takes[i]?house+'-'+takes[i]:house);
  const speech=win.speechSynthesis,voices=()=>speech?.getVoices().filter(v=>v.lang.startsWith('en')&&v.localService)||[];
- let ctx,noise,master,current,last=-1,phrase=null,closed=false;
+ let ctx,noise,master,current,phrase=null,closed=false;
  let scoreGain,scoreLevel,scoreStarted=false;
  if(o.voice)voices();
  if((score||o.sound||o.voice)&&win.AudioContext){
@@ -453,35 +464,50 @@ function audio(o,win,signal,reads,score,takes){
    const data=noise.getChannelData(0);
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
  }
- function rustle(hz,vol,sec,delay=0,low=hz*.48){
+ const stepSound=ctx&&o.sound?createFootsteps(ctx,master,noise):null;
+ function rustle(hz,vol,sec,delay=0,target=hz*.48,{attack=.16,q=1}={}){
    if(!ctx||!o.sound)return;
    const t=ctx.currentTime+delay,a=ctx.createBufferSource(),b=ctx.createBiquadFilter(),g=ctx.createGain();
-   a.buffer=noise;b.type='bandpass';b.frequency.setValueAtTime(hz,t);b.frequency.exponentialRampToValueAtTime(low,t+sec);
-   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+sec*.16);g.gain.exponentialRampToValueAtTime(.0001,t+sec);
+   a.buffer=noise;b.type='bandpass';b.Q.value=q;
+   b.frequency.setValueAtTime(hz,t);b.frequency.exponentialRampToValueAtTime(target,t+sec);
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+sec*attack);g.gain.exponentialRampToValueAtTime(.0001,t+sec);
    a.connect(b).connect(g).connect(master);a.start(t,Math.random()*.18,sec);
  }
- function bell(hz){
+ function bell(hz,level=.065,delay=0){
    if(!ctx||!o.sound)return;
-   for(const [n,strength] of [[1,.14],[2.02,.047],[2.68,.021],[4.13,.01]]){
-     const t=ctx.currentTime,a=ctx.createOscillator(),g=ctx.createGain();
-     a.frequency.value=hz*n;g.gain.setValueAtTime(strength,t);g.gain.exponentialRampToValueAtTime(.0001,t+2.23);
-     a.connect(g).connect(master);a.start(t);a.stop(t+2.24);
+   const t=ctx.currentTime+delay;
+   for(const [ratio,strength,decay] of [[1,1,1.38],[2.03,.31,.81],[2.72,.15,.53],[4.17,.06,.27]]){
+     const a=ctx.createOscillator(),g=ctx.createGain();
+     a.frequency.value=hz*ratio;
+     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level*strength,t+.018);
+     g.gain.exponentialRampToValueAtTime(.0001,t+decay);
+     a.connect(g).connect(master);a.start(t);a.stop(t+decay);
    }
  }
  function verdictImpact(house){
    if(!ctx||!o.sound)return;
+   const pepe=house==='PEPE';
    const t=ctx.currentTime,body=ctx.createOscillator(),gain=ctx.createGain();
-   body.frequency.setValueAtTime(134,t);
-   body.frequency.exponentialRampToValueAtTime(47,t+.22);
+   body.frequency.setValueAtTime(pepe?89:108,t);
+   body.frequency.exponentialRampToValueAtTime(pepe?51:62,t+.24);
    gain.gain.setValueAtTime(.0001,t);
-   gain.gain.exponentialRampToValueAtTime(.36,t+.013);
-   gain.gain.exponentialRampToValueAtTime(.0001,t+.39);
+   gain.gain.exponentialRampToValueAtTime(.16,t+.022);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+.44);
    body.connect(gain).connect(master);
    body.start(t);
-   body.stop(t+.40);
-   rustle(2300,.42,.19,0,370);
-   rustle(3700,.18,.83,.051,6800);
-   bell(house==='PEPE'?615:741);
+   body.stop(t+.44);
+   rustle(pepe?580:770,.35,.43,0,220,{attack:.085,q:.67});
+   rustle(pepe?1420:2090,.105,.79,.06,pepe?580:1040,{attack:.21,q:.78});
+   bell(pepe?585:765,.059,.14);
+ }
+ function palmContact(guest,beat){
+   // Alternate hand shape and let an early room reflection follow each contact.
+   const [body,snap,level,reflection]=[
+     [530,1630,.67,.041],[660,1870,.54,.032],[460,1370,.59,.049]
+   ][(guest+beat)%3];
+   rustle(body,level,.09,0,body*.75,{attack:.055,q:.69});
+   rustle(snap,level*.48,.044,.003,snap*.68,{attack:.07,q:.75});
+   rustle(body*1.27,level*.2,.16,reflection,body*.66,{attack:.07,q:.67});
  }
  // All fixed dialogue is local. Dynamic guest names use speech synthesis.
  const bank=new Map();
@@ -528,10 +554,16 @@ function audio(o,win,signal,reads,score,takes){
  }
  return {
    start(){ctx?.resume().catch(()=>{})},
+   step(guest,gait,wood,pan,done){
+     const key='step/'+guest+'/'+gait.returning+'/'+gait.index;
+     if(!stepSound||done.has(key))return;
+     done.add(key);
+     stepSound(gait.index,wood,gait.weight,pan);
+   },
    mixScore(t,end){
      if(!score)return;
      // Lift the quiet celesta opening, then leave headroom for the orchestra.
-     const normal=1.85+2.65*(1-smooth(t,7.2,21));
+     const normal=1.35*(1.85+2.65*(1-smooth(t,7.2,21)));
      const fade=1-smooth(t,end-5.5,end-.1);
      const level=(scoreGain?normal:Math.min(1,normal))*fade;
      if(level!==scoreLevel){
@@ -559,9 +591,20 @@ function audio(o,win,signal,reads,score,takes){
    const orderIndex=lines.indexOf(line);
    const once=(key,when,fn)=>{if(when&&!done.has(key)){done.add(key);fn()}};
    const remaining=36+guestSlot*(o.cast.length-1-i)-u;
-   once('wind',t>.15,()=>{rustle(220,.76,2.8,0,1800);bell(872)});
-   once('reveal',t>4.26,()=>{rustle(420,.56,1.92,0,3400);bell(1308)});
-   once('list',t>13,()=>rustle(3200,.28,.74));
+   once('wind',t>.15,()=>{
+     rustle(310,.52,2.66,0,170,{attack:.27,q:.62});
+     rustle(1650,.18,1.74,.31,510,{attack:.33,q:.65});
+   });
+   once('reveal',t>4.26,()=>{
+     rustle(400,.4,1.62,0,850,{attack:.36,q:.69});
+     rustle(1840,.16,1.23,.27,440,{attack:.17,q:.72});
+     bell(1025,.051,.31);
+   });
+   once('list',t>13,()=>{
+     rustle(1390,.25,.27,0,705,{attack:.21,q:.8});
+     rustle(2630,.205,.14,.18,1850,{attack:.065,q:.69});
+     rustle(1820,.16,.22,.36,1120,{attack:.13,q:.71});
+   });
    once('professor',t>=introStart&&t<introStart+1,()=>{
      if(bank.has('professor')&&ctx.state==='running')say('',false,'intro',i,'professor');
    });
@@ -569,20 +612,23 @@ function audio(o,win,signal,reads,score,takes){
      instructions.forEach(([a,b,text],j)=>once('intro'+j,t>=a&&t<a+.45,()=>say(text,false,'intro',i)));
    }
    once('name'+i,u>=0&&u<3,()=>say(name,false,'name',i));
-   once('brim'+i,u>=7.36,()=>rustle(1850,.37,.85));
+   once('brim'+i,u>=7.36,()=>{
+     rustle(510,.26,.57,0,310,{attack:.24,q:.69});
+     rustle(1120,.17,.2,.25,690,{attack:.19,q:.72});
+   });
    once('read'+i,u>=9.15&&u<11,()=>say(line,true,'read',i,'read'+orderIndex));
    once('house'+i,u>=VERDICT_AT&&u<17,()=>say(house==='PEPE'?'Pep eh!':'Ye!',true,'house',i,calls[i]));
    once('impact'+i,u>=VERDICT_AT+revealDelay&&u<VERDICT_AT+.7,()=>verdictImpact(house));
-   beats.forEach((beat,k)=>once('clap'+i+'-'+k,u>=VERDICT_AT+beat&&u<VERDICT_AT+beat+.35,()=>{
-     rustle(1730,.84,.082);rustle(650,.65,.113,.006);rustle(3280,.28,.104,.046);rustle(915,.16,.21,.106);
-   }));
-   once('lift'+i,u>=18.92,()=>rustle(870,.24,.71,0,2240));
+   beats.forEach((beat,k)=>once('clap'+i+'-'+k,u>=VERDICT_AT+beat&&u<VERDICT_AT+beat+.35,()=>palmContact(i,k)));
+   once('lift'+i,u>=18.92,()=>{
+     rustle(680,.255,.48,0,430,{attack:.24,q:.7});
+     rustle(1360,.127,.31,.15,560,{attack:.22,q:.75});
+   });
    once('farewell',remaining<10.24,()=>{rustle(2190,.18,.45);bell(654)});
-   once('out',remaining<5,()=>rustle(1300,.54,2.78,0,154));
-   if(t-last>.39&&(u>0&&u<6||u>19.8&&u<24.5)){
-     last=t;rustle(165,.81,.23);rustle(1555,.13,.13,.04);
-   }
-
+   once('out',remaining<5,()=>{
+     rustle(820,.28,1.63,0,300,{attack:.26,q:.68});
+     rustle(280,.37,2.62,.18,145,{attack:.29,q:.61});
+   });
  },close(){
    if(closed)return;
    closed=true;

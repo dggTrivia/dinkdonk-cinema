@@ -257,7 +257,9 @@ export function createEvent({T, win, marks, travel, signal}) {
       await Promise.all([['Pointless',r.before],['FeelsOkayMan',r.after]].map(async ([name,im])=>{
         const url=list.find(e=>e.prefix===name)?.image?.[0]?.url;
         if(!url)throw Error(name+' unavailable');
-        im.src = '/dgg/emote-img?u=' + encodeURIComponent(url);
+        const asset = await win.GLEmotes.scaledAsset(url);
+        r.signal.throwIfAborted();
+        im.src = asset?.src || '/dgg/emote-img?u=' + encodeURIComponent(url);
         await im.decode();
       }));
       r.signal.throwIfAborted();
