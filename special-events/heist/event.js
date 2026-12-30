@@ -55,7 +55,18 @@ export function createEvent({T,root,win,marks,travel,signal}) {
   });
 
 
-  let audio,ready,disposed=false;
+  let audio,ctx,ready,disposed=false;
+  // The recording is very quiet with a few loud clanks: lift it, hold the clanks.
+  function amplify(){
+    if(ctx||!audio)return;
+    try{
+      ctx=new win.AudioContext();ctx.resume().catch(()=>{});
+      const lift=ctx.createGain(),hold=ctx.createDynamicsCompressor();
+      lift.gain.value=2.6;
+      hold.threshold.value=-30;hold.knee.value=10;hold.ratio.value=5;hold.attack.value=.002;hold.release.value=.15;
+      ctx.createMediaElementSource(audio).connect(lift).connect(hold).connect(ctx.destination);
+    }catch(e){console.warn('Heist level',e)}
+  }
   function prepare(options={}){
     signal.throwIfAborted();
     if(options.sound===false)return;
@@ -104,7 +115,7 @@ export function createEvent({T,root,win,marks,travel,signal}) {
       const elapsed=t-ENTER;
       if(audio&&r.options.sound!==false){
         if(!r.started){
-          r.started=true;
+          r.started=true;amplify();
           audio.currentTime=elapsed;
           audio.play().catch(e=>{if(!signal.aborted)console.warn('Heist effects',e)});
         }else if(!audio.seeking&&Math.abs(audio.currentTime-elapsed)>.24)audio.currentTime=elapsed;
@@ -134,7 +145,7 @@ export function createEvent({T,root,win,marks,travel,signal}) {
   }
   function dispose(){
     if(disposed)return;
-    disposed=true;close(false);door.dispose();releaseMedia(audio);audio=null;
+    disposed=true;close(false);door.dispose();releaseMedia(audio);audio=null;ctx?.close().catch(()=>{});ctx=null;
   }
   function status(t){
     if(t<ENTER)return 'Walking to the left door';

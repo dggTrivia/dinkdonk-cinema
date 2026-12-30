@@ -104,6 +104,7 @@ export function createEvent({T, win, marks, travel, signal}) {
     if(voice && !run.lines.length){
       run.lines=['grumble','remember'].map(name=>{
         const track=new win.Audio();
+        track.volume=.4;   // close-miked: at 1 they cover the host
         track.preload='auto';
         track.src=new URL('../kernel/'+name+'.webm',assetBase).href;
         return track;
@@ -207,7 +208,7 @@ export function createEvent({T, win, marks, travel, signal}) {
       if(sweep)filter.frequency.exponentialRampToValueAtTime(2200,when+length);
       src.connect(filter).connect(amp);
       amp.gain.setValueAtTime(.0001,when);
-      amp.gain.linearRampToValueAtTime(flake?.102:tap?(type==='tap'?.16:.075):sweep?.17:carton?.046:.18,when+(sweep?.27:.002));
+      amp.gain.linearRampToValueAtTime(1.8*(flake?.102:tap?(type==='tap'?.16:.075):sweep?.17:carton?.046:.18),when+(sweep?.27:.002));
       amp.gain.exponentialRampToValueAtTime(.0001,when+length);
       src.start(when);
       src.stop(when+length);

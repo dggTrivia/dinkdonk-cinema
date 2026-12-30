@@ -28,6 +28,20 @@ export function waitForMedia(media, signal, message, timeout=16000, start=null) 
   });
 }
 
+// A cast member's emote as frames. Right after the page opens, DGG's emote styles may not be there yet: ask again for
+// ten seconds before giving up. Null when even the stand-in can't be drawn. (30 Dec 2026: Oz and Western failed at once)
+export async function emoteFramesSoon(win, name, signal, standIn='PEPE') {
+  for (let tries=0;;tries++) {
+    signal?.throwIfAborted();
+    for (const n of tries<4 ? [name] : [name, standIn]) {   // (an emote DGG has dropped never comes)
+      const job=await win.GLEmotes.emoteFrames(n).catch(()=>null);
+      if (job?.frames?.length) return job;
+    }
+    if (tries>=20) return null;
+    await new Promise(resolve=>setTimeout(resolve,500));
+  }
+}
+
 export function releaseMedia(media) {
   if (!media) return;
   media.pause();

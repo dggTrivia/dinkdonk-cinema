@@ -7,6 +7,7 @@ import {primeEventTextures} from '../../shared/event-model.js';
 function flightSound(){
  const ac=new AudioContext();
  ac.resume().catch(()=>{});
+ const out=ac.createGain();out.gain.value=1.45;out.connect(ac.destination);
  function sweep(at,f,end,len,level,type='sine',vibrato=0){
   const osc=ac.createOscillator(),gain=ac.createGain(),t=ac.currentTime+at;
   osc.type=type;osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(end,t+len);
@@ -18,7 +19,7 @@ function flightSound(){
   }
   const g=gain.gain;
   g.setValueAtTime(0,t);g.linearRampToValueAtTime(level,t+len*.18);g.setValueAtTime(level*.72,t+len*.63);g.exponentialRampToValueAtTime(.0001,t+len);
-  osc.connect(gain).connect(ac.destination);osc.start(t);osc.stop(t+len)
+  osc.connect(gain).connect(out);osc.start(t);osc.stop(t+len)
  }
  sweep(0,53,86,18,.068,'triangle',2);
  sweep(1,103,72,17,.038,'sine',3);

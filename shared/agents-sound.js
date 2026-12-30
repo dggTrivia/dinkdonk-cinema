@@ -18,7 +18,7 @@ export function score(flash,theme){
  const ctx=new AudioContext(), run=playback={ctx,theme};
  const report=e=>{if(playback===run)console.warn(e)};
  ctx.resume().catch(report);
- const out=run.bus=ctx.createGain();out.gain.value=.53;const limit=ctx.createDynamicsCompressor();
+ const out=run.bus=ctx.createGain();out.gain.value=1.9;const limit=ctx.createDynamicsCompressor();
  limit.threshold.value=-4;limit.knee.value=0;limit.ratio.value=18;limit.attack.value=.001;limit.release.value=.08;
  out.connect(limit).connect(ctx.destination);
  const zero=ctx.currentTime;
@@ -35,14 +35,14 @@ export function score(flash,theme){
    }
    if(elapsed>0)theme.currentTime=Math.min(elapsed,theme.duration);
    gain.gain.setValueAtTime(0,now);
-   gain.gain.linearRampToValueAtTime(.583,now+.32);
+   gain.gain.linearRampToValueAtTime(.163,now+.32);
    theme.play().catch(report);
   }
  }
- out.gain.setValueAtTime(.53,zero+104);out.gain.linearRampToValueAtTime(0,zero+106);
+ out.gain.setValueAtTime(1.9,zero+104);out.gain.linearRampToValueAtTime(0,zero+106);
  if(!flash)return;
  const src=ctx.createBufferSource(),gain=ctx.createGain();
- src.buffer=flash;gain.gain.value=.969;
+ src.buffer=flash;gain.gain.value=.14;
  src.connect(gain).connect(out);src.start(zero+90.5);
  function note(t,f,end,d,g,type='sine',dest=out){
   const o=ctx.createOscillator(),v=ctx.createGain(),a=zero+t;

@@ -2,7 +2,7 @@
 // clip later without changing the camera timeline or preloading anything idle.
 export function playFoley(win,inside){
  const ac=new win.AudioContext(), bus=ac.createGain(),t0=ac.currentTime+.02;
- bus.gain.value=.68;bus.connect(ac.destination);
+ bus.gain.value=1.08;bus.connect(ac.destination);
  ac.resume().catch(()=>{});
  const air=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);
  const data=air.getChannelData(0);
@@ -28,7 +28,7 @@ export function playFoley(win,inside){
  cue('sine',16.45,3,108,29,.062);
  cue('wind',14,16,178,550,.32,.32,.66);
  for(const at of [26.78,28.32,30.05,31.4,33.9,35.24,68.35,69.22]){
-  cue('wind',at,.49,2300,175,.48,.06,.62);
+  cue('wind',at,.49,2300,175,.36,.06,.62);
   cue('sine',at,.26,121,36,.073);
  }
  cue('wind',30,15.5,195,1100,.48,.61,.64);

@@ -180,10 +180,12 @@
         document.head.append(link);
       });
     } catch {
-      // Opened as a file or without standby-server.js: names only, drawn as text (and tried again in 30 s).
+      // Opened as a file or without standby-server.js: names only, drawn as text (and tried again).
       FALLBACK_EMOTES.forEach((n) => emotes.names.add(n));
       addLocalEmotes();
-      if (location.protocol !== 'file:' && emoteTry < 60) setTimeout(loadEmotes, 30_000);
+      // The first tries come quickly: a room that is still building keeps the page busy for more than those 8 s, and
+      // until the list is there nobody has a picture (30 Dec 2026).
+      if (location.protocol !== 'file:' && emoteTry < 60) setTimeout(loadEmotes, emoteTry < 6 ? 2000 : 30_000);
     }
     emit('emotes', emotes);
   }

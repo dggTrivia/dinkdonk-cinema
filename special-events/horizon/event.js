@@ -236,7 +236,7 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
     gain.gain.linearRampToValueAtTime(0,at+length);
     src.start(at,0,length)
    }
-   if(o.voice)track(farewell,86.9,23.1,1);
+   if(o.voice)track(farewell,86.9,23.1,1.6);
    if(!o.sound)return;
    for(const [at,len,vol] of [[105,5.8,.84],[109.85,5.7,.61],[114.6,4.4,.36]])
     track(stands,at,len,vol);
@@ -247,14 +247,14 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
     const n=noise?audio.createBufferSource():audio.createOscillator(),a=audio.createGain(),filter=audio.createBiquadFilter();
     if(noise){n.buffer=buf;filter.Q.value=.48}else n.type='triangle';
     const k=noise?filter.frequency:n.frequency;k.setValueAtTime(f,t);k.exponentialRampToValueAtTime(end,t+len);
-    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(vol,t+.015);a.gain.exponentialRampToValueAtTime(.0001,t+len);
+    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(Math.max(vol,Math.min(vol*2.3,.3)),t+.015)   /* lifts the quiet cues, not the bangs */;a.gain.exponentialRampToValueAtTime(.0001,t+len);
     n.connect(filter).connect(a).connect(audio.destination);if(noise)n.start(t,((t-zero)*.37)%Math.max(.01,2-len));else n.start(t);n.stop(t+len)
    }
    // Cues use the original clock, with an eight-second hold at the gallery.
    for(const at of [31.5,33.15,34.8,36.45,39.2]){
     const a=ac.createOscillator(),gain=ac.createGain(),cue=zero+at;
     a.frequency.value=at>39?856:475+37*(at-31.5);
-    gain.gain.setValueAtTime(.0001,cue);gain.gain.linearRampToValueAtTime(.035,cue+.006);
+    gain.gain.setValueAtTime(.0001,cue);gain.gain.linearRampToValueAtTime(.06,cue+.006);
     gain.gain.exponentialRampToValueAtTime(.0001,cue+(at>39?.31:.095));
     a.connect(gain).connect(ac.destination);a.start(cue);a.stop(cue+.34)
    }

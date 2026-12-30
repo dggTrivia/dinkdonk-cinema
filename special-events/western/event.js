@@ -6,7 +6,7 @@ import {frontRowMask} from './western-row.js';
 import {prepareBudget} from './prepare-budget.js';
 import {disposeOwned} from '../../shared/event-dispose.js';
 import {loadEventModel,primeEventTextures} from '../../shared/event-model.js';
-import {registerScore,releaseMedia,waitForMedia} from '../../shared/feature-media.js';
+import {emoteFramesSoon,registerScore,releaseMedia,waitForMedia} from '../../shared/feature-media.js';
 
 function canvas(w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d');
@@ -311,7 +311,7 @@ function makeRun({T,root,win,marks,travel,world,signal:ownerSignal}){
    });
    music.load();
   }
-  const [,jobs]=await Promise.all([prepare(),Promise.all(cast.map(w=>win.GLEmotes.emoteFrames(w.emName)))]);
+  const [,jobs]=await Promise.all([prepare(),Promise.all(cast.map(w=>emoteFramesSoon(win,w.emName,signal)))]);
   if(signal.aborted||!active)return;
   if(jobs.some(j=>!j?.frames?.length))throw Error('Western portrait unavailable');
   const portraits=new T.Group();
@@ -584,20 +584,28 @@ function foley(ctx){
   env.gain.exponentialRampToValueAtTime(.0001,time+duration);
   src.connect(filter).connect(env).connect(ctx.destination);src.start(time,Math.random()*.24);src.stop(time+duration)
  }
- for(let i=0;i<55;i++)burst(3+i,530+195*Math.cos(i),1.6,.062,.68);
+ // Two seconds each, one starting every second: equal-power fades, so the bed holds one level instead of pumping.
+ const swell=Float32Array.from({length:65},(_,i)=>Math.sin(Math.PI*i/64));
+ function wind(time,f,gain){
+  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
+  src.buffer=noise;src.loop=true;filter.frequency.value=f;
+  env.gain.setValueAtTime(0,time);env.gain.setValueCurveAtTime(swell.map(v=>v*gain),time,2);
+  src.connect(filter).connect(env).connect(ctx.destination);src.start(time,Math.random()*2);src.stop(time+2)
+ }
+ for(let i=0;i<55;i++)wind(3+i,530+195*Math.cos(i),.36);
  for(const t of [20.84,27.11,43.45,46.12,54.54,57.73,61.61]){burst(t,4500,.086,.18);burst(t+.08,1880,.08,.15)}
  burst(67.89,2400,.15,.14);
- for(let i=0;i<6;i++)burst(66+i,580,1.48,.073,.54);
+ for(let i=0;i<6;i++)wind(66+i,580,.36);
  function victory(time){
   // Dry wood strike, brass rattle, and a short low thump under the title.
-  burst(time,1450,.13,.38,.002);
+  burst(time,1450,.13,.24,.002);
   burst(time+.014,3700,.105,.17,.002);
   burst(time+.071,2350,.093,.075,.003);
   const thump=ctx.createOscillator(),env=ctx.createGain();
   thump.frequency.setValueAtTime(107,time);
   thump.frequency.exponentialRampToValueAtTime(41,time+.13);
   env.gain.setValueAtTime(.0001,time);
-  env.gain.exponentialRampToValueAtTime(.55,time+.007);
+  env.gain.exponentialRampToValueAtTime(.24,time+.007);
   env.gain.exponentialRampToValueAtTime(.0001,time+.27);
   thump.connect(env).connect(ctx.destination);
   thump.start(time);thump.stop(time+.27);
