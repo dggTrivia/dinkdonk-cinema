@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Choosing an event approach](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.12)
+
+- [Cinema Event Director](README.md#from-an-idea-to-a-finished-event) now pairs four reference approaches with four environments. Pick each independently or ask Codex to suggest a combination.
+- README only. The skill, tools and player are unchanged.
+
 ## 2026-12-31 - [Illustrated event workflow](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.11)
 
 - Explore the [five stages of Cinema Event Director](README.md#from-an-idea-to-a-finished-event). Separate prompts cover planning and a first preview in the isolated Lab.

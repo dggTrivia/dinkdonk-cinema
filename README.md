@@ -437,26 +437,36 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 ```text
 My Cinema event idea is [describe it].
 I want viewers to [notice or feel this].
-Suggest a setting, cast and scale.
+Recommend a reference approach, setting, cast and scale.
 What should we test first and why?
 Plan only for now.
 ```
 
-**🎞️ Have a reference clip?** Attach it in the same chat and say what matters to you. You can study just the lighting or camera movement, or ask for a shot-by-shot breakdown with sound cues.
+##### 🎞️ 1. How closely should the event follow a reference?
 
-<details>
-<summary><strong>🎨 Choose the scale, setting and reference material</strong></summary>
+Choose one approach from each table, or let Codex recommend a pair. Attach any footage in the event chat and mention the timestamps that matter.
 
-| Decision | Choices | How it affects the first preview |
-| --- | --- | --- |
-| Event type | Gag, suspense, performance, action or transformation | Pick the gesture, reveal or change viewers need to catch. |
-| Scale | Small interaction, focused effect, sequence or major production | Try one pose, a rough shot, a transition or the hardest part of a larger build. |
-| Reference | Original, selected qualities, specific moments or a shot-by-shot study of supplied footage | Borrow just the light or framing, or map the cuts and sound when timing matters. |
-| Setting | Auditorium, transformed room, separate set or a journey between them | Decide what the camera reveals, where the guest goes and how their seat is handled. |
+| Reference approach | What to ask Codex to do |
+| --- | --- |
+| **Original idea** | Start from the audience reaction you want. Invent the action and camera moves. |
+| **Visual or audio inspiration** | Study a quality like lighting, composition, camera movement or rhythm. Keep the story original. |
+| **Selected moments** | Adapt a few specific gestures, reveals or transitions. Decide how to connect them in Cinema. |
+| **Shot-by-shot study** | Map each cut, camera angle, action and sound cue in the supplied sequence. Plan the event timeline separately. |
 
-[How to study a reference →](.agents/skills/cinema-event-director/references/reference-study.md)
+##### 🏗️ 2. Where does the event happen?
 
-</details>
+| Environment | When to choose it |
+| --- | --- |
+| **Existing auditorium** | The action depends on familiar seats, aisles, the screen or the audience. |
+| **Transformed auditorium** | The room changes around the guests. Keep a familiar landmark visible so viewers can follow the change. |
+| **Separate set** | The scene needs different scenery, scale or camera angles. Test the set from the intended viewpoints. |
+| **Connected spaces** | The journey between the auditorium and a new set matters. Plan the transition, the guest’s seat and the return. |
+
+**Mix and match.** A shot-by-shot study can stay in the auditorium. A lighting reference alone can guide a whole new set.
+
+**Event type and scale.** Tell Codex whether you’re aiming for a gag, suspense, a performance, action or a transformation. A small interaction might need one pose to test. For a longer sequence, try the hardest shot or transition first.
+
+[Reference study guide](.agents/skills/cinema-event-director/references/reference-study.md) · [Choosing a setting and scale](.agents/skills/cinema-event-director/references/direction.md)
 
 <details>
 <summary><strong>🛠️ Build a new event, rehearse it and decide when it’s ready</strong></summary>
