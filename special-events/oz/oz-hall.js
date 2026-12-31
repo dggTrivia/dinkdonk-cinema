@@ -4,6 +4,7 @@ const UNIT=Math.sqrt(5400), PI=Math.PI, CLICK=6.8, HOME=21.6;
 const sat=x=>Math.min(1,Math.max(0,x));
 const smooth=(t,a,b)=>{const x=sat((t-a)/(b-a));return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
+const hallOutput='gl_FragColor=vec4(rgb,alpha);';
 
 // Only the baked room receives the sepia wash. Its existing day/night lighting,
 // weave, emission and depth still run. The wave also lights the actual stair
@@ -21,26 +22,35 @@ const enchant=`
 
 export function createHall({T,root,world,travel,guest,poster}){
   const v=(...p)=>new T.Vector3(...p);
+  const roomMeshes=[],sources=new Set();
+  root.traverse(o=>{
+    const m=o.material,shader=m?.fragmentShader;
+    if(!o.isMesh||!shader?.includes('return houseLight('))return;
+    if(!sources.has(m)){
+      if(/\buniform\s+float\s+ozRadius\b/.test(shader))
+        throw new Error('Oz found an already enchanted auditorium material: '+(m.name||m.id));
+      const anchor=shader.indexOf(hallOutput);
+      if(anchor===-1||anchor!==shader.lastIndexOf(hallOutput))
+        throw new Error('Oz could not locate a unique auditorium shader output: '+(m.name||m.id));
+      sources.add(m);
+    }
+    roomMeshes.push(o);
+  });
   const rig=new T.Group(), uniform={ozRadius:{value:-1},ozMagic:{value:0},ozTime:{value:0}};
   rig.name='Oz • The return';
-  const bindings=[],variants=new Map();
-  root.traverse(o=>{
-    const m=o.material;
-    if(!o.isMesh||!m?.fragmentShader?.includes('return houseLight('))return;
-    if(!variants.has(m)){
-      // Borrow the original uniforms by reference. Cloning these uniforms would
-      // duplicate the KTX textures and disconnect the house-light control.
-      const mat=new T.ShaderMaterial({
-        name:'Oz '+m.name,defines:{...m.defines},uniforms:{...m.uniforms,...uniform},
-        vertexShader:m.vertexShader,side:m.side,transparent:m.transparent,
-        depthWrite:m.depthWrite,depthTest:m.depthTest,toneMapped:m.toneMapped,
-        fragmentShader:'uniform float ozRadius,ozMagic,ozTime;\n'+m.fragmentShader.replace(
-          'gl_FragColor=vec4(rgb,alpha);',enchant+'\n gl_FragColor=vec4(rgb,alpha);')
-      });
-      variants.set(m,mat);
-    }
-    bindings.push([o,m,variants.get(m)]);
-  });
+  const variants=new Map();
+  for(const m of sources){
+    // Borrow the original uniforms by reference. Cloning these uniforms would
+    // duplicate the KTX textures and disconnect the house-light control.
+    variants.set(m,new T.ShaderMaterial({
+      name:'Oz '+m.name,defines:{...m.defines},uniforms:{...m.uniforms,...uniform},
+      vertexShader:m.vertexShader,side:m.side,transparent:m.transparent,
+      depthWrite:m.depthWrite,depthTest:m.depthTest,toneMapped:m.toneMapped,
+      fragmentShader:'uniform float ozRadius,ozMagic,ozTime;\n'+m.fragmentShader.replace(
+        hallOutput,enchant+'\n '+hallOutput)
+    }));
+  }
+  const bindings=roomMeshes.map(o=>[o,o.material,variants.get(o.material)]);
   const box=new T.BoxGeometry(),quad=new T.PlaneGeometry(),ball=new T.SphereGeometry(1,12,8);
   const basic=(color,opts)=>new T.MeshBasicMaterial({color,...opts});
   const mesh=(parent,geo,mat,x,y,z,w=1,h=1,d=1)=>{
