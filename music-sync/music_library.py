@@ -321,13 +321,16 @@ def _dependency_rows(root, dependencies):
     except (OSError, ValueError):
         fingerprints = {}
     rows = []
+    bundled = _json(MANIFEST).get("bundledClips", {})
     for path, key, kind in dependencies:
+        if kind == "clip" and path in bundled:
+            kind = "bundled"
         row = {"path": path, "kind": kind, "required": True}
-        sha = fingerprints.get(key)
+        sha = bundled[path] if kind == "bundled" else fingerprints.get(key)
         approved = {sha} if isinstance(sha, str) and HEX.fullmatch(sha) else set()
         rows.append(
             _present(root, row, approved)
-            or _status(row, "missing", "Private dependency absent")
+            or _status(row, "missing", "Media dependency absent")
         )
     return rows
 

@@ -185,6 +185,12 @@
       "required": false
     }
   },
+  "bundledClips": {
+    "special-events/lotr/audio/departure.mp4": "1f079f265dcf5e0ca953f81aceb7aedcf6dfdb667f5d9505961c06fde84d9c9a",
+    "special-events/lotr/audio/return.mp4": "feb725e925242861ae18e9de702da15260abc06fb981600771a706518beb58ce",
+    "special-events/lotr/media/bridge.mp4": "c1bc48a521bda9618685d49e8f816456c31b6c5bf311624376105dabe13259cf",
+    "special-events/lotr/media/hallway.mp4": "68b59f35e563f5360580cadf0c23e98f989982cfd9837ff89534680e51fb80bb"
+  },
   "clips": [
     "kernel/media/GbP9e5UV7qI.mp4",
     "kernel/media/YqWWjJFFkZE.mp4",

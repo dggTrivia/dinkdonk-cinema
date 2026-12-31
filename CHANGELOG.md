@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Two Knocks media](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.15)
+
+- Two Knocks includes both auditorium effects tracks and the hallway and bridge sequences with sound. No separate music folder is needed for this event.
+- Music Sync verifies the four bundled files. The package builder checks their hashes before inclusion. Other private media remains excluded.
+- If you have local copies at these paths, back them up outside the checkout before updating.
+
 ## 2026-12-31 - [Choosing an event approach](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.12)
 
 - [Cinema Event Director](README.md#from-an-idea-to-a-finished-event) now pairs four reference approaches with four environments. Pick each independently or ask Codex to suggest a combination.

@@ -77,6 +77,14 @@ copyTree(path.join(STANDBY, 'assets'), path.join(SCREENS, 'assets'));
 for (const file of [...sharedFiles, ...eventFiles, ...extrasFiles, ...showShared]) copy(path.join(STANDBY, file), path.join(SCREENS, file));
 // the special events; music and clips that only exist on this PC (git-ignored) stay here
 const localMedia = new Set([...require('../shared/local-scores.json'), ...require('../shared/local-clips.json')]);
+// Keep the playback fallback inventory intact. Only ship the reviewed clip bytes.
+const { bundledClips } = require('../music-sync/music-manifest.json');
+for (const [name, expected] of Object.entries(bundledClips)) {
+  const data = fs.readFileSync(path.join(STANDBY, name));
+  if (require('node:crypto').createHash('sha256').update(data).digest('hex') !== expected)
+    throw new Error('Bundled clip differs from the reviewed version: ' + name);
+  localMedia.delete(name);
+}
 for (const dir of showDirs) copyTree(path.join(STANDBY, dir), path.join(SCREENS, dir), a => localMedia.has(path.relative(STANDBY, a).replace(/\\/g, '/')) || path.basename(a) === '_template');
 // last good dinkdonk.mov data, so the screens have film titles before the first refresh
 if (fs.existsSync(path.join(STANDBY, 'cache', 'dinkdonk.json'))) copy(path.join(STANDBY, 'cache', 'dinkdonk.json'), path.join(SCREENS, 'cache', 'dinkdonk.json'));

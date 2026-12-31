@@ -211,9 +211,11 @@ def main():
         break
     others = [r for r in result["dependencies"] if r["status"] != "matched"]
     if others:
-        print(
-            f"{len(others)} separate film or stem dependencies need private setup. See music-sync/README.md."
-        )
+        private = sum(row["kind"] != "bundled" for row in others)
+        if private:
+            print(f"{private} separate film or stem dependencies need private setup. See music-sync/README.md.")
+        if private != len(others):
+            print("Check bundled event files against your Git checkout.")
         for item in others:
             print(item["status"], item["path"])
     good = report(result)

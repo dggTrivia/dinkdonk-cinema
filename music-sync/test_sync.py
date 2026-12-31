@@ -10,6 +10,23 @@ import music_library as lib
 
 
 class PortableRestore(unittest.TestCase):
+    def test_bundled_clips_without_private_index(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            media = root / "scene.mp4"
+            media.write_bytes(b"approved")
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"bundledClips": {media.name: lib.digest(media)}}))
+            deps = [(name, name, "clip") for name in (media.name, "private.mp4")]
+            with patch.object(lib, "MANIFEST", manifest):
+                bundled, private = lib._dependency_rows(root, deps)
+                self.assertEqual((bundled["kind"], bundled["status"]), ("bundled", "matched"))
+                self.assertEqual((private["kind"], private["status"]), ("clip", "missing"))
+                media.write_bytes(b"other cut")
+                self.assertEqual(lib._dependency_rows(root, deps)[0]["status"], "different")
+                media.unlink()
+                self.assertEqual(lib._dependency_rows(root, deps)[0]["status"], "missing")
+
     def test_new_pc(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(
             lib, "STATE", Path(temp) / "profile"

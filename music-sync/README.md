@@ -11,7 +11,7 @@ On another Windows PC, use the nuddel/integrated Git checkout with Git, Python 3
 3. Review the matches. Press **R** to restore missing scores. Existing files are left alone, including different cuts. The folder choice is saved locally.
 4. Open **Special events → Check music**. The portable tool verifies recordings and checks cue logic offline. The **starts checked** count needs a separate Lab playback run. Existing Lab receipts are preserved. Refresh those with your Lab after a merge.
 
-The folder covers 17 score files including three alternates. Twelve separate private film, stem and original soundtrack dependencies are reported separately. For the full private installation, retain your own private media and its matching `.private/media.json`. Music Sync never supplies or downloads missing films. A missing private dependency produces a nonzero exit even when every song restored correctly.
+The folder covers 17 score files including three alternates. Two Knocks includes its four effects and scene files in Git. Music Sync checks them against the bundled hashes. Eight other assets remain private, comprising six First Kernel clips and the original audio versions of Sky Exit and Rotating Corridor. For the full private installation, retain your own private media and its matching `.private/media.json`. Music Sync never supplies or downloads missing films. A missing private dependency produces a nonzero exit even when every song restored correctly.
 
 On the command line, run these from the checkout root. The first command previews matches and refreshes the local dashboard status. The second also restores missing songs.
 
