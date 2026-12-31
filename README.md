@@ -415,7 +415,7 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 **Give Codex a scene to build and a way to test it.** Describe what the audience should see, then ask for a recording of the result. You can also run the same checks yourself from PowerShell.
 
-[Set up with Codex](#set-up-the-lab-with-codex) · [Make your first event](#make-and-test-an-event-with-codex) · [Manual setup and commands](cinema-tools/README.md)
+[🎬 Plan an event](#from-an-idea-to-a-finished-event) · [Set up with Codex](#set-up-the-lab-with-codex) · [Build your first event](#make-and-test-an-event-with-codex) · [Manual setup and commands](cinema-tools/README.md)
 
 <img src="docs/images/cinema-tools.svg" alt="Create a show in the SDK, rehearse with test guests, then watch the MP4 and check timing." width="100%">
 
@@ -428,17 +428,24 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 #### From an idea to a finished event
 
-**Start one Codex chat per event** once you’ve picked an idea. [Cinema Event Director](.agents/skills/cinema-event-director/SKILL.md) helps turn a pitch into a first shot, choose which tools to use and judge the rehearsal. Open this checkout in Codex and describe your scene. You can also ask for `$cinema-event-director` explicitly or point Codex to the linked guide. Planning needs no Lab setup.
+**🎬 [Cinema Event Director](.agents/skills/cinema-event-director/SKILL.md)** is a Codex skill for directing special events. Tell it what you want viewers to notice. It helps you choose the first shot to test, decide which Cinema tools to use and review the recording before you approve the show.
+
+<img src="docs/images/cinema-event-director.svg" alt="Five stages for a new event. Plan the idea, prototype one shot, build the scene, rehearse in the Lab, then review and approve." width="100%">
+
+**💡 Start one Codex chat per event.** Open the repository in Codex and describe your idea in plain language. Codex can suggest the skill, or you can ask for `$cinema-event-director` directly. If it doesn’t appear, ask Codex to read [the bundled guide](.agents/skills/cinema-event-director/SKILL.md). Planning needs no Lab setup.
 
 ```text
-Plan a Cinema event called Second Shadow. A guest stops waving but
-their shadow keeps going. I want viewers to spot it before the guest.
-Which shot should we test first, and how will we know it works?
+My Cinema event idea is [describe it].
+I want viewers to [notice or feel this].
+Suggest a setting, cast and scale.
+What should we test first and why?
 Plan only for now.
 ```
 
+**🎞️ Have a reference clip?** Attach it in the same chat and say what matters to you. You can study just the lighting or camera movement, or ask for a shot-by-shot breakdown with sound cues.
+
 <details>
-<summary><strong>Choose the setting, scale and reference approach, then follow the show through rehearsal</strong></summary>
+<summary><strong>🎨 Choose the scale, setting and reference material</strong></summary>
 
 | Decision | Choices | How it affects the first preview |
 | --- | --- | --- |
@@ -447,15 +454,30 @@ Plan only for now.
 | Reference | Original, selected qualities, specific moments or a shot-by-shot study of supplied footage | Borrow just the light or framing, or map the cuts and sound when timing matters. |
 | Setting | Auditorium, transformed room, separate set or a journey between them | Decide what the camera reveals, where the guest goes and how their seat is handled. |
 
-For *Second Shadow*, try a silent wide shot of the guest and wall together. If the shadow gets lost among the seats, adjust the light or camera before adding scenery. A lighting reference can change that shot while keeping the original action and room.
+[How to study a reference →](.agents/skills/cinema-event-director/references/reference-study.md)
 
-1. **Pitch and plan.** Pick the audience experience, participants and first experiment. Leave the ending open if needed.
-2. **Prototype.** When ready, [set up the Lab](#set-up-the-lab-with-codex). Use the [SDK](cinema-tools/README.md#try-a-new-show) for a new show or edit an existing one in place.
-3. **Develop.** Check the framing with real emotes, the timing with short clips and the sound against the action.
-4. **Rehearse.** Check cold Run, Stop, preload, two full plays and cleanup. Watch the recording and listen to any mix. Check what the tests actually covered.
-5. **Approve and integrate.** Review the demo, transfer approved source, tests and registration changes, then recheck the combined build.
+</details>
 
-Running multiple event chats? Use [separate workspaces](cinema-tools/README.md#working-with-multiple-agents) and take turns rehearsing on a shared PC. You can also [use the tools manually](cinema-tools/README.md) without Codex.
+<details>
+<summary><strong>🛠️ Build a new event, rehearse it and decide when it’s ready</strong></summary>
+
+1. **Plan the idea.** Describe the moment that should land. Pick the participants and the first thing worth testing. You can leave the ending open.
+2. **Prototype one shot.** [Set up the isolated Lab](#set-up-the-lab-with-codex). For a new show, preview the [Event SDK starter](cinema-tools/README.md#try-a-new-show) on `next-sdk` before writing it. For an existing show, edit its current files and use `next`. Preserve pending edits before refreshing either copy.
+3. **Build the scene.** Try the hardest shot with simple props and animated emote guests. Check framing with stills and motion with short clips. If sound drives the action, [check the cue](.agents/skills/cinema-event-director/references/sound.md) against the recording.
+4. **Rehearse in the Lab.** Test cold Run, Stop, preload and two full plays. [Check the MP4 and run report](cinema-tools/README.md#rehearse-and-review) for the intended cast, sound, timing and return to the room.
+5. **Review and approve.** Watch once as a viewer. Did the moment land? Ask for a revision or approve it. Transfer approved files, tests and registration changes to your branch, then recheck the combined build. Keep private media local.
+
+**Continue in the same event chat** once you’re ready to build.
+
+```text
+Use the Event SDK in the isolated Lab.
+Build our first shot with simple props.
+Show me a short preview and explain
+what works and what needs to change.
+Leave OBS and the live room alone.
+```
+
+[Full build and rehearsal guide](.agents/skills/cinema-event-director/references/workflow.md) · [Review checklist](.agents/skills/cinema-event-director/references/review.md) · [Complete event example](#make-and-test-an-event-with-codex)
 
 </details>
 

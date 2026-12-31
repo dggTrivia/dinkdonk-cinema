@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Illustrated event workflow](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.11)
+
+- Explore the [five stages of Cinema Event Director](README.md#from-an-idea-to-a-finished-event). Separate prompts cover planning and a first preview in the isolated Lab.
+- The guide explains when to use a new SDK starter, how to revise an existing show and what to check before approval. Documentation only. No setup or runtime changes.
+
 ## 2026-12-31 - [Cinema Event Director](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.10)
 
 - Start with [a one-line event pitch](README.md#from-an-idea-to-a-finished-event). The bundled [Codex skill](.agents/skills/cinema-event-director/SKILL.md) helps choose a setting, study supplied references, stage emote guests and plan the first useful preview.

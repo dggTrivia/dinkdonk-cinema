@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="610" viewBox="0 0 960 610" role="img" aria-labelledby="title desc">
+  <title id="title">Cinema Event Director · Five stages of a new event</title>
+  <desc id="desc">Plan the idea, prototype one shot, build the scene, rehearse in the isolated Lab, then review and approve. Revise the scene and rehearse again if needed.</desc>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#2d1d3b"/><stop offset="1" stop-color="#110f1f"/></linearGradient>
+    <pattern id="film" width="140" height="29" patternUnits="userSpaceOnUse" y="10">
+      <path fill="#120f1e" d="M0 0h140v29H0z"/>
+      <rect x="7" y="6" width="11" height="16" rx="3" fill="#9f7390"/>
+      <rect x="122" y="6" width="11" height="16" rx="3" fill="#9f7390"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="610" rx="24" fill="url(#night)"/>
+  <rect x="140" width="140" height="610" fill="url(#film)"/>
+  <path d="M72 73V537" stroke="#786383" stroke-width="4"/>
+  <g font-family="Segoe UI,Arial,sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(0 73)" color="#ffd08a">
+      <circle cx="72" r="31" fill="currentColor"/>
+      <text x="72" y="12" text-anchor="middle" font-size="35" font-weight="700" fill="#24182f">1</text>
+      <rect x="164" y="-50" width="92" height="100" rx="6" fill="currentColor" fill-opacity=".12"/>
+      <g transform="translate(210 0)" fill="none" stroke-width="5"><path fill="currentColor" d="M-10 13Q-10 9 -16 3A22 22 0 1 1 16 3Q10 9 10 13Z"/>
+      <path d="M-9 21H9M-5 29H5M-33 -8H-39M33 -8H39M-25 -30L-30 -35M25 -30L30 -35" stroke="currentColor"/>
+      <path d="M0 11V0L-7 -7M0 0L7 -7" stroke="#70424e"/></g>
+      <text x="314" y="-5" fill="currentColor" font-size="40" font-weight="700">Plan the idea</text>
+      <text x="314" y="35" fill="#f3e8f6" font-size="33">Choose the mood, cast and setting.</text>
+    </g>
+    <path d="M62 126l10 10 10 -10" fill="none" stroke="#d7b6ce" stroke-width="5"/>
+    <g transform="translate(0 189)" color="#ff978d">
+      <circle cx="72" r="31" fill="currentColor"/>
+      <text x="72" y="12" text-anchor="middle" font-size="35" font-weight="700" fill="#24182f">2</text>
+      <rect x="164" y="-50" width="92" height="100" rx="6" fill="currentColor" fill-opacity=".12"/>
+      <g transform="translate(210 0)" fill="none" stroke-width="5"><path d="M-34 -14V-28H-18M18 -28H34V-14M34 14V28H18M-18 28H-34V14" stroke="currentColor"/>
+      <path d="M0 -20L20 -10V10L0 20L-20 10V-10Z" fill="currentColor"/>
+      <path d="M-20 -10L0 0L20 -10M0 0V20" stroke="#673248" stroke-width="3"/></g>
+      <text x="314" y="-5" fill="currentColor" font-size="40" font-weight="700">Prototype one shot</text>
+      <text x="314" y="35" fill="#f3e8f6" font-size="33">Try the hardest moment in the SDK.</text>
+    </g>
+    <path d="M62 242l10 10 10 -10" fill="none" stroke="#d7b6ce" stroke-width="5"/>
+    <g transform="translate(0 305)" color="#c6acff">
+      <circle cx="72" r="31" fill="currentColor"/>
+      <text x="72" y="12" text-anchor="middle" font-size="35" font-weight="700" fill="#24182f">3</text>
+      <rect x="164" y="-50" width="92" height="100" rx="6" fill="currentColor" fill-opacity=".12"/>
+      <g transform="translate(210 0)" fill="none" stroke-width="5"><rect x="-32" y="-9" width="64" height="39" rx="5" fill="currentColor"/>
+      <path d="M-32 -13L30 -28" stroke="currentColor" stroke-width="13"/>
+      <path d="M-22 -9L-16 -22M-2 -14L4 -27M17 -19L23 -32M-21 10H21M-21 20H3" stroke="#493365" stroke-width="4"/></g>
+      <text x="314" y="-5" fill="currentColor" font-size="40" font-weight="700">Build the scene</text>
+      <text x="314" y="35" fill="#f3e8f6" font-size="33">Refine motion, lighting and sound.</text>
+    </g>
+    <path d="M62 358l10 10 10 -10" fill="none" stroke="#d7b6ce" stroke-width="5"/>
+    <g transform="translate(0 421)" color="#8ecffa">
+      <circle cx="72" r="31" fill="currentColor"/>
+      <text x="72" y="12" text-anchor="middle" font-size="35" font-weight="700" fill="#24182f">4</text>
+      <rect x="164" y="-50" width="92" height="100" rx="6" fill="currentColor" fill-opacity=".12"/>
+      <g transform="translate(210 0)" fill="none" stroke-width="5"><rect x="-34" y="-26" width="68" height="45" rx="6" stroke="currentColor"/>
+      <path d="M-7 -16L12 -4L-7 8Z" fill="currentColor"/>
+      <path d="M-15 30H15M0 20V30" stroke="currentColor"/>
+      <circle cx="23" cy="-15" r="5" fill="#ff797d"/></g>
+      <text x="314" y="-5" fill="currentColor" font-size="40" font-weight="700">Rehearse in the Lab</text>
+      <text x="314" y="35" fill="#f3e8f6" font-size="33">Test Stop, replay twice and record.</text>
+    </g>
+    <path d="M62 474l10 10 10 -10" fill="none" stroke="#d7b6ce" stroke-width="5"/>
+    <g transform="translate(0 537)" color="#88e6cc">
+      <circle cx="72" r="31" fill="currentColor"/>
+      <text x="72" y="12" text-anchor="middle" font-size="35" font-weight="700" fill="#24182f">5</text>
+      <rect x="164" y="-50" width="92" height="100" rx="6" fill="currentColor" fill-opacity=".12"/>
+      <g transform="translate(210 0)" fill="none" stroke-width="5"><circle r="30" fill="currentColor"/>
+      <path d="M-15 0L-4 12L16 -11" stroke="#143836" stroke-width="7"/></g>
+      <text x="314" y="-5" fill="currentColor" font-size="40" font-weight="700">Review and approve</text>
+      <text x="314" y="35" fill="#f3e8f6" font-size="33">Watch the MP4. Revise and retest.</text>
+    </g>
+  </g>
+</svg>
