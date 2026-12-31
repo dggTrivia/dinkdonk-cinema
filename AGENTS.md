@@ -67,8 +67,10 @@ node standby-server.js    # serves this folder on http://127.0.0.1:18770; STANDB
   and never switch to fake chat. For a test, run the package's own relay on a free port of yours: a scratch copy of
   `../dist/pkg-trim/DinkDonk-Cinema/chat-relay/server.js` with `DGG_OBS_PORT=<port>`, and the test server with
   `DGG_RELAY=127.0.0.1:<port>`.
-- There is no build step or test suite. Load the page with `?everyone=1`, wait for real chat to fill it, look at a
-  screenshot, and check that the browser console shows no errors.
+- Cinema needs no build step. Use [Cinema Tools](cinema-tools/README.md) for optional offline QA.
+  Synthetic audiences are confined to isolated rehearsal sessions. The real-chat rule applies to normal rooms.
+- **31 Dec 2026 · nuddel release notes.** For substantial changes, update [CHANGELOG.md](CHANGELOG.md)
+  in the same commit with user-visible changes, setup or migration instructions and verification limits.
 
 ## Hard rules
 

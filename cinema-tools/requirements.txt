@@ -1,0 +1,4 @@
+playwright>=1.49,<2
+psutil>=5.9,<8
+Pillow>=10,<13
+numpy>=1.26,<3

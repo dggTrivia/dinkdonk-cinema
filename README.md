@@ -33,6 +33,8 @@ Then, if you press the button, the street splits open.
 
 **nuddel setup** - Open [Music Sync](music-sync/README.md) to restore your own event music on another PC. The dashboard also has separate Lobby and Auditorium links that open in new tabs.
 
+**Optional developer tools** · [Rehearse a show or record a demo](cinema-tools/README.md) · [Change notes](CHANGELOG.md)
+
 
 ---
 
@@ -394,8 +396,7 @@ compares the two. Large final renders run on rented cloud GPUs. The workflow is 
 
 ## 🛠️ For contributors
 
-- **No build step and no test suite.** To check a change, load the page with `?everyone=1`, wait for real chat to fill
-  it, and look at it and at the browser console (it should show no errors).
+- **No build step.** See [Cinema Tools](cinema-tools/README.md) for optional offline tests and review recordings.
 - **Files are byte-exact.** The art packs carry SHA-256 manifests, and `.gitattributes` turns off line-ending
   conversion. Don't re-save or reformat art or manifests.
 - **This repo is public.** No passwords, tokens, keys or account details in code or docs.

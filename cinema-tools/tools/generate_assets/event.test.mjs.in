@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import metadata from './metadata.json' with {type: 'json'};
+import {createEvent} from './event.js';
+
+test('generated event exports its factory and carries valid metadata and cover', async () => {
+  assert.equal(typeof createEvent, 'function');
+  assert.match(metadata.id, /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+  assert.ok(Number.isFinite(metadata.duration) && metadata.duration > 0);
+  const ids = new Set();
+  let last = -1;
+  for (const {id, label, seconds} of metadata.markers) {
+    assert.ok(!ids.has(id) && label && seconds >= 0 && seconds > last && seconds < metadata.duration);
+    ids.add(id);
+    last = seconds;
+  }
+  const header = await readFile(new URL('./cover.webp', import.meta.url));
+  assert.equal(header.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(header.toString('ascii', 8, 12), 'WEBP');
+  assert.equal(header.readUInt32LE(4), header.length - 8);
+});
