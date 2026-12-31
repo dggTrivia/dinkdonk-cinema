@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Codex setup and event guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.1)
+
+- Added a [Nuddel Cinema guide](README.md#nuddel-cinema) with the branch clone command, dashboard and tool overview, and copy-paste prompts for Codex setup and a new event rehearsal.
+- Existing installations need no changes. Paper Planes is an example prompt. No new show or runtime changes ship in this update.
+
 ## 2026-12-31 - Optional rehearsal tools
 
 - Added [Cinema Tools](cinema-tools/README.md) for isolated room tours, test audiences, event rehearsals, MP4 reviews and timing checks on Windows.

@@ -31,10 +31,7 @@ Then, if you press the button, the street splits open.
 
 </div>
 
-**nuddel setup** - Open [Music Sync](music-sync/README.md) to restore your own event music on another PC. The dashboard also has separate Lobby and Auditorium links that open in new tabs.
-
-**Optional developer tools** · [Rehearse a show or record a demo](cinema-tools/README.md) · [Change notes](CHANGELOG.md)
-
+**[Nuddel Cinema](#nuddel-cinema)** · [Set up with Codex](#set-up-the-lab-with-codex) · [Create a show](#make-and-test-an-event-with-codex) · [Release notes](https://github.com/dggTrivia/dinkdonk-cinema/releases)
 
 ---
 
@@ -286,7 +283,7 @@ Then open:
 
 Chat comes from a local Destiny.gg relay on port 18765 (not part of this repo; the zip package below includes one).
 By default only chatters who mention the streamer's DGG name walk in; `?everyone=1` lets everyone in.
-`start-all.bat` starts the relay, the server and the OBS bridge in their own windows.
+`start-all.bat` starts the server and OBS bridge. For chat, supply the relay separately or use the packaged edition.
 
 <details>
 <summary><b>Other ways to use it</b></summary>
@@ -321,8 +318,8 @@ The room guides cover the URL options for each part of the 3D world.
 <details>
 <summary><b>Is there a demo with fake chat?</b></summary>
 
-The scenes are made to be filled by real chat. The pages have a scripted `demo=1` mode, but the project shows and tests them only with real chat (`everyone=1`). If the chat relay is offline, the rooms stay
-empty.
+The normal rooms use real chat. For an off-air preview, use **Fill 90%** in Auditorium seating.
+For repeatable tests without chat, use the [isolated Lab](#set-up-the-lab-with-codex).
 </details>
 
 <details>
@@ -407,6 +404,92 @@ Run `git lfs pull` before starting the world. Both builds verify all 388 files i
 and the 180 files in `package/native-bc7.sha256` (the same textures, ready for graphics cards that read BC7).
 `package/art.js` also lists the live sprite sheets, camera tracks and the two layouts in `roxy3d/qa11/`.
 The seating plan reads layout 14 and the world and servers read layout 16. Keep their seat IDs in sync.
+
+---
+
+## Nuddel Cinema
+
+This is nuddel’s version of [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema). The rooms and movie-night guide above still apply. These additions live on [`nuddel/integrated`](https://github.com/dggTrivia/dinkdonk-cinema/tree/nuddel/integrated).
+
+### What nuddel added
+
+| For hosts | How to use it |
+| --- | --- |
+| [16 special events](special-events/README.md) | Try Kiss Cam, Golden Heist, Whiplash or Two Knocks. Choose eligible guests where supported, preload a show, run it or stop it early. |
+| Dashboard shortcuts | Open the Lobby and Auditorium in separate tabs while keeping the controls visible. |
+| [4× avatars](avatar-4x/manifest.json) and test audience | Off air, choose **Auditorium → Seating → Fill 90%** to see a crowd with YEE in front. **Clear tests** removes only the test guests. |
+| [Music Sync](music-sync/README.md) | Run **Music Sync.bat** with your indexed music folder, then open **Special events → Check music**. File matches and cue rules are checked separately from measured playback starts. |
+
+Keep your music folder and its `index.json` outside Git. Tracks are matched by content, so renamed files still work. Private songs, film clips, OBS settings and personal launchers are excluded. Some shows use stand-ins without the originals. A silent preview cannot confirm soundtrack timing.
+
+| For creators | What [Cinema Tools](cinema-tools/README.md) can do |
+| --- | --- |
+| Lab (`next`) | Stage an isolated copy of your checkout. Tour rooms, test crowds and lighting, inspect models and compare runs. |
+| Event SDK (`next-sdk`) | Generate a starter show, cover, tests and registration changes in a separate workspace. |
+| Rehearsal recorder | Test Stop and replay, then review the MP4, storyboard, chapters, audio and frame gaps. The browser stays muted. Open the MP4 to hear captured audio. |
+| [Cue checks](cinema-tools/tools/check_cues.py) and [calibration](cinema-tools/tools/calibrate.py) | Check event starts and measure picture and sound timing. Verify OBS output separately. |
+
+### Set up the Lab with Codex
+
+On Windows, install Git and Git LFS. Clone the branch in PowerShell to get the Git history and large artwork required by the tools. The isolated Lab works without OBS, a live chat relay or private songs.
+
+```powershell
+git lfs install
+git clone --branch nuddel/integrated https://github.com/dggTrivia/dinkdonk-cinema.git
+cd dinkdonk-cinema
+git lfs pull
+```
+
+Open the **dinkdonk-cinema** folder in Codex. Paste this once or follow the [manual setup](cinema-tools/README.md#first-run).
+
+```text
+Set up Nuddel Cinema for isolated development on this Windows PC.
+Read AGENTS.md, cinema-tools/AGENTS.md and cinema-tools/README.md.
+Check nuddel/integrated, local edits and Git LFS artwork. Preserve my work.
+Check for Edge with WebGL2, Python 3.11 or 3.12, Node.js 24+, FFmpeg and
+ffprobe. Ask before installing missing system software. Install the Python
+requirements in a dedicated virtual environment outside the checkout.
+
+From cinema-tools, run python cinema.py sandbox list. Preserve existing
+Lab and SDK edits before staging. Stage and preflight next, run doctor,
+then run a quick room tour. Stage and preflight next-sdk too.
+Run one job at a time. Leave OBS and live rooms alone.
+Report build IDs, evidence paths, missing dependencies and anything you
+could not verify. Do not commit, publish or deploy.
+```
+
+### Make and test an event with Codex
+
+Replace the idea and ID with your own. This silent example works without a music library.
+
+```text
+Create a 15-second silent event called Paper Planes (ID paper-planes).
+A paper plane glides from the back row, circles a seated guest and
+lands in a popcorn tub. Follow it with the camera, then ease back to
+the original auditorium view.
+
+Read the repository and cinema-tools agent guides, special-events/README.md
+and docs/lab-event-lifecycle.md. Work only in the isolated next-sdk copy.
+Verify its revision and preserve existing work. From cinema-tools, preview
+the generator with the following command. If the ID is free, repeat it
+with --write. Never regenerate an existing show.
+python cinema.py create-event paper-planes
+
+Implement the scene and tests. Keep startup and restored selections idle.
+Run the generated event tests and event-lifecycle.test.mjs from the SDK
+snapshot root. Preflight the edited build. From cinema-tools, run:
+python cinema.py rehearse paper-planes --target next-sdk --guests 50 --quality quick --no-fx --record --repeat 2
+
+Verify cold Run, Stop, preload, two complete plays and cleanup. Inspect
+the last play’s MP4, camera movement, guest positions, frame gaps and
+return to the room. Fix issues and retest. Give me the local MP4 and
+review links, build ID, verdict and anything untested. Leave the show
+in the SDK for review. Do not change the live room, commit or publish.
+```
+
+After approval, transfer the reviewed show, registration, panel edits and tests to your development branch before restaging the SDK. For music-enabled shows, restore the files before staging and add `--music` to the rehearsal. Keep the private `<checkout>-lab` workspace outside Git.
+
+[GitHub Releases](https://github.com/dggTrivia/dinkdonk-cinema/releases) · [Change history](CHANGELOG.md)
 
 <div align="center">
 <br>

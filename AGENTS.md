@@ -69,8 +69,10 @@ node standby-server.js    # serves this folder on http://127.0.0.1:18770; STANDB
   `DGG_RELAY=127.0.0.1:<port>`.
 - Cinema needs no build step. Use [Cinema Tools](cinema-tools/README.md) for optional offline QA.
   Synthetic audiences are confined to isolated rehearsal sessions. The real-chat rule applies to normal rooms.
-- **31 Dec 2026 · nuddel release notes.** For substantial changes, update [CHANGELOG.md](CHANGELOG.md)
-  in the same commit with user-visible changes, setup or migration instructions and verification limits.
+- **31 Dec 2026 · nuddel release notes.** Update [CHANGELOG.md](CHANGELOG.md) for substantial changes.
+  For an authorized nuddel release push, publish a GitHub Release on the dggTrivia fork with a fresh tag
+  targeting the verified pushed commit. Include user-visible changes, setup or migration and verification
+  limits. Verify the release URL and tag. Keep private media, local files and credentials out of releases.
 
 ## Hard rules
 
