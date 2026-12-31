@@ -409,7 +409,13 @@ The seating plan reads layout 14 and the world and servers read layout 16. Keep 
 
 ## Nuddel Cinema
 
-This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema). From the dashboard you can open either room in a new tab, preload and run [special events](special-events/README.md), and preview the 4× avatars off air with **Auditorium → Seating → Fill 90%**. **Clear tests** removes only the test guests.
+**Nuddel Cinema** extends [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema) with custom [special events](special-events/README.md), 4× emote avatars and AI-assisted tools for building your own shows.
+
+- 🎛️ **Dashboard** — Open either room in a new tab, preload events or try **Auditorium → Seating → Fill 90%** off air. **Clear tests** removes only test guests.
+- 🎬 **Event development** — Plan with [Cinema Event Director](#from-an-idea-to-a-finished-event), rehearse in the isolated Lab and review the MP4.
+- 🎵 **Music Sync** — Match local tracks to events and check cue timings after updates.
+
+**Private media.** Some existing shows need songs or film clips excluded from GitHub. You can build and rehearse new events without those files.
 
 ### Cinema Tools
 
