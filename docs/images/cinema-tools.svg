@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 308" width="1080" height="308" role="img" aria-labelledby="title desc">
+  <title id="title">Cinema Tools · Paper Planes</title>
+  <desc id="desc">Create a paper plane in the event SDK, rehearse its flight above test guests in the auditorium, then inspect the recording and timeline.</desc>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#251a32"/><stop offset="1" stop-color="#100e1a"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#fbb78d" stop-opacity=".44"/><stop offset="1" stop-color="#fb7788" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="bulbs" width="24" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="6" r="2.4" fill="#ffcc86"/>
+    </pattern>
+    <pattern id="sprockets" width="16" height="10" patternUnits="userSpaceOnUse">
+      <rect x="4" y="2" width="8" height="5" rx="1" fill="#181423"/>
+    </pattern>
+    <g id="plane">
+      <path fill="#fdf4da" d="M0 19 92 0 51 46 35 29Z"/>
+      <path fill="#f3bb79" d="M35 29 92 0 42 34 31 44Z"/>
+      <path fill="#ae6260" d="M31 44 42 34 49 42 42 37Z"/>
+    </g>
+    <g id="guest">
+      <rect x="4" width="18" height="18" rx="7" fill="currentColor"/>
+      <path stroke="#221528" stroke-width="2.8" d="M10 6v4m7-4v4"/>
+      <rect y="13" width="26" height="19" rx="5" fill="#9a284c" stroke="#fb6974" stroke-width="1.5"/>
+      <path d="M3 29v-7q10-5 20 0v7" fill="#591933"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#guest" color="#e0ad75"/><use xlink:href="#guest" x="31" color="#96d8ce"/>
+      <use xlink:href="#guest" x="62" color="#eb838d"/><use xlink:href="#guest" x="93" color="#b99add"/>
+      <use xlink:href="#guest" x="139" color="#ecb569"/><use xlink:href="#guest" x="170" color="#e194b1"/>
+      <use xlink:href="#guest" x="201" color="#76c7be"/><use xlink:href="#guest" x="232" color="#ffe4b5"/>
+    </g>
+    <path id="arrow" d="M-15 0H13M3-10 13 0 3 10" fill="none" stroke="#ffcc86" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <rect width="1080" height="308" rx="20" fill="url(#night)"/>
+  <path fill="url(#bulbs)" d="M22 12h1036v12H22zM22 288h1036v12H22z"/>
+  <g transform="translate(65 51)">
+    <rect x="40" y="8" width="172" height="128" rx="10" fill="#483451" stroke="#87567e" transform="rotate(-9 126 72)"/>
+    <rect x="42" y="9" width="172" height="128" rx="10" fill="#30243f" stroke="#e799a1" stroke-width="2"/>
+    <path stroke="#87567e" d="M42 34h172"/>
+    <circle cx="56" cy="22" r="3" fill="#ff7981"/><circle cx="67" cy="22" r="3" fill="#ffc870"/><circle cx="78" cy="22" r="3" fill="#88d7bc"/>
+    <path d="M3 116q84-1 70-33c-8-18-50 19 20 10" stroke="#d692ae" stroke-width="2" stroke-dasharray="4 5" fill="none"/>
+    <use xlink:href="#plane" transform="translate(88 62) scale(1.15) rotate(-6)"/>
+    <path d="M186 43v16m-8-8h16m-7 57v10m-5-5h10" stroke="#ffce79" stroke-width="3"/>
+  </g>
+  <use xlink:href="#arrow" transform="translate(357 124)"/>
+  <g transform="translate(411 48)">
+    <path fill="url(#beam)" d="M53 4h152l58 129H-5Z"/>
+    <rect x="52" y="4" width="154" height="58" rx="4" fill="#ffcc97" stroke="#9b5470" stroke-width="4"/>
+    <path d="M16 78Q114 42 95 83C81 102 50 74 143 58" fill="none" stroke="#fff1c8" stroke-width="2.5" stroke-dasharray="5 5"/>
+    <use xlink:href="#plane" transform="translate(122 35) rotate(-8) scale(.86)" stroke="#905566" stroke-width="1.4"/>
+    <use xlink:href="#row" y="89"/><use xlink:href="#row" y="114"/>
+  </g>
+  <use xlink:href="#arrow" transform="translate(723 124)"/>
+  <g transform="translate(774 55)">
+    <rect width="246" height="100" rx="5" fill="#ba98be"/>
+    <path fill="url(#sprockets)" d="M0 0h246v10H0zM0 90h246v10H0z"/>
+    <path fill="#483151" d="M5 11h75v78H5zM85 11h76v78H85zM166 11h75v78H166z"/>
+    <use xlink:href="#plane" transform="translate(14 51) scale(.57)"/>
+    <use xlink:href="#plane" transform="translate(95 34) scale(.62)"/>
+    <use xlink:href="#plane" transform="translate(184 19) scale(.55)"/>
+    <path stroke="#84dcce" stroke-width="4" d="M2 121h242"/>
+    <path stroke="#84dcce" stroke-width="4" d="M12 115v12m9-17v22m9-18v14m9-21v28m9-20v12m14-10v8m9-13v18m9-22v26m9-17v8m80-12v16m9-23v30m9-21v12m9-21v30m9-25v20m9-14v8m9-12v16"/>
+    <path d="M122 6v130" stroke="#ff837c" stroke-width="3"/><path fill="#ff837c" d="M112 0h20l-10 14Z"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <g fill="#ffcc86" font-size="25" font-weight="700">
+      <text x="190" y="228">01 · Create</text><text x="540" y="228">02 · Rehearse</text><text x="897" y="228">03 · Review</text>
+    </g>
+    <g fill="#f5e7f3" font-size="19">
+      <text x="190" y="256">Build a show in the SDK</text><text x="540" y="256">Try it with test guests</text><text x="897" y="256">Watch the MP4 and check timing</text>
+    </g>
+  </g>
+</svg>

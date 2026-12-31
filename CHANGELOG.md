@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Cinema Tools illustrated guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.2)
+
+- The fork now opens on `nuddel/integrated`. New clones use this branch automatically. Existing checkouts keep their selected branch.
+- The [illustrated Cinema Tools guide](README.md#cinema-tools) follows a show from the generator to a test audience and MP4 review. Use the new shortcut near the top of the README.
+- Documentation and repository settings only. Cinema, OBS and local media need no changes.
+
 ## 2026-12-31 - [Codex setup and event guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.1)
 
 - Added a [Nuddel Cinema guide](README.md#nuddel-cinema) with the branch clone command, dashboard and tool overview, and copy-paste prompts for Codex setup and a new event rehearsal.

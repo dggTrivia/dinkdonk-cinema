@@ -31,7 +31,7 @@ Then, if you press the button, the street splits open.
 
 </div>
 
-**[Nuddel Cinema](#nuddel-cinema)** · [Set up with Codex](#set-up-the-lab-with-codex) · [Create a show](#make-and-test-an-event-with-codex) · [Release notes](https://github.com/dggTrivia/dinkdonk-cinema/releases)
+**[Nuddel Cinema](#nuddel-cinema)** · **[🎬 Cinema Tools](#cinema-tools)** · [Set up with Codex](#set-up-the-lab-with-codex) · [Create a show](#make-and-test-an-event-with-codex) · [Release notes](https://github.com/dggTrivia/dinkdonk-cinema/releases)
 
 ---
 
@@ -409,9 +409,9 @@ The seating plan reads layout 14 and the world and servers read layout 16. Keep 
 
 ## Nuddel Cinema
 
-This is nuddel’s version of [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema). The rooms and movie-night guide above still apply. These additions live on [`nuddel/integrated`](https://github.com/dggTrivia/dinkdonk-cinema/tree/nuddel/integrated).
+This is nuddel’s version of [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/dinkdonk-cinema). The rooms and movie-night guide above still apply. This fork opens on [`nuddel/integrated`](https://github.com/dggTrivia/dinkdonk-cinema/tree/nuddel/integrated).
 
-### What nuddel added
+### 🍿 What nuddel added for hosts
 
 | For hosts | How to use it |
 | --- | --- |
@@ -422,12 +422,40 @@ This is nuddel’s version of [RBH’s DinkDonk Cinema](https://github.com/reoth
 
 Keep your music folder and its `index.json` outside Git. Tracks are matched by content, so renamed files still work. Private songs, film clips, OBS settings and personal launchers are excluded. Some shows use stand-ins without the originals. A silent preview cannot confirm soundtrack timing.
 
-| For creators | What [Cinema Tools](cinema-tools/README.md) can do |
+### Cinema Tools
+
+<img src="docs/images/cinema-tools.svg" alt="Create a paper plane in the event SDK, rehearse its flight over a test audience, then review the MP4 and timing." width="100%">
+
+Want to see a paper plane fly through a packed auditorium? You can build the effect, seat 50 test guests and watch a recording before it goes anywhere near a movie night. The [Paper Planes prompt](#make-and-test-an-event-with-codex) below walks Codex through that example.
+
+[🧰 Install Cinema Tools](cinema-tools/README.md#first-run) · [🤖 Set up with Codex](#set-up-the-lab-with-codex) · [🎬 Make your first show](#make-and-test-an-event-with-codex)
+
+#### 🛠️ Create a show with the event SDK
+
+Give the [event generator](cinema-tools/README.md#try-a-new-show) a name like `paper-planes`. Preview the files first, then generate a starter scene, placeholder cover, tests and the changes that put the show on the dashboard. You can focus on how the plane banks around a guest and where the camera should be when it lands.
+
+| Choose a workspace | Use it for |
 | --- | --- |
-| Lab (`next`) | Stage an isolated copy of your checkout. Tour rooms, test crowds and lighting, inspect models and compare runs. |
-| Event SDK (`next-sdk`) | Generate a starter show, cover, tests and registration changes in a separate workspace. |
-| Rehearsal recorder | Test Stop and replay, then review the MP4, storyboard, chapters, audio and frame gaps. The browser stays muted. Open the MP4 to hear captured audio. |
-| [Cue checks](cinema-tools/tools/check_cues.py) and [calibration](cinema-tools/tools/calibrate.py) | Check event starts and measure picture and sound timing. Verify OBS output separately. |
+| 🧪 **Lab** · `next` | Check an existing show or room change in a separate copy of your current checkout. |
+| 🧰 **Event SDK** · `next-sdk` | Draft a new show and rehearse it in the same copy. Bring approved edits back to your branch when you’re happy with them. |
+
+#### 🎟️ Rehearse with a test audience
+
+- **🪑 Crowd tests** · Try an empty room, a small group or a packed row. Check who gets picked and whether another guest blocks the shot.
+- **🔦 Room tours** · Inspect models, cameras and lighting. Compare saved views before and after a change.
+- **🔁 Playback tests** · Start the show without preloading, stop it early, then preload and play twice. Check that the guest, camera and lights return to their original state.
+
+#### 🎞️ Review the take
+
+The [rehearsal recorder](cinema-tools/README.md#rehearse-and-review) saves the last full play. Start with the storyboard, then open the MP4 to watch the motion and hear the mix. The test browser stays muted.
+
+| What you want to know | Where to look |
+| --- | --- |
+| 📷 Did the camera catch the landing? | The storyboard and chapter markers help you find the shot. |
+| 🎵 Did the right recording start on cue? | [Music Sync](music-sync/README.md) matches your local files. [Cue checks](cinema-tools/tools/check_cues.py) check playback starts separately. |
+| 📈 Did a frame hang or audio drop out? | The run’s `result.json` flags long frames and missing samples. [Recorder calibration](cinema-tools/tools/calibrate.py) checks picture and sound timing. |
+
+These checks cover the isolated browser. Verify your OBS output separately. Keep recordings and private media on your own PC.
 
 ### Set up the Lab with Codex
 
