@@ -532,11 +532,62 @@ function labMusic(req,res){
  if(!lease||lease.id!==id||!lease.child.connected||!['beat','stop'].includes(cmd))return reply(409);
  lease.child.send(cmd);reply(200)
 }
+// MUSIC-CHECK-BEGIN
+// One local read-only scan, shared between simultaneous panel clicks. No media is played.
+let musicCheck;
+async function checkMusic() {
+  const { createHash } = require('node:crypto');
+  const file = path.join(ROOT, '.private', 'music-status.json');
+  if (await fs.promises.realpath(file) !== file) throw Error('Redirected receipt');
+  const report = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+  if (report.schema !== 1 || !report.events.length || !Object.keys(report.media).length) throw Error('Invalid receipt');
+  const hashes = new Map();
+  for (const name of Object.keys(report.hashes)) {
+    if (!/^[\w./-]+$/.test(name) || name.split('/').some(p => !p || p === '..' || p === '.')) throw Error('Invalid input');
+    const source = path.join(ROOT, name);
+    try {
+      if (await fs.promises.realpath(source) !== source) throw Error('Redirected file');
+      const hash = createHash('sha256');
+      for await (const chunk of fs.createReadStream(source)) hash.update(chunk);
+      hashes.set(name, hash.digest('hex'));
+    } catch (err) { hashes.set(name, err.code === 'ENOENT' ? 'missing' : 'unavailable'); }
+  }
+  const matches = name => hashes.get(name) === report.hashes[name] && /^[a-f0-9]{64}$/.test(report.hashes[name]);
+  const media = Object.keys(report.media);
+  const status = name => {
+    if (hashes.get(name) === 'missing') return 'missing';
+    if (hashes.get(name) === 'unavailable') return 'unavailable';
+    return matches(name) ? report.media[name] : 'changed';
+  };
+  const events = report.events.map(e => {
+    const issues = e.files.filter(n => status(n) !== 'matched').map(n => path.basename(n) + ' · ' + status(n));
+    const stale = issues.length || e.inputs.some(n => !matches(n));
+    return {name:e.name, effects:!!e.effects, issues, rules:!stale && e.logic==='passed', timing:stale ? 'stale' : e.timing, warning:!!e.warning};
+  });
+  const assigned = new Set(report.events.flatMap(e => e.files));
+  const otherIssues = media.filter(n => !assigned.has(n) && status(n) !== 'matched')
+    .map(n => 'Alternate · ' + path.basename(n) + ' · ' + status(n));
+  return {checked:report.checked, events, otherIssues, count:media.length, matched:media.filter(n => status(n) === 'matched').length};
+}
+// MUSIC-CHECK-END
 const OWN_HOSTS = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`]);
 const server = http.createServer(async (req, res) => {
   try {
     if (!OWN_HOSTS.has(String(req.headers.host || '').toLowerCase())) { send(res, 421, 'text/plain', 'Unknown host name'); return; }
     const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+// MUSIC-CHECK-BEGIN
+    if (url.pathname === '/ctl/music-status') {
+      if (req.method !== 'GET' || fromOtherSite(req) || req.headers['x-music-check'] !== '1') {
+        return send(res, 403, 'text/plain', 'Local check only');
+      }
+      try {
+        musicCheck ||= checkMusic().finally(() => { musicCheck = null; });
+        return send(res, 200, TYPES['.json'], JSON.stringify(await musicCheck));
+      } catch {
+        return send(res, 503, 'text/plain', 'Run Music Sync first');
+      }
+    }
+// MUSIC-CHECK-END
     if (url.pathname === '/lab-music') return labMusic(req,res);
     if (url.pathname.startsWith('/ctl/') && await controlRoute(req, res, url.pathname)) return;
     // the DinkDonk poll being built: sent by the poll builder's userscript (userscripts/dinkdonk-poll-draft.user.js).

@@ -2085,7 +2085,7 @@
   }
   // Screen left is the higher u coordinate when filming from the stage.
   function kissSeats(){
-    const cast=new Map(availableAudience().filter(w=>!w.labExtra).map(w=>[w.seat,w]));
+    const cast=new Map(availableAudience().filter(w=>!w.labExtra||w.testSeat).map(w=>[w.seat,w]));
     const ordered=seats.slice().sort((a,b)=>a.v-b.v||b.u-a.u);
     let row,num=0;
     return ordered.flatMap((s,i)=>{
@@ -5078,9 +5078,46 @@
       }
       case 'labKiss':startKiss(c);break;
       case 'labRetryDig': window.worldHall.agents?.retryDig();break;
+      case 'labTestFill': {
+        if(!agentReady()||window.worldHall.agents?.status().active)break;
+        const reserved=new Set(arrivals.map(a=>a.seat));
+        for(const w of walkers.values()){
+          for(const s of [w.pendingSeat,w.fallbackSeat])if(s)reserved.add(seatId(s));
+        }
+        const open=seats.filter(s=>!s.taken&&!reserved.has(seatId(s)));
+        const need=Math.round(seats.length*.9)-seats.filter(s=>s.taken).length;
+        if(need<=0)break;
+        const shuffle=a=>{
+          for(let i=a.length-1;i>0;i--){
+            const j=Math.floor(Math.random()*(i+1));
+            [a[i],a[j]]=[a[j],a[i]];
+          }
+          return a;
+        };
+        const front=open.filter(s=>s.row===rows[0]);
+        const rest=shuffle(open.filter(s=>s.row!==rows[0]));
+        const yee=shuffle(['YEE','YeeSmug','YEEHAW','YeeLaugh','YeeMODS','nathanYee','TeddYEE','ComfYEE'].filter(n=>YEE_EMOTES.has(n)));
+        const regular=shuffle('WEOW PEPE DANKMEMES LUL OMEGALUL FeelsStrongMan DuckerZ PepoG Pog monkaS HMMSTINY FeelsGoodMan PepeHands catJAM PepeLaugh pepeSmug ComfyCat nathanPEPE DERPSTINY DISGUSTINY FeelsBadMan GODSTINY CUTESTINY ALO AYAYA ASLAN BEARSLEEP BoomerSippy CINEMA Clueless COGGERS ComfyFerret DinkDonk FeelsBirthdayMan FerretLOL Fishge FourHead FrankerZ GRUG HACKERMAN JARVIS KEK Kappa Looking NODDERS PARDNER PepoPunch PepoTurkey POGGERS RATTED SHRUGSTINY Smadge SoDoge Stare TeddyPepe WAOW YIKESTINY ZOOMER ComfyDog fishEZ widepeepoHappy'.split(' '));
+        front.concat(rest).slice(0,need).forEach((seat,i)=>{
+          const j=seats.indexOf(seat);
+          let nick='Rehearsal'+(j+1);
+          while(walkers.has(nick.toLowerCase()))nick+='x';
+          const emote=i<front.length?yee[i%yee.length]:regular[(i-front.length)%regular.length];
+          if(seatNow({nick,seed:135+j*41,color:'#fff',tokens:[],emote,seat:seatId(seat)})){
+            const w=walkers.get(nick.toLowerCase());
+            w.labExtra=w.testSeat=true;
+          }
+        });
+        break;
+      }
+      case 'labCrowdClear': {
+        if(window.worldHall.agents?.status().active)break;
+        for(const w of [...walkers.values()])if(w.testSeat)removeWalker(w);
+        break;
+      }
       case 'labTestClear': {
         if(window.worldHall.agents?.status().active)break;
-        for(const w of [...walkers.values()])if(w.labExtra)removeWalker(w);else w.movieCritic?.();
+        for(const w of [...walkers.values()])if(w.criticBot)removeWalker(w);else w.movieCritic?.();
         break;
       }
       case 'labDig': {
@@ -5538,7 +5575,7 @@
           nopePlayers:nopePlayers().map(w=>rankedSeat(w,eventEmote(w),!!window.NopeFit.grade(eventEmote(w)))),
           canPlayHeist:agentReady('heist'),
           heistPlayers:seatedFeatureGuests().map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName]),
-          dunePlayers:dunePlayers().map(w=>[w.nick,w.jan?'Janitor':w.seat.row.name,w.kernelFace||w.emName,!!w.jan]),westernPlayers:availableAudience(true).filter(w=>w.seat.taken&&w.seen!==false&&westernTeam(w.emName)).map(w=>[w.nick,w.seat.row.name,w.emName,westernTeam(w.emName),!!w.dozing]),players:availableAudience().filter(w=>w.seat.taken&&w.seen!==false).map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName,westernTeam(w.emName)]),canPlay:agentReady(),kissSeats:kissSeats(),testCount:[...walkers.values()].filter(w=>w.labExtra||w.movieCritic).length,capacity:seats.length,occupied:seats.filter(s=>s.taken).length,miners:availableAudience().map(w=>w.nick),phase:show.phase},
+          dunePlayers:dunePlayers().map(w=>[w.nick,w.jan?'Janitor':w.seat.row.name,w.kernelFace||w.emName,!!w.jan]),westernPlayers:availableAudience(true).filter(w=>w.seat.taken&&w.seen!==false&&westernTeam(w.emName)).map(w=>[w.nick,w.seat.row.name,w.emName,westernTeam(w.emName),!!w.dozing]),players:availableAudience().filter(w=>w.seat.taken&&w.seen!==false).map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName,westernTeam(w.emName)]),canPlay:agentReady(),kissSeats:kissSeats(),fillCount:[...walkers.values()].filter(w=>w.testSeat).length,criticCount:[...walkers.values()].filter(w=>w.criticBot||w.movieCritic).length,testCount:[...walkers.values()].filter(w=>w.labExtra||w.movieCritic).length,capacity:seats.length,occupied:seats.filter(s=>s.taken).length,miners:availableAudience().map(w=>w.nick),phase:show.phase},
         reaction: reactionStatus(),
         shots: window.DD_SHOTS?.state?.() || null,   // Brief 102: the panel enables T1 / T2 / T3 from this
         jannies: L ? { area: janArea(), setting: JAN_AREA, duty: dutyActive(), count: [...jannies.values()].filter((j) => !j.leaving).length } : null,

@@ -4,7 +4,6 @@ export function silence(){
  const old=playback,session=lease;
  playback=lease=null;
  if(old){
-  clearTimeout(old.startTimer);
   old.theme?.pause();
   old.bus?.disconnect();
   old.ctx.close().catch(()=>{});
@@ -44,19 +43,14 @@ export function score(flash,theme){
  if(theme){
   const gain=ctx.createGain();
   ctx.createMediaElementSource(theme).connect(gain).connect(out);
-  mixer('start').then(started=>{if(started&&playback===run)playTheme()}).catch(report);
-  function playTheme(){
-   const now=ctx.currentTime;
-   const elapsed=now-zero-69;
-   if(elapsed<0){
-    run.startTimer=setTimeout(()=>{if(playback===run)playTheme()},-1000*elapsed);
-    return
-   }
-   if(elapsed>0)theme.currentTime=Math.min(elapsed,theme.duration);
-   gain.gain.setValueAtTime(0,now);
-   gain.gain.linearRampToValueAtTime(.163,now+.32);
-   theme.play().catch(report);
-  }
+  // Start the local cue with the show. OBS background ducking is optional.
+  gain.gain.setValueAtTime(0,zero);
+  gain.gain.linearRampToValueAtTime(.163,zero+.32);
+  const end=zero+Math.min(37.2,theme.duration||37.2);
+  gain.gain.setValueAtTime(.163,end-2);
+  gain.gain.linearRampToValueAtTime(0,end);
+  theme.play().catch(report);
+  mixer('start').catch(report);
  }
  out.gain.setValueAtTime(1.9,zero+104);out.gain.linearRampToValueAtTime(0,zero+106);
  if(!flash)return;

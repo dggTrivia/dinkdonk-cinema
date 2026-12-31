@@ -446,7 +446,20 @@
 .sp-status{flex-basis:100%}
 #agent-run {flex:1}
 }
-</style><link rel="stylesheet" href="shared/special-desk.css"></head>
+</style><link rel="stylesheet" href="shared/special-desk.css"><!-- music-check --><style>
+#music-health {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px;color:#c1c7da;font-size:13px}
+#music-check {border:1px solid #60537e;background:#302841;color:#e8dfff;border-radius:8px;padding:7px 12px;font-weight:650}
+#music-check:hover {background:#403557}
+#music-summary {flex:1 1 170px;line-height:1.45}
+#music-details {width:100%;padding:8px 12px;border:1px solid #363a4c;border-radius:9px;background:#10121a}
+#music-details summary {cursor:pointer;color:#d4c4ff}
+#music-details p {line-height:1.5;margin:8px 0 3px}
+#music-rows {margin-top:8px;max-height:295px;overflow:auto}
+#music-rows div {display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid #2b2f3d;overflow-wrap:anywhere}
+#music-rows .ok {color:#8ce8d2}
+#music-rows .warn {color:#ffd096}
+#music-rows small {grid-column:1/-1;color:#ffd096;font-size:12px}
+</style><!-- /music-check --></head>
 <body data-scene="lobby">
 <header class="top">
   <div class="top-in">
@@ -460,6 +473,11 @@
       <button data-fps="30" title="Both rooms draw at a steady 30 fps (the default)">30</button><button data-fps="60" title="Both rooms draw at up to 60 fps">60</button><button data-fps="0" title="Both rooms draw as fast as the PC can (OBS's own source fps still applies)">Uncapped</button></div></div>
     <!-- used a lot (owner, 28 Nov 2026): top right. Everyone leaves; chat fills the rooms again. Each one asks first. -->
     <div class="scene" id="lab-crowd" hidden>
+      <div class="seg" role="group" aria-label="Test audience">
+        <button type="button" id="test-fill" disabled title="In Auditorium / Seating, fill to 90% with test avatars. Yee only in front.">Fill 90%</button>
+        <button type="button" id="test-clear" hidden title="Remove only the test audience">Clear tests</button>
+      </div>
+      <span id="test-note" role="status"></span>
       <button id="sp-jump" type="button" aria-controls="agents-panel" title="Go to the special events of the auditorium">Special events ↓</button>
     </div>
     <div class="scene top-empty" role="group" aria-label="Empty the rooms"><span class="scene-l">Empty</span><div class="seg">
@@ -677,7 +695,18 @@
 
       <section class="card aud-only" id="agents-panel" aria-labelledby="sp-heading" data-state="waiting" hidden>
         <div class="card-h"><h2 id="sp-heading">Special events</h2><span class="sp-mode" id="lab-seats"></span><button type="button" id="lab-clear" hidden title="The Ratatouille show leaves its MovieCritic in a seat; this sends him away">Release MovieCritic</button></div>
-        <div id="sp-load" hidden><span id="sp-load-state" role="status"></span><button id="sp-prep" type="button">Preload</button></div>
+        <!-- music-check -->
+        <div id="music-health">
+          <button type="button" id="music-check" aria-controls="music-details">Check music</button>
+          <span id="music-summary" role="status">Check local files and saved timing tests.</span>
+          <details hidden id="music-details">
+            <summary>Show details</summary>
+            <div id="music-rows"></div>
+            <p>Starts use Lab playback. Cue rules check selected offsets and fades. Full mixes need listening.</p>
+            <p>Open MovieStream → Music Sync.bat to restore missing tracks or test timing in the Lab.</p>
+          </details>
+        </div>
+        <!-- /music-check --><div id="sp-load" hidden><span id="sp-load-state" role="status"></span><button id="sp-prep" type="button">Preload</button></div>
         <div id="sp-feedback"  role="status"></div><div id="sp-current" hidden><div id="sp-playing-art" aria-hidden="true"></div><div><strong id="sp-title"></strong><div id="sp-phase"></div></div><span id="sp-time"></span><button id="sp-end">■ Stop event</button></div>
         <progress id="sp-progress" hidden aria-label="Playback"></progress>
         <div id="sp-edit">
@@ -707,7 +736,7 @@
         <div class="sp-options">
           <label><input type="checkbox" id="agent-soft"> Gentle flash</label>
           <label><input type="checkbox" id="agent-sound" checked> Effects</label>
-          <label><input type="checkbox" id="agent-music" checked> MIB music</label>
+          <label><input type="checkbox" id="agent-music" checked> MIB music · opening 37 s</label>
         </div>
         <div class="sp-hint"><span id="sp-flash">One bright flash</span> · Camera locked during playback</div>
         <div class="sp-hint" id="sp-mix" hidden>Mutes the configured OBS background audio during playback.</div>
@@ -845,7 +874,7 @@
           <div class="sp-hint">Left and right are from the camera’s view.</div>
           <div class="sp-options">
            <label><input id="kiss-fx" type="checkbox" checked> Kiss &amp; cheers</label>
-           <label><input id="kiss-music" type="checkbox"> Romantic music</label>
+           <label><input id="kiss-music" type="checkbox" checked> Romantic music</label>
           </div>
           <div class="sp-footer"><div class="sp-status"><span id="kiss-note" role="status"></span></div>
            <button id="kiss-run" disabled>▶ Run event</button><button id="kiss-stop" disabled>■ &nbsp;Stop</button></div>
@@ -1114,12 +1143,13 @@
     quakeState ? 'Repair the cataclysm before running a show' : '';
   async function labCommand(cmd,extra={}) {
     if(!local3D||labPending||locked()||labOffline||!worldHall?.id)return;
-    const clear=cmd==='labTestClear',feedback=$('sp-feedback');
+    const fill=cmd==='labTestFill',clear=cmd==='labTestClear'||cmd==='labCrowdClear',crowd=fill||cmd==='labCrowdClear',feedback=$(crowd?'test-note':'sp-feedback');
+    const before=worldHall.agents?.fillCount||0;
     if(!clear&&quakeBlock()){feedback.textContent=quakeBlock();return;}
     const id=worldHall.id,request=crypto.randomUUID();
     labPending=true;
-    const run=pendingRun=clear?null:{id,request,show:extra.show||({labDig:'dig',labKiss:'kiss'})[cmd]||'agent'};
-    feedback.textContent=clear?'Sending MovieCritic away…':'Starting event…';
+    const run=pendingRun=clear||fill?null:{id,request,show:extra.show||({labDig:'dig',labKiss:'kiss'})[cmd]||'agent'};
+    feedback.textContent=crowd?(fill?'Filling…':'Clearing…'):clear?'Sending MovieCritic away…':'Starting event…';
     updateOnStream();
     try {
       resetPrepare();
@@ -1139,14 +1169,16 @@
           feedback.textContent=a.preload.message;
           return;
         }
-        if(clear ? a?.testCount===0 : a?.active&&a.preload?.request===request){
+        if(crowd ? (fill?a?.fillCount>before:a?.fillCount===0) : clear ? !a?.criticCount : a?.active&&a.preload?.request===request){
           feedback.textContent='';
           return;
         }
       }
-      feedback.textContent=clear?'Not confirmed. Try again.':'Start not confirmed. Check the auditorium and try again.';
+      feedback.textContent=crowd?'Check available seats':clear?'Not confirmed. Try again.':'Start not confirmed. Check the auditorium and try again.';
     } finally {pendingRun=null;labPending=false;updateOnStream()}
   }
+  $('test-fill').onclick=()=>labCommand('labTestFill');
+  $('test-clear').onclick=()=>labCommand('labCrowdClear');
   $('lab-clear').onclick=()=>labCommand('labTestClear');
   const localPanelOrigin = !window.DD_WEB && !new URLSearchParams(location.search).has('k') &&
     ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -2038,8 +2070,17 @@
     updateFeature(agents,msg);updateKiss(agents,msg);
     $('agent-note').textContent=msg;
     $('lab-seats').textContent=agents?.capacity?agents.occupied+' / '+agents.capacity+' seats':'';
-    $('lab-clear').hidden=!agents?.testCount;
-    $('lab-clear').disabled=labPending||!agents?.testCount||agents.active;
+    const busy=labOffline||labPending||locked()||!!blockedByQuake;
+    const full=agents?.occupied>=Math.round(agents?.capacity*.9);
+    const reason=busy?'Wait for the current operation':world?.room!=='aud'?'Show Auditorium first':
+      !agents?.canPlay?'Choose Seating and wait for camera moves to finish':full?'Already at 90% or higher':'';
+    $('test-fill').disabled=!!reason;
+    $('test-fill').title=reason||'Fill to 90% with test avatars. Yee only in front.';
+    $('test-clear').hidden=!agents?.fillCount;
+    $('test-clear').disabled=busy;
+    $('test-clear').textContent='Clear tests ('+(agents?.fillCount||0)+')';
+    $('lab-clear').hidden=!agents?.criticCount;
+    $('lab-clear').disabled=busy||!agents?.criticCount;
     $('agent-run').disabled=!!blockedByQuake||labPending||!agents?.ready||!agents.canPlay||agents.active||world?.room!=='aud';
     const digging=!!agents?.mining, names=agents?.miners||[], picker=$('dig-guest');
     if(!agents?.active&&picker.dataset.names!==JSON.stringify(names)){
@@ -3235,5 +3276,65 @@
   <p class="plan-legend"><span class="plan-assigned">Assigned</span><span class="plan-free">Unassigned</span><span id="plan-held-key" hidden>Held for re-entry</span></p>
   <p id="plan-count"></p><p id="plan-status" role="status"></p>
 </dialog>
-</body>
+<!-- music-check --><script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const button = byId('music-check'), summary = byId('music-summary');
+  const details = byId('music-details'), rows = byId('music-rows');
+  const labels = {verified:'Verified',partial:'Partial',failed:'Failed',stale:'Recheck',untested:'Untested','effects-only':'Effects only',opening:'Start checked'};
+  function cell(row, text, cls = '', tag = 'span') {
+    const item = document.createElement(tag);
+    item.textContent = text;
+    item.className = cls;
+    row.append(item);
+  }
+  button.onclick = async () => {
+    if (byId('agents-panel').hidden || button.disabled) return;
+    button.disabled = true;
+    details.hidden = true;
+    rows.replaceChildren();
+    summary.textContent = 'Checking files and saved tests…';
+    try {
+      const res = await fetch('/ctl/music-status', {cache:'no-store',headers:{'X-Music-Check':'1'},signal:AbortSignal.timeout(30000)});
+      if (!res.ok) throw Error(String(res.status));
+      const data = await res.json();
+      const events = data.events, total = events.filter(e => !e.effects).length;
+      const verified = events.filter(e => !e.effects && e.timing === 'verified').length;
+      const issues = events.filter(e => e.issues.length).length;
+      const rules = events.filter(e => !e.effects && e.rules).length;
+      const failed = events.filter(e => e.timing === 'failed').length;
+      const partial = events.filter(e => e.timing==='partial').length;
+      const starts = events.filter(e => e.timing==='opening').length;
+      summary.textContent = data.matched + '/' + data.count + ' files matched · ' + (verified + starts) + '/' + total + ' starts checked'
+        + ' · ' + rules + '/' + total + ' cue rules passed'
+        + (partial ? ' · ' + partial + ' partial' : '') + (issues ? ' · file issues in ' + issues : '')
+        + (failed ? ' · ' + failed + ' failed' : '');
+      const head = document.createElement('div');
+      for (const title of ['Event','Files','Timing']) cell(head,title,'','strong');
+      rows.append(head);
+      for (const item of events) {
+        const row = document.createElement('div');
+        cell(row,item.name);
+        cell(row,item.issues.length ? 'Check files' : item.effects ? 'Built in' : 'Matched',item.issues.length ? 'warn' : 'ok');
+        const checked = item.timing==='opening' || item.timing==='verified';
+        cell(row,checked && item.rules ? 'Start + rules' : labels[item.timing] || 'Untested',
+          checked ? 'ok' : item.timing==='effects-only' ? '' : 'warn');
+        for (const issue of item.issues) cell(row,issue,'','small');
+        if (item.warning) cell(row,'Recording warning · see local report','','small');
+        rows.append(row);
+      }
+      for (const message of data.otherIssues) {
+        const row = document.createElement('div');
+        cell(row,message,'','small');
+        rows.append(row);
+      }
+      details.querySelector('summary').textContent = 'All events · last sync report ' + new Date(data.checked).toLocaleString();
+      details.open = !!data.otherIssues.length || !!issues || events.some(e => e.timing==='failed' || e.timing==='stale');
+      details.hidden = false;
+    } catch (err) {
+      summary.textContent = ['404','405'].includes(err.message) ? 'Relaunch the Cinema server to load Music Sync.' : 'Check unavailable. Run Music Sync.bat in MovieStream, then retry.';
+    } finally { button.disabled = false; }
+  };
+})();
+</script><!-- /music-check --></body>
 </html>
