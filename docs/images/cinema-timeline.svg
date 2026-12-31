@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
+  <title id="title">Kiss Cam rehearsal · reading a recording report</title>
+  <desc id="desc">A 25.35 second recording passed audio and room reset checks. Four frame gaps over 100 milliseconds occurred at 23.05, 23.23, 24.50 and 24.76 seconds, around the return to the auditorium.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#251a32"/><stop offset="1" stop-color="#100e1a"/>
+    </linearGradient>
+    <pattern id="ticks" width="34.71" height="14" patternUnits="userSpaceOnUse" x="40">
+      <path stroke="#a28ba8" stroke-width="2" d="M1 0v7"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="330" rx="18" fill="url(#bg)"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <path fill="#ff8d9c" d="M55 57 39 41C26 27 46 15 55 29 64 15 84 27 71 41Z"/>
+    <text x="91" y="49" font-size="26" font-weight="700" fill="#ffebd6">Kiss Cam</text>
+    <text x="922" y="48" text-anchor="end" font-size="20" fill="#d7c8dd">12 guests  ·  Seed 42  ·  25.35 s</text>
+    <g font-size="19" font-weight="600" fill="#ffce8a">
+      <text x="40" y="100">Opening</text>
+      <text x="422" y="100" text-anchor="middle">Spotlight pair</text>
+      <text x="601" y="100" text-anchor="middle">Kiss</text>
+      <text x="918" y="100" text-anchor="end">Room restored</text>
+    </g>
+    <path stroke="#68516f" stroke-width="10" stroke-linecap="round" d="M40 124H920"/>
+    <path stroke="#ffbd7a" stroke-width="10" stroke-linecap="round" d="M40 124H842"/>
+    <path fill="url(#ticks)" d="M40 140H920V153H40Z"/>
+    <g fill="#fff2d6" stroke="#311d37" stroke-width="3">
+      <circle cx="65" cy="124" r="9"/><circle cx="422" cy="124" r="9"/><circle cx="601" cy="124" r="9"/><circle cx="843" cy="124" r="9"/>
+    </g>
+    <g fill="#f9eefa" font-size="18" text-anchor="middle">
+      <text x="65" y="175">0.71 s</text><text x="422" y="175">11.01 s</text>
+      <text x="601" y="175">16.16 s</text><text x="843" y="175">23.12 s</text>
+    </g>
+    <path d="M840 137v-26m7 26v-26m43 26v-26m10 26v-26" stroke="#ff6c82" stroke-width="4"/>
+    <path stroke="#51405b" d="M38 198H922"/>
+    <g fill="none" stroke="#85e3c4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m43 231 7 7 14-16m-21 55 7 7 14-16"/>
+    </g>
+    <g fill="#a3eed5" font-size="21" font-weight="600">
+      <text x="82" y="238">Audio passed</text>
+      <text x="82" y="284">Room reset passed</text>
+    </g>
+    <rect x="365" y="214" width="558" height="94" rx="12" fill="#422037"/>
+    <path fill="#ff849a" d="M405 231 387 263H423Z"/>
+    <path stroke="#422037" stroke-width="4" d="M405 242v10m0 3v4"/>
+    <text x="440" y="250" font-size="23" font-weight="700" fill="#ffadbb">4 frame gaps over 100 ms</text>
+    <text x="440" y="285" font-size="20" fill="#f7e5ed">Review 23–25 s   ·   Longest gap 271 ms</text>
+  </g>
+</svg>

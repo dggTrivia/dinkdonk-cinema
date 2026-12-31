@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="238" viewBox="0 0 960 238" role="img" aria-labelledby="t d">
+  <title id="t">Comparing two camera positions with the same guests</title>
+  <desc id="d">An illustrative viewfinder crops the guest on the right. Pulling back and centering the camera keeps both guests in frame.</desc>
+  <defs>
+    <linearGradient id="room" x2="0" y2="1">
+      <stop stop-color="#371b36"/><stop offset="1" stop-color="#100e1a"/>
+    </linearGradient>
+    <pattern id="seats" width="62" height="44" patternUnits="userSpaceOnUse">
+      <rect x="3" y="2" width="56" height="48" rx="11" fill="#51172c" stroke="#a83250" stroke-width="2"/>
+      <path d="M7 41V22Q30 12 55 22V41" fill="#321427"/>
+    </pattern>
+    <g id="audience">
+      <rect x="-320" y="-110" width="640" height="240" fill="url(#seats)"/>
+      <g stroke="#271827" stroke-width="4">
+        <path d="M-118-17Q-139-63-97-42Q-61-58-46-43Q-7-67-25-18V25H-118Z" fill="#ffc970"/>
+        <path d="M33 24V-14Q33-56 77-56T122-14V24Z" fill="#82dbc8"/>
+        <path d="M58-39Q77-62 97-39" fill="none"/>
+      </g>
+      <g stroke="#281a2a" stroke-width="7" stroke-linecap="round">
+        <path d="M-87-15v6m33-6v6M59-16v6m32-6v6"/>
+      </g>
+      <path d="M-79-3q8 13 17 0M66-1q9 12 18 0" fill="none" stroke="#291a2d" stroke-linecap="round" stroke-width="4"/>
+      <g fill="#9b234b" stroke="#f26376" stroke-width="3">
+        <rect x="-144" y="19" width="141" height="83" rx="17"/>
+        <rect x="8" y="19" width="141" height="83" rx="17"/>
+      </g>
+    </g>
+    <clipPath id="view"><rect x="-193" y="-74" width="386" height="148" rx="11"/></clipPath>
+    <path id="corners" d="M-177-39V-59h22M155-59h22v20M177 39v20h-22M-155 59h-22V39" fill="none" stroke-width="4" stroke-linecap="round"/>
+  </defs>
+  <rect width="960" height="238" fill="url(#room)" rx="18"/>
+  <g transform="translate(236 97)">
+    <g clip-path="url(#view)"><use xlink:href="#audience" transform="translate(87 5) scale(1.27)"/></g>
+    <use xlink:href="#corners" stroke="#ff9489"/>
+  </g>
+  <path d="M459 96h41m-15-15 15 15-15 15" fill="none" stroke="#ffca80" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(724 97)">
+    <g clip-path="url(#view)"><use xlink:href="#audience" transform="translate(-3 6)"/></g>
+    <use xlink:href="#corners" stroke="#98efcc"/>
+  </g>
+  <g text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="23" font-weight="600">
+    <text x="236" y="211" fill="#ffada3">Too close · one guest cropped</text>
+    <text x="724" y="211" fill="#98efcc">Wider shot · both guests visible</text>
+  </g>
+</svg>

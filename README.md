@@ -423,9 +423,13 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 | 🎥 **Check a camera fix** | The [Lab and recorder](cinema-tools/README.md#rehearse-and-review) stage a copy, seat test guests and save an MP4. | Repeat *Kiss Cam* with the same seed and crowd size to compare the final pair’s framing before and after your edit. |
 | 🎵 **Check music after an update** | Run [Music Sync](music-sync/README.md) with your indexed folder, then open **Special events → Check music**. | Find missing or mismatched tracks before replaying a show. Use a Lab playback check to confirm when the *Men in Black* cue actually starts. |
 
-#### Try a camera check in Codex
+#### 🎥 Same guests, different framing
 
-After [setting up the Lab](#set-up-the-lab-with-codex), paste this into Codex. You can try it without a music library.
+<img src="docs/images/cinema-framing.svg" alt="Illustration of a close shot cutting off the second guest and a wider shot showing both faces." width="100%">
+
+Keep the guest count and seed the same when you change the camera. Compare the **final spotlight pair** in both recordings. The opening pairs can vary.
+
+After [setting up the Lab](#set-up-the-lab-with-codex), try this in Codex without a music library.
 
 ```text
 In the isolated Cinema Lab, rehearse Kiss Cam with 24 test guests and
@@ -435,7 +439,15 @@ Are both guests in frame? Does the camera return to its starting view?
 Leave the live room and OBS alone.
 ```
 
-**Where’s the result?** Open the run folder under `<checkout>-lab/evidence` beside your project. Watch `playback.mp4` for motion, skim `index.html` for key shots, or check `result.json` for frame gaps and audio warnings.
+#### ⏱️ Find the moment worth replaying
+
+<img src="docs/images/cinema-timeline.svg" alt="Kiss Cam rehearsal timeline. Audio and room reset passed. Four frame gaps over 100 milliseconds occurred near the return to the room, the longest lasting 271 milliseconds." width="100%">
+
+This chart uses a separate **12-guest rehearsal with sound**. The pink marks show four long frames near the end. Jump to **23 seconds** to inspect the return to the auditorium. These timings describe the recorded demo. OBS needs its own check.
+
+Open the run folder under `<checkout>-lab/evidence` and choose what to inspect.
+
+🎞️ **`index.html`** for chapter jumps · ▶️ **`playback.mp4`** for motion and sound · 📊 **`result.json`** for exact timings
 
 [Manual setup and commands](cinema-tools/README.md) · [Build a new event with Codex](#make-and-test-an-event-with-codex)
 

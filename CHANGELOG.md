@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Visual rehearsal guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.5)
+
+- Added a [camera framing comparison](README.md#cinema-tools) and a timeline drawn from a saved Kiss Cam rehearsal. The guide shows where to look when playback stalls.
+- Documentation only. The timings apply to that recording. No Cinema or OBS changes are required.
+
 ## 2026-12-31 - [Cinema Tools quick guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.4)
 
 - Replaced the screenshot gallery with three practical examples for creating a show, comparing camera shots and checking music.
