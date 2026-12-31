@@ -31,7 +31,7 @@ Then, if you press the button, the street splits open.
 
 </div>
 
-**[Nuddel Cinema](#nuddel-cinema)** · **[🎬 Cinema Tools](#cinema-tools)** · [Set up with Codex](#set-up-the-lab-with-codex) · [Create a show](#make-and-test-an-event-with-codex) · [Release notes](https://github.com/dggTrivia/dinkdonk-cinema/releases)
+**[Nuddel Cinema](#nuddel-cinema)** · [📸 All 16 shows](#special-events-gallery) · **[🎬 Cinema Tools](#cinema-tools)** · [Set up with Codex](#set-up-the-lab-with-codex) · [Create a show](#make-and-test-an-event-with-codex) · [Release notes](https://github.com/dggTrivia/dinkdonk-cinema/releases)
 
 ---
 
@@ -415,20 +415,169 @@ This is nuddel’s version of [RBH’s DinkDonk Cinema](https://github.com/reoth
 
 | For hosts | How to use it |
 | --- | --- |
-| [16 special events](special-events/README.md) | Try Kiss Cam, Golden Heist, Whiplash or Two Knocks. Choose eligible guests where supported, preload a show, run it or stop it early. |
+| [16 special events](#special-events-gallery) | Try Kiss Cam, Golden Heist, Whiplash or Two Knocks. Choose eligible guests where supported, preload a show, run it or stop it early. |
 | Dashboard shortcuts | Open the Lobby and Auditorium in separate tabs while keeping the controls visible. |
 | [4× avatars](avatar-4x/manifest.json) and test audience | Off air, choose **Auditorium → Seating → Fill 90%** to see a crowd with YEE in front. **Clear tests** removes only the test guests. |
 | [Music Sync](music-sync/README.md) | Run **Music Sync.bat** with your indexed music folder, then open **Special events → Check music**. File matches and cue rules are checked separately from measured playback starts. |
 
 Keep your music folder and its `index.json` outside Git. Tracks are matched by content, so renamed files still work. Private songs, film clips, OBS settings and personal launchers are excluded. Some shows use stand-ins without the originals. A silent preview cannot confirm soundtrack timing.
 
+### Special events gallery
+
+These are **16 screenshots from local rehearsals**, one per show. Select a still to see it full size, or follow a title to the [event source](special-events/README.md). The test guests stand in for chatters. Some scenes use private media on the host’s PC, so a fresh clone can look or sound different.
+
+[🍿 Front row](#-from-the-front-row) · [🎭 On stage](#-guests-take-the-stage) · [🔑 Beyond the auditorium](#-beyond-the-auditorium) · [🌘 After dark](#-after-dark) · [🛠️ Cinema Tools](#cinema-tools)
+
+#### 🍿 From the front row
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/kiss.jpg"><img src="docs/images/events/kiss.jpg" width="100%" alt="Two seated emotes framed by a glowing pink heart"></a><br>
+      <strong><a href="special-events/kiss/">Kiss Cam</a></strong><br>
+      Two neighbors get the spotlight. Will they kiss or pass?
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/ufo.jpg"><img src="docs/images/events/ufo.jpg" width="100%" alt="A green tractor beam reaches down into the auditorium"></a><br>
+      <strong><a href="special-events/ufo/">Alien Abduction · Glorp</a></strong><br>
+      A UFO lifts a guest out of their seat and sends them back as Glorp.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/dig.jpg"><img src="docs/images/events/dig.jpg" width="100%" alt="A first-person view down a blocky shaft with a pickaxe"></a><br>
+      <strong><a href="special-events/dig/">Minecraft · Never Dig Straight Down</a></strong><br>
+      A miner hits lava. The janitor has to hide the evidence.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/kernel.jpg"><img src="docs/images/events/kernel.jpg" width="100%" alt="A green guest in a Santa hat peers over the red seats"></a><br>
+      <strong><a href="special-events/kernel/">Ratatouille · The First Kernel</a></strong><br>
+      One bite of popcorn sends MovieCritic back to a classic DGG clip.
+    </td>
+  </tr>
+</table>
+
+#### 🎭 Guests take the stage
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/western.jpg"><img src="docs/images/events/western.jpg" width="100%" alt="PEPE and YEE in cowboy hats facing off in the desert"></a><br>
+      <strong><a href="special-events/western/">Western Showdown · PEPE vs YEE</a></strong><br>
+      PEPE and YEE face off at sunset. Who draws first?
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/whiplash.jpg"><img src="docs/images/events/whiplash.jpg" width="100%" alt="A guest behind a drum kit under warm stage lights"></a><br>
+      <strong><a href="special-events/whiplash/">Whiplash</a></strong><br>
+      A guest slips through the side door and takes the drum stool.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/dune-training.jpg"><img src="docs/images/events/dune-training.jpg" width="100%" alt="Two emotes practicing with blades in a sunlit training room"></a><br>
+      <strong><a href="special-events/dune-training/">Dune · The Slow Blade</a></strong><br>
+      A trainee learns why the slow blade gets through the shield.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/sorting.jpg"><img src="docs/images/events/sorting.jpg" width="100%" alt="The Sorting Hat floating above a stool before the professors"></a><br>
+      <strong><a href="special-events/sorting/">Harry Potter · The Sorting Hat</a></strong><br>
+      The hat sorts up to three audience members into Hogwarts houses.
+    </td>
+  </tr>
+</table>
+
+#### 🔑 Beyond the auditorium
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/heist.jpg"><img src="docs/images/events/heist.jpg" width="100%" alt="Two guests in a blue-lit ventilation shaft"></a><br>
+      <strong><a href="special-events/heist/">The Golden Heist</a></strong><br>
+      Two guests crawl through the vents to steal the Golden Glorp.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/agent.jpg"><img src="docs/images/events/agent.jpg" width="100%" alt="Two suited agents flank a cat in a shaft of light"></a><br>
+      <strong><a href="special-events/agent/">Men in Black · Double Exposure</a></strong><br>
+      A cat leads two agents to a secret observatory.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/horizon.jpg"><img src="docs/images/events/horizon.jpg" width="100%" alt="A guest on a staircase rising into a blue sky"></a><br>
+      <strong><a href="special-events/horizon/">The Truman Show · Sky Exit</a></strong><br>
+      A guest spots a hidden camera and climbs toward a door in the sky.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/oz.jpg"><img src="docs/images/events/oz.jpg" width="100%" alt="A guest crosses a bridge toward the yellow brick road"></a><br>
+      <strong><a href="special-events/oz/">The Wizard of Oz · Now Showing</a></strong><br>
+      A guest brings back a poster that turns the cinema into Oz.
+    </td>
+  </tr>
+</table>
+
+#### 🌘 After dark
+
+**Content note** · NOPE includes blood and claustrophobic scenes. The gallery shows the creature from outside.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/tunnel.jpg"><img src="docs/images/events/tunnel.jpg" width="100%" alt="A guest tilted sideways in a rotating hotel corridor"></a><br>
+      <strong><a href="special-events/tunnel/">Inception · The Long Way Back</a></strong><br>
+      The doors open onto a spinning hotel corridor. One guest has to find a way home.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/lotr.jpg"><img src="docs/images/events/lotr.jpg" width="100%" alt="A guest beside a blade in a stone passage"></a><br>
+      <strong><a href="special-events/lotr/">Two Knocks</a></strong><br>
+      A guest follows two knocks to a bridge beneath the cinema.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/cctv.jpg"><img src="docs/images/events/cctv.jpg" width="100%" alt="A green night-vision view of a guest between the seats"></a><br>
+      <strong><a href="special-events/cctv/">Paranormal Activity · Night Vision</a></strong><br>
+      A security camera catches an unseen force dragging a guest toward the tunnel.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/events/nope.jpg"><img src="docs/images/events/nope.jpg" width="100%" alt="A dark opening in a vast creature above the cinema"></a><br>
+      <strong><a href="special-events/nope/">NOPE · The Last Showing</a></strong><br>
+      A cloud opens above the cinema. One seat stays empty.
+    </td>
+  </tr>
+</table>
+
 ### Cinema Tools
 
 <img src="docs/images/cinema-tools.svg" alt="Create a paper plane in the event SDK, rehearse its flight over a test audience, then review the MP4 and timing." width="100%">
 
-Want to see a paper plane fly through a packed auditorium? You can build the effect, seat 50 test guests and watch a recording before it goes anywhere near a movie night. The [Paper Planes prompt](#make-and-test-an-event-with-codex) below walks Codex through that example.
+Want to see a paper plane fly over 50 test guests? Build the effect in the SDK and watch the recorded flight before movie night. The [Paper Planes prompt](#make-and-test-an-event-with-codex) below walks Codex through that example.
 
 [🧰 Install Cinema Tools](cinema-tools/README.md#first-run) · [🤖 Set up with Codex](#set-up-the-lab-with-codex) · [🎬 Make your first show](#make-and-test-an-event-with-codex)
+
+#### What changes when you use the Lab?
+
+On movie night, the dashboard lets you run a show for the crowd that’s there. During development, you often need the **same audience and the same shot twice**. The Lab gives you a separate room where you can repeat a test without interrupting a screening.
+
+| What you’re trying to find out | What to do in Cinema Tools |
+| --- | --- |
+| 🪑 **Does the Kiss Cam frame both guests?** Waiting for chat to fill the right seats makes a camera fix hard to compare. | Reuse the same guest count, seating layout and seed before and after the edit. Compare the final spotlight pair’s shot. The opening pairs can vary. |
+| 🚪 **Can I stop Two Knocks halfway through?** Watching the ending only tells you how a normal run finishes. | Stop during the scene and check the guest, camera and door. Then preload and replay to catch leftover props or a second run that won’t start. |
+| 🎵 **Did the Men in Black cue move after a merge?** A matching filename tells you very little about timing. | Check the recording and cue rules with Music Sync first. Use the Lab to measure the actual start, then listen to the captured mix. |
+| 🎥 **Why did that shot stutter?** A live preview disappears as soon as the moment passes. | Open the saved MP4 at the chapter marker and compare it with frame and audio gaps in the report. Follow up in OBS if the issue affects a live scene. |
+
+#### ⚡ Pick the shortest useful check
+
+Once you’ve [set up the Lab](#set-up-the-lab-with-codex) and staged `next`, run these examples from `cinema-tools`. They use the same 24 test guests and seed.
+
+```powershell
+# Check that Kiss Cam starts and can be stopped. No recording.
+python cinema.py rehearse kiss --target next --guests 24 --seed 42 --scenario quick --no-fx
+
+# Test Stop, preload and two full plays. Save the last play at 720p.
+python cinema.py rehearse kiss --target next --guests 24 --seed 42 --quality quick --no-fx --record --repeat 2
+```
+
+**`--scenario quick` shortens the test. `--quality quick` sets recording resolution.** These examples leave sound effects off. For a soundtrack check, restore the local media before staging and replace `--no-fx` with `--music` in the recording command.
 
 #### 🛠️ Create a show with the event SDK
 
@@ -443,11 +592,11 @@ Give the [event generator](cinema-tools/README.md#try-a-new-show) a name like `p
 
 - **🪑 Crowd tests** · Try an empty room, a small group or a packed row. Check who gets picked and whether another guest blocks the shot.
 - **🔦 Room tours** · Inspect models, cameras and lighting. Compare saved views before and after a change.
-- **🔁 Playback tests** · Start the show without preloading, stop it early, then preload and play twice. Check that the guest, camera and lights return to their original state.
+- **🔁 Playback tests** · Start the show without preloading, stop it early, then preload and play twice. Check that Stop restores the room. After a full play, check the intended ending. Some shows deliberately change the cast.
 
 #### 🎞️ Review the take
 
-The [rehearsal recorder](cinema-tools/README.md#rehearse-and-review) saves the last full play. Start with the storyboard, then open the MP4 to watch the motion and hear the mix. The test browser stays muted.
+The [rehearsal recorder](cinema-tools/README.md#rehearse-and-review) saves the last full play. By default, the run folder is under `<checkout>-lab/evidence` beside your checkout. Open its `index.html` for the review and `result.json` for the individual checks. Start with the storyboard, then open the MP4 to watch the motion and hear the mix. The test browser stays muted.
 
 | What you want to know | Where to look |
 | --- | --- |
