@@ -95,3 +95,27 @@ test('Oz requires exactly one shader output injection point',()=>{
     assert.throws(create,/unique auditorium shader output/);
   }
 });
+
+test('Oz restores late room copies and resolves detached copies before the next warmup',async()=>{
+  const {root,mesh,source,create,warm}=fixture();
+  const hall=create();
+  const enchanted=await warm(hall);
+  hall.bind({seat:{u:6,v:7,z:65},pos:[6,7,65]});
+  hall.update(0,{sprites:[]});
+  const late=mesh.clone(),delayed=mesh.clone(),external=mesh.clone();
+  const replacement=new T.MeshBasicMaterial();
+  external.material=replacement;
+  root.add(late,external);
+  hall.update(15,{sprites:[]});
+  assert.equal(late.material,source);
+  assert.equal(external.material,replacement);
+  hall.dispose();
+  assert.equal(delayed.material,enchanted);
+  root.add(delayed);
+  const second=create();
+  assert.equal(delayed.material,source);
+  const next=await warm(second);
+  assert.equal(next.fragmentShader.match(/vec3 delta=/g)?.length,1);
+  second.dispose();
+  replacement.dispose();
+});

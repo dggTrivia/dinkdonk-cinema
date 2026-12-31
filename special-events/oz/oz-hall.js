@@ -4,6 +4,9 @@ const UNIT=Math.sqrt(5400), PI=Math.PI, CLICK=6.8, HOME=21.6;
 const sat=x=>Math.min(1,Math.max(0,x));
 const smooth=(t,a,b)=>{const x=sat((t-a)/(b-a));return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
+// A scene builder can borrow a mesh's current material and attach the copy
+// after Oz has returned. Remember only variants that this module created.
+const sourceByVariant=new WeakMap(), retired=new WeakSet();
 const hallOutput='gl_FragColor=vec4(rgb,alpha);';
 
 // Only the baked room receives the sepia wash. Its existing day/night lighting,
@@ -24,6 +27,7 @@ export function createHall({T,root,world,travel,guest,poster}){
   const v=(...p)=>new T.Vector3(...p);
   const roomMeshes=[],sources=new Set();
   root.traverse(o=>{
+    if(o.isMesh&&retired.has(o.material))o.material=sourceByVariant.get(o.material);
     const m=o.material,shader=m?.fragmentShader;
     if(!o.isMesh||!shader?.includes('return houseLight('))return;
     if(!sources.has(m)){
@@ -50,6 +54,7 @@ export function createHall({T,root,world,travel,guest,poster}){
         hallOutput,enchant+'\n '+hallOutput)
     }));
   }
+  for(const [source,variant] of variants)sourceByVariant.set(variant,source);
   const bindings=roomMeshes.map(o=>[o,o.material,variants.get(o.material)]);
   const box=new T.BoxGeometry(),quad=new T.PlaneGeometry(),ball=new T.SphereGeometry(1,12,8);
   const basic=(color,opts)=>new T.MeshBasicMaterial({color,...opts});
@@ -425,6 +430,18 @@ export function createHall({T,root,world,travel,guest,poster}){
       target.dispose();rig.removeFromParent();
     }
   }
+  let restored=false;
+  function restoreMaterials(){
+    // Original bindings may now be detached. Late copies may instead be in
+    // the hall without being in the startup binding list. Restore both,
+    // without touching a material another effect has since installed.
+    for(const [o,orig,mat] of bindings)if(o.material===mat)o.material=orig;
+    root.traverse(o=>{
+      const base=sourceByVariant.get(o.material);
+      if(o.isMesh&&base&&variants.get(base)===o.material)o.material=base;
+    });
+    restored=true;
+  }
   function update(t,state){
     if(closed)return;
     if(!mounted){
@@ -433,7 +450,7 @@ export function createHall({T,root,world,travel,guest,poster}){
       root.add(rig);mounted=true;
     }
     // Release the shader variants while the room is already fully restored.
-    if(t>14.8)for(const [o,orig,mat] of bindings)if(o.material===mat)o.material=orig;
+    if(t>14.8&&!restored)restoreMaterials();
     uniform.ozTime.value=t;
     const age=t-CLICK;
     uniform.ozRadius.value=age<0?-1:age*(1.07+.418*age);
@@ -444,7 +461,8 @@ export function createHall({T,root,world,travel,guest,poster}){
   function dispose(){
     if(closed)return;
     closed=true;
-    for(const [o,orig,mat] of bindings)if(o.material===mat)o.material=orig;
+    for(const mat of variants.values())retired.add(mat);
+    restoreMaterials();
     rig.removeFromParent();guest.removeFromParent();
     const resources=new Set(variants.values());
     // The hall has its own cloned card material and shares its source texture.
