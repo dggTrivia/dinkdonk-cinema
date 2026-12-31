@@ -4,6 +4,8 @@ Use these optional Windows tools to [inspect a room](#check-a-room-change), [reh
 
 **The Lab is your workspace.** The `next` folder holds a snapshot for room changes and existing shows. The generator writes new shows to a separate snapshot called `next-sdk`. Neither updates the original checkout automatically.
 
+**Planning an event?** Start with [Cinema Event Director](../.agents/skills/cinema-event-director/SKILL.md) or the [example pitch](../README.md#from-an-idea-to-a-finished-event). You can plan without installing the tools. The steps below cover building and testing.
+
 ## First run
 
 Use a Git checkout with Git LFS objects downloaded, Windows with Microsoft Edge and WebGL2, Python 3.11 or 3.12, Node.js 24+, FFmpeg and ffprobe on PATH. Allow disk space for additional copies of Cinema and recordings. Run these PowerShell commands from `cinema-tools`. The virtual environment lives outside the checkout.
@@ -98,7 +100,7 @@ The first generator command previews changes. The second writes them. Open the g
 | `event.test.mjs` | Add checks for the behavior you implement. |
 | `README.md` | Follow the generated notes to test the event and its playback lifecycle. |
 
-The second half of the job is the scene itself. For *Paper Planes*, for example, you still need to build the plane, animate its flight and restore the camera if it stops halfway through. Rehearse the edited version before approval. Transfer the approved event folder, registry and control panel changes back to your development branch. See the [event guide](../special-events/README.md).
+The second half of the job is the scene itself. For *Paper Planes*, for example, you still need to build the plane, animate its flight and restore the camera if it stops halfway through. Rehearse the edited version before approval. Transfer approved source, tests, shareable assets, registry and control panel changes back to your development branch. Check the files individually and keep private media and recordings local. See the [event guide](../special-events/README.md).
 
 ## Working with multiple agents
 

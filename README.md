@@ -426,6 +426,39 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 | 🎥 [Rehearsal runner and recorder](cinema-tools/README.md#rehearse-and-review) | Runs a show with test guests. Recording adds an MP4, storyboard and timing report. | Test an interruption, check a camera cut or catch a problem that only appears on replay. |
 | 🎵 [Music Sync](music-sync/README.md) | Finds matching recordings in your indexed folder and checks cue rules offline. | After an update, identify missing tracks before rehearsing the affected scenes. |
 
+#### From an idea to a finished event
+
+**Start one Codex chat per event** once you’ve picked an idea. [Cinema Event Director](.agents/skills/cinema-event-director/SKILL.md) helps turn a pitch into a first shot, choose which tools to use and judge the rehearsal. Open this checkout in Codex and describe your scene. You can also ask for `$cinema-event-director` explicitly or point Codex to the linked guide. Planning needs no Lab setup.
+
+```text
+Plan a Cinema event called Second Shadow. A guest stops waving but
+their shadow keeps going. I want viewers to spot it before the guest.
+Which shot should we test first, and how will we know it works?
+Plan only for now.
+```
+
+<details>
+<summary><strong>Choose the setting, scale and reference approach, then follow the show through rehearsal</strong></summary>
+
+| Decision | Choices | How it affects the first preview |
+| --- | --- | --- |
+| Event type | Gag, suspense, performance, action or transformation | Pick the gesture, reveal or change viewers need to catch. |
+| Scale | Small interaction, focused effect, sequence or major production | Try one pose, a rough shot, a transition or the hardest part of a larger build. |
+| Reference | Original, selected qualities, specific moments or a shot-by-shot study of supplied footage | Borrow just the light or framing, or map the cuts and sound when timing matters. |
+| Setting | Auditorium, transformed room, separate set or a journey between them | Decide what the camera reveals, where the guest goes and how their seat is handled. |
+
+For *Second Shadow*, try a silent wide shot of the guest and wall together. If the shadow gets lost among the seats, adjust the light or camera before adding scenery. A lighting reference can change that shot while keeping the original action and room.
+
+1. **Pitch and plan.** Pick the audience experience, participants and first experiment. Leave the ending open if needed.
+2. **Prototype.** When ready, [set up the Lab](#set-up-the-lab-with-codex). Use the [SDK](cinema-tools/README.md#try-a-new-show) for a new show or edit an existing one in place.
+3. **Develop.** Check the framing with real emotes, the timing with short clips and the sound against the action.
+4. **Rehearse.** Check cold Run, Stop, preload, two full plays and cleanup. Watch the recording and listen to any mix. Check what the tests actually covered.
+5. **Approve and integrate.** Review the demo, transfer approved source, tests and registration changes, then recheck the combined build.
+
+Running multiple event chats? Use [separate workspaces](cinema-tools/README.md#working-with-multiple-agents) and take turns rehearsing on a shared PC. You can also [use the tools manually](cinema-tools/README.md) without Codex.
+
+</details>
+
 #### 🛠️ What does the Event SDK give you?
 
 **SDK means software development kit.** In Cinema, it’s the starter files, shared playback controls and tests you use to build a special event. You can ask Codex to use the kit or work with it yourself.

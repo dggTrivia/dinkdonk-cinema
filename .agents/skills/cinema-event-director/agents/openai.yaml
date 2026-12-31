@@ -1,0 +1,6 @@
+interface:
+  display_name: "Cinema Event Director"
+  short_description: "Plan, build and review DinkDonk Cinema events"
+  default_prompt: "Use $cinema-event-director to suggest the first shot worth testing for my Cinema event. Plan only."
+policy:
+  allow_implicit_invocation: true

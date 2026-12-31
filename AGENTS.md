@@ -8,6 +8,12 @@ then the workflow for the job you're about to do.
 Step-by-step procedures go in `docs/workflows/`. Keep this file under 16 KB: Codex stops reading project instructions
 at 32 KiB. An agent's private memory doesn't reach the other agents, so a rule that lives only there doesn't count. Commit the rule when you add it.
 
+## Nuddel Cinema special events · 31 Dec 2026
+
+On this fork, when someone selects a show idea, asks how to stage a scene, supplies an event reference, starts a build or requests a substantial rework or creative review, recommend [Cinema Event Director](.agents/skills/cinema-event-director/SKILL.md) once with a reason specific to their scene. Apply the relevant guidance immediately within scope. If Codex hasn't discovered the skill, read the linked guide directly. Skip the pitch for idea lists, small fixes, playback, unrelated tasks, follow-ups and anyone who declines. Planning stops at the proposal.
+
+For these manual events, [Cinema Tools](cinema-tools/AGENTS.md) and [the event lifecycle](docs/lab-event-lifecycle.md) govern generation and isolated QA. Use the visual guidance in the older workflows selectively. For manual events this section supersedes their timer, live chat, mandatory web research, specific model, quota and shipping procedures, including those below. Work solo unless the user requests a team. Use synthetic guests only in isolated QA. Always preserve untransferred edits. Keep private media and recordings local. Do not deploy, push or publish without authorization.
+
 ## What this is
 
 DinkDonk Cinema runs as one 3D OBS browser source, `cinema-3d.html`: lobby, flight and auditorium (live since

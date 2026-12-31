@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Cinema Event Director](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.10)
+
+- Start with [a one-line event pitch](README.md#from-an-idea-to-a-finished-event). The bundled [Codex skill](.agents/skills/cinema-event-director/SKILL.md) helps choose a setting, study supplied references, stage emote guests and plan the first useful preview.
+- Follow the existing SDK, room checks, recorder and Music Sync through review. Separate what the audience sees and hears from what the tests verify.
+- Open the checkout in Codex or read the guide directly. No runtime changes, migration, private media or extra installation for planning.
+
 ## 2026-12-31 - [Event SDK and illustrated workflows](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.9)
 
 - [Cinema Tools](README.md#cinema-tools) explains what the SDK creates and what the author builds. A lighting comparison shows when to use the room sandbox.
