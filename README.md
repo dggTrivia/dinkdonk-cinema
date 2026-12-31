@@ -430,7 +430,9 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 **🎬 [Cinema Event Director](.agents/skills/cinema-event-director/SKILL.md)** is a Codex skill for directing special events. Tell it what you want viewers to notice. It helps you choose the first shot to test, decide which Cinema tools to use and review the recording before you approve the show.
 
-<img src="docs/images/cinema-event-director.svg" alt="Five stages for a new event. Plan the idea, prototype one shot, build the scene, rehearse in the Lab, then review and approve." width="100%">
+<p align="center">
+  <img src="docs/images/cinema-event-director.svg" alt="Five stages for a new event. Plan the idea, prototype one shot, build the scene, rehearse in the Lab, then review and approve." width="680">
+</p>
 
 **💡 Start one Codex chat per event.** Open the repository in Codex and describe your idea in plain language. Codex can suggest the skill, or you can ask for `$cinema-event-director` directly. If it doesn’t appear, ask Codex to read [the bundled guide](.agents/skills/cinema-event-director/SKILL.md). Planning needs no Lab setup.
 
