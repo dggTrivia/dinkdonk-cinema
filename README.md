@@ -413,55 +413,60 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 ### Cinema Tools
 
-**Designed for AI-assisted development.** Describe what should happen on screen. Codex can build the scene, run checks and give you a recording to review. You decide what to change and when a show is ready for Movie Night.
+**Give Codex a scene to build and a way to test it.** Describe what the audience should see, then ask for a recording of the result. You can also run the same checks yourself from PowerShell.
+
+[Set up with Codex](#set-up-the-lab-with-codex) · [Make your first event](#make-and-test-an-event-with-codex) · [Manual setup and commands](cinema-tools/README.md)
 
 <img src="docs/images/cinema-tools.svg" alt="Create a show in the SDK, rehearse with test guests, then watch the MP4 and check timing." width="100%">
 
-| Tool | What it does | Why it matters |
+| Tool | What it does | When to use it |
 | --- | --- | --- |
-| 🛠️ [Event SDK](cinema-tools/README.md#try-a-new-show) | Generates a starter scene, dashboard entry and tests. | Spend your time on the action and camera work instead of wiring up controls for every new show. |
-| 🎥 [Rehearsal recorder](cinema-tools/README.md#rehearse-and-review) | Records the last full play and saves an MP4, storyboard, chapters and timing checks. | Jump to a camera cut, inspect a frame gap or give an agent a precise moment to fix. |
-| 🎵 [Music Sync](music-sync/README.md) | Matches local recordings and checks event cue rules offline. | Catch missing or mismatched songs after an update. Use a rehearsal to verify the actual start. |
+| 🛠️ [Event SDK](cinema-tools/README.md#try-a-new-show) | Creates a starter scene, dashboard entry and tests. | Start a new show without copying an existing one or wiring up the controls by hand. |
+| 🔍 [Room sandbox](cinema-tools/README.md#check-a-room-change) | Tours the rooms, inspects 3D objects and compares saved views. | Check whether a lighting or model change looks right from several angles without playing a show. |
+| 🎥 [Rehearsal runner and recorder](cinema-tools/README.md#rehearse-and-review) | Runs a show with test guests. Recording adds an MP4, storyboard and timing report. | Test an interruption, check a camera cut or catch a problem that only appears on replay. |
+| 🎵 [Music Sync](music-sync/README.md) | Finds matching recordings in your indexed folder and checks cue rules offline. | After an update, identify missing tracks before rehearsing the affected scenes. |
 
-#### 🤖 Working on several events with AI
+#### 🛡️ How the Lab keeps tests separate
 
-Give each agent a separate checkout and a different show. They can write code and run unit tests in parallel. Have one coordinator run rehearsals **one at a time** on the same PC. A reviewer can inspect the first recording while the next show plays. [How to split the work →](cinema-tools/README.md#working-with-multiple-agents)
+The **Lab** is a private working copy on your PC. Codex can seat up to 135 test guests without waiting for live chat. Keep tests away from OBS and live screenings. Review the result before bringing approved edits back to your branch.
 
-#### 🛡️ Safe development without a full replay every time
+**Working on several shows?** Agents can write code and run unit tests in parallel in separate workspaces. Have one coordinator run browser rehearsals one at a time on each PC. Another agent can review a saved recording while the next show plays. [Multi-agent instructions →](cinema-tools/README.md#working-with-multiple-agents)
 
-The **Lab** is the isolated workspace where you test a copy of Cinema. Rehearsals can seat up to 135 test guests without live chat. Keep tests away from OBS and live screenings, then bring back only the edits you approve.
+#### 🎥 Try it on an existing show
 
-- **Changed a rule?** Run the affected unit tests. No browser or recording needed.
-- **Changed the opening?** Run a quick test that starts the show, stops it early and checks cleanup. No need to wait for the ending.
-- **Ready to approve?** Rehearse the edited build through Stop and two full plays. Watch the last recording and check the return to the room. A short test can’t verify the ending or soundtrack sync.
-
-#### 🎥 Same guests, different framing
+Suppose Kiss Cam cuts off the guest on the right. Keep the crowd size and seed fixed so Codex can compare the final pair before and after a camera adjustment. The opening pairs can vary.
 
 <img src="docs/images/cinema-framing.svg" alt="Illustration of a close shot cutting off the second guest and a wider shot showing both faces." width="100%">
 
-Keep the guest count and seed the same when you change the camera. Compare the **final spotlight pair** in both recordings. The opening pairs can vary.
-
-After [setting up the Lab](#set-up-the-lab-with-codex), try this in Codex without a music library.
+After [setup](#set-up-the-lab-with-codex), paste this into Codex for a first recording. No music library is needed.
 
 ```text
-In the isolated Cinema Lab, rehearse Kiss Cam with 24 test guests and
-seed 42. Test Stop, then play it twice and record the last run without
+In the isolated Lab, rehearse Kiss Cam with 24 guests and seed 42.
+Test Stop, then preload and play twice. Record the last run without
 music or effects. Show me the MP4 and a still of the final pair.
 Are both guests in frame? Does the camera return to its starting view?
-Leave the live room and OBS alone.
+Report any failed checks. Leave the live room and OBS alone.
 ```
 
-#### ⏱️ Find the moment worth replaying
+**How much do you need to run?** For a rule change, start with unit tests. For the opening, [stop after three seconds](cinema-tools/README.md#choose-a-check) and check cleanup. Before approving a show, review the full replay and ending.
 
-<img src="docs/images/cinema-timeline.svg" alt="Kiss Cam rehearsal timeline. Audio and room reset passed. Four frame gaps over 100 milliseconds occurred near the return to the room, the longest lasting 271 milliseconds." width="100%">
+<details>
+<summary><strong>⏱️ Read a rehearsal report and find a frame gap</strong></summary>
 
-This chart uses a separate **12-guest rehearsal with sound**. The pink marks show four long frames near the end. Jump to **23 seconds** to inspect the return to the auditorium. These timings describe the recorded demo. OBS needs its own check.
+Open the run folder under `<checkout>-lab/evidence`. Use `index.html` to jump between chapters, `playback.mp4` to watch the recording and `result.json` for precise timing.
 
-Open the run folder under `<checkout>-lab/evidence` and choose what to inspect.
+<img src="docs/images/cinema-timeline.svg" alt="A 12-guest Kiss Cam recording passed audio and room reset checks but had four long frames near the end." width="100%">
 
-🎞️ **`index.html`** for chapter jumps · ▶️ **`playback.mp4`** for motion and sound · 📊 **`result.json`** for exact timings
+In this separate run with sound, the pink marks point to four long frames. Jump to **23 seconds** to inspect the return to the auditorium. These measurements describe the browser recording. Verify OBS output separately.
 
-[Manual setup and commands](cinema-tools/README.md) · [Build a new event with Codex](#make-and-test-an-event-with-codex)
+</details>
+
+<details>
+<summary><strong>🎵 Check a soundtrack after an update</strong></summary>
+
+Run **Music Sync.bat** with your private music folder and its `index.json`. Restore missing matches before staging the Lab copy, then open **Special events → Check music**. A file match tells you which recording you have. To verify when the music actually starts, run a [rehearsal with sound](cinema-tools/README.md#rehearse-and-review) and listen to the MP4. Private songs and film clips are excluded from this repository.
+
+</details>
 
 ### Set up the Lab with Codex
 
@@ -529,7 +534,7 @@ review links, build ID, verdict and anything untested. Leave the show
 in the SDK for review. Do not change the live room, commit or publish.
 ```
 
-After approval, transfer the reviewed show, registration, panel edits and tests to your development branch before restaging the SDK. For music-enabled shows, restore the files before staging and add `--music` to the rehearsal. Keep the private `<checkout>-lab` workspace outside Git.
+After approval, transfer the reviewed show, registration, panel edits and tests to your development branch before restaging. Keep the private Lab workspace outside Git.
 
 </details>
 

@@ -1,6 +1,8 @@
 # Cinema Tools for nuddel
 
-Optional Windows tools for testing a room, rehearsing a show and reviewing an MP4. Normal Cinema startup needs none of these dependencies. For just the music folder and dashboard status, use [Music Sync](../music-sync/README.md).
+Use these optional Windows tools to [inspect a room](#check-a-room-change), [rehearse an event](#rehearse-and-review) or [create a show](#try-a-new-show). For dashboard music checks alone, use [Music Sync](../music-sync/README.md).
+
+**The Lab is your workspace.** The `next` folder holds a snapshot for room changes and existing shows. The generator writes new shows to a separate snapshot called `next-sdk`. Neither updates the original checkout automatically.
 
 ## First run
 
@@ -19,43 +21,27 @@ python cinema.py sandbox run room-tour --quality quick
 
 The default workspace is a sibling named `<checkout>-lab`. Set `CINEMA_TOOLS_HOME` to a dedicated directory outside the checkout before staging to change it. Keep that directory private. Snapshots can include unpublished edits, untracked project files and locally installed media. Staging creates a fresh copy from the current checkout and retains the former snapshot. Save any edits you want to keep before restaging. Inspect old snapshots before removing them.
 
-Use one job at a time away from live shows. QA uses loopback ports 18891 and 18892, local fixtures and a separate browser session. Leave busy ports alone. If preflight rejects a changed server, review the isolation adapter and server changes before adding a supported hash. Never point tests at OBS or your live room.
+Run one browser job at a time away from live shows. Use `python cinema.py status --json` to check active sessions. QA uses loopback ports 18891 and 18892, local fixtures and a separate browser session. Leave busy ports alone. If preflight rejects a changed server, review the isolation adapter and server changes before adding a supported hash. Never point tests at OBS or your live room.
+
+## Check a room change
+
+Use `sandbox` to check the room without playing a show. The first-run tour above gives you a baseline. For a specific prop, use the object name from the model or try the default lobby object.
+
+```powershell
+python cinema.py sandbox inspect lobby --target next
+```
+
+To compare a change, note the baseline run ID from its `result.json`. Edit your development checkout, preserve any independent Lab edits, then stage and preflight `next` again. Replace `BEFORE_ID` and `AFTER_ID` below with the run IDs from the same scenario.
+
+```powershell
+python cinema.py sandbox repeat BEFORE_ID --current
+# Get AFTER_ID from the new run, then compare the saved views.
+python cinema.py sandbox compare BEFORE_ID AFTER_ID
+```
+
+Open the printed `index.html` to review the paired frames. The comparison takes sandbox run IDs. For an event camera change, repeat the rehearsal with the same guest count and seed and compare the recordings.
 
 ## Rehearse and review
-
-```powershell
-python cinema.py rehearse kiss --scenario quick --no-fx
-python cinema.py rehearse kiss --music --record --repeat 2
-python cinema.py status --json
-```
-
-The music example requires the corresponding local media. Restore your files with Music Sync **before staging**. If you use a full private media manifest, all its pinned files must match. A public checkout can exercise visuals with substitutes. Missing music and silent substitutes cannot verify sync. The browser is muted during QA. Open the saved MP4 to hear captured sound.
-
-Look under the workspace's `evidence` directory for the run's `result.json`, review page, storyboard and recording. Check the build ID, Stop, replay, return to the room, audio and frame gaps separately. A capture warning can reflect recorder load. It does not measure OBS. For an intentionally silent starter use `--no-fx` and leave audio unverified. For music alone on Kiss Cam, use `--music --no-fx`. Music still requires the audio checks to pass. Use `--expect-build` with the preflight ID to catch changes between checks.
-
-### If a demo has a warning
-
-A playable MP4 can still fail automated checks. Open `result.json` and inspect `capture.audioSources` for missing samples and overlaps, and `capture.sourceGaps` for long frames. The recorder preserves timing by filling missing samples with silence and trimming overlap in the preview. It reports the original discontinuity as a failure. Keep that run for diagnosis and retry with other GPU jobs stopped. A clean run verifies only that capture.
-
-## Try a new show
-
-```powershell
-python cinema.py stage --target next-sdk
-python cinema.py create-event parcel
-python cinema.py create-event parcel --write
-python cinema.py rehearse parcel --target next-sdk --quality quick --no-fx --record --repeat 2
-```
-
-The first generator command previews the files. The second writes a silent starter and neutral cover in the isolated SDK snapshot. Review changes there. Transfer only approved source files and registry edits back to a development branch manually. See the [event guide](../special-events/README.md).
-
-## Working with multiple agents
-
-Use one development checkout per event. Each checkout needs a distinct path and its own Lab directory. The default sibling directory works when the checkouts have different names. If you set `CINEMA_TOOLS_HOME`, use a different directory for each checkout. Keep these directories outside Git.
-
-1. **Prepare each workspace in turn.** Start from the same revision. Preserve existing edits before staging. Use `next` for an existing show or `next-sdk` for a new one. Preview generation before writing.
-2. **Split independent tasks.** Agents can edit separate scenes, run their own event unit tests and inspect saved reports at the same time. Keep each report with its build ID. Never restage a workspace another agent is editing.
-3. **Share the test PC.** Coordinate staging, generation, browser tests and recording one job at a time. Separate workspaces have separate locks but share the same QA ports and GPU. The tools do not automatically queue work across checkouts.
-4. **Combine reviewed changes.** Have one person or agent reconcile the shared registry and control panel. Preflight the combined build and rehearse each changed show again before approval.
 
 ### Choose a check
 
@@ -73,7 +59,41 @@ To check replay and review the last play at 720p, run the following.
 python cinema.py rehearse kiss --target next --quality quick --record --repeat 2 --no-fx
 ```
 
-Here `--quality quick` sets the recording resolution. The default rehearsal still tests Stop, preload and both full plays. These examples leave music and effects off. Restore private media before staging and use `--music` in place of `--no-fx` for a soundtrack review.
+Here `--quality quick` sets the recording resolution. The default rehearsal still tests Stop, preload and both full plays. These examples leave music and effects off.
+
+### Record with music
+
+```powershell
+python cinema.py rehearse kiss --music --record --repeat 2
+```
+
+Restore your own files with Music Sync **before staging** this example. If you use a full private media manifest, all its pinned files must match. A public checkout can exercise visuals with substitutes. Missing music and silent substitutes cannot verify sync. The browser is muted during QA. Open the saved MP4 to hear captured sound.
+
+Look under the workspace's `evidence` directory for the run's `result.json`, review page, storyboard and recording. Check the build ID, Stop, replay, return to the room, audio and frame gaps separately. A capture warning can reflect recorder load. It does not measure OBS. For an intentionally silent starter use `--no-fx` and leave audio unverified. For music alone on Kiss Cam, use `--music --no-fx`. Music still requires the audio checks to pass. Use `--expect-build` with the preflight ID to catch changes between checks.
+
+### If a demo has a warning
+
+A playable MP4 can still fail automated checks. Open `result.json` and inspect `capture.audioSources` for missing samples and overlaps, and `capture.sourceGaps` for long frames. The recorder preserves timing by filling missing samples with silence and trimming overlap in the preview. It reports the original discontinuity as a failure. Keep that run for diagnosis and retry with other GPU jobs stopped. A clean run verifies only that capture.
+
+## Try a new show
+
+```powershell
+python cinema.py stage --target next-sdk
+python cinema.py create-event parcel
+python cinema.py create-event parcel --write
+python cinema.py rehearse parcel --target next-sdk --quality quick --no-fx --record --repeat 2
+```
+
+The first generator command previews the files. The second writes a silent starter and neutral cover in the isolated SDK snapshot. Review changes there. Transfer the approved event folder, tests, registry and control panel changes back to your development branch. See the [event guide](../special-events/README.md).
+
+## Working with multiple agents
+
+Use one development checkout per event. Each checkout needs a distinct path and its own Lab directory. The default sibling directory works when the checkouts have different names. If you set `CINEMA_TOOLS_HOME`, use a different directory for each checkout. Keep these directories outside Git.
+
+1. **Prepare each workspace in turn.** Start from the same revision. Preserve existing edits before staging. Use `next` for an existing show or `next-sdk` for a new one. Preview generation before writing.
+2. **Split independent tasks.** Agents can edit separate scenes, run their own event unit tests and inspect saved reports at the same time. Keep each report with its build ID. Never restage a workspace another agent is editing.
+3. **Share the test PC.** Coordinate staging, generation, browser tests and recording one job at a time. Separate workspaces have separate locks but share the same QA ports and GPU. The tools do not automatically queue work across checkouts.
+4. **Combine reviewed changes.** Have one person or agent reconcile the shared registry and control panel. Preflight the combined build and rehearse each changed show again before approval.
 
 ## Developer checks
 
