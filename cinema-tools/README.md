@@ -48,6 +48,33 @@ python cinema.py rehearse parcel --target next-sdk --quality quick --no-fx --rec
 
 The first generator command previews the files. The second writes a silent starter and neutral cover in the isolated SDK snapshot. Review changes there. Transfer only approved source files and registry edits back to a development branch manually. See the [event guide](../special-events/README.md).
 
+## Working with multiple agents
+
+Use one development checkout per event. Each checkout needs a distinct path and its own Lab directory. The default sibling directory works when the checkouts have different names. If you set `CINEMA_TOOLS_HOME`, use a different directory for each checkout. Keep these directories outside Git.
+
+1. **Prepare each workspace in turn.** Start from the same revision. Preserve existing edits before staging. Use `next` for an existing show or `next-sdk` for a new one. Preview generation before writing.
+2. **Split independent tasks.** Agents can edit separate scenes, run their own event unit tests and inspect saved reports at the same time. Keep each report with its build ID. Never restage a workspace another agent is editing.
+3. **Share the test PC.** Coordinate staging, generation, browser tests and recording one job at a time. Separate workspaces have separate locks but share the same QA ports and GPU. The tools do not automatically queue work across checkouts.
+4. **Combine reviewed changes.** Have one person or agent reconcile the shared registry and control panel. Preflight the combined build and rehearse each changed show again before approval.
+
+### Choose a check
+
+For event logic, run the generated event's own tests and `node --test event-lifecycle.test.mjs` from the matching snapshot root. For a startup or Stop change, try this from `cinema-tools` after staging `next`.
+
+```powershell
+python cinema.py rehearse kiss --target next --scenario quick --stop-at 3 --no-fx
+```
+
+This requests Stop three seconds into playback and checks cleanup. Browser startup still takes time. The quick scenario skips full plays and recording. For a short show, choose a Stop time before it ends.
+
+To check replay and review the last play at 720p, run the following.
+
+```powershell
+python cinema.py rehearse kiss --target next --quality quick --record --repeat 2 --no-fx
+```
+
+Here `--quality quick` sets the recording resolution. The default rehearsal still tests Stop, preload and both full plays. These examples leave music and effects off. Restore private media before staging and use `--music` in place of `--no-fx` for a soundtrack review.
+
 ## Developer checks
 
 Run after staging `next`. Leave both QA ports free during the suite.

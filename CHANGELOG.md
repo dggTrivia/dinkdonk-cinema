@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [AI-assisted event development](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.6)
+
+- The [Cinema Tools overview](README.md#cinema-tools) explains seven tools and workflows, including how to divide independent work across agents.
+- The [operator guide](cinema-tools/README.md#working-with-multiple-agents) gives a three-second Stop example and a separate full replay command.
+- This is guidance for existing features. Agents still need to coordinate browser jobs on a shared PC. No setup changes are required.
+
 ## 2026-12-31 - [Visual rehearsal guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.5)
 
 - Added a [camera framing comparison](README.md#cinema-tools) and a timeline drawn from a saved Kiss Cam rehearsal. The guide shows where to look when playback stalls.

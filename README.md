@@ -413,15 +413,33 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 ### Cinema Tools
 
-**Build a show, try it with a crowd, and watch the replay before movie night.** The Lab runs a private copy of Cinema on your PC. You can repeat a camera shot without waiting for chat to fill the room or touching your OBS setup.
+**Designed for AI-assisted development.** Describe what should happen on screen. Codex can build the scene, run checks and give you a recording to review. You decide what to change and when a show is ready for Movie Night.
 
 <img src="docs/images/cinema-tools.svg" alt="Create a show in the SDK, rehearse with test guests, then watch the MP4 and check timing." width="100%">
 
-| What you want to do | Which tool to use | Why it helps |
+| Tool | What it does | Why it matters |
 | --- | --- | --- |
-| 🛠️ **Make a new event** | The [event SDK](cinema-tools/README.md#try-a-new-show) generates the scene folder, dashboard entry and starter tests. | Start with the action. For *Paper Planes*, you can work on the flight path without wiring up the dashboard by hand. |
-| 🎥 **Check a camera fix** | The [Lab and recorder](cinema-tools/README.md#rehearse-and-review) stage a copy, seat test guests and save an MP4. | Repeat *Kiss Cam* with the same seed and crowd size to compare the final pair’s framing before and after your edit. |
-| 🎵 **Check music after an update** | Run [Music Sync](music-sync/README.md) with your indexed folder, then open **Special events → Check music**. | Find missing or mismatched tracks before replaying a show. Use a Lab playback check to confirm when the *Men in Black* cue actually starts. |
+| 🛠️ [Event SDK](cinema-tools/README.md#try-a-new-show) | Generates a starter scene, dashboard entry and tests. | Each new show starts with the same controls and test structure. |
+| 🧪 [Cinema Lab](cinema-tools/README.md#first-run) | Stages a separate copy of your Cinema. | Try changes without touching the room you use in OBS. |
+| 👥 Audience simulator | Seats up to 135 test guests using a repeatable seed. | Compare a camera fix with the same crowd, even when chat is empty. |
+| 🎥 [Rehearsal recorder](cinema-tools/README.md#rehearse-and-review) | Saves the last full play as an MP4 with a storyboard and chapters. | Jump straight to a shot and show someone what needs fixing. |
+| 📊 [Diagnostics](#-find-the-moment-worth-replaying) | Reports failed checks, long frames and audio gaps. | Give an agent the exact moment to investigate. |
+| 🎵 [Music Sync](music-sync/README.md) | Matches local recordings and checks cue rules offline. | Find missing tracks after an update before spending time on playback. |
+| 🤖 [Codex workflow](#set-up-the-lab-with-codex) | Gives agents shared instructions, commands and reports. | One agent can build a scene while another reviews the evidence from a previous run. |
+
+#### 🤖 Work on several events at once
+
+<img src="docs/images/cinema-agents.svg" alt="Two agents draft and test different shows in parallel. Take turns rehearsing them, then review each recording." width="100%">
+
+Give each agent a separate checkout and Lab workspace. One can work on *Paper Planes* while another writes tests for *Falling Stars*. **Code and unit tests can run in parallel.** On the same PC, take turns staging, generating shows and running browser rehearsals. [How to split the work →](cinema-tools/README.md#working-with-multiple-agents)
+
+#### 🛡️ Safe development without a full replay every time
+
+Use a development checkout away from live screenings. The Lab runs with test guests on local ports. Leave OBS and the live room alone, and bring back only the changes you approve.
+
+- **Changed a rule?** Run the affected unit tests. No browser or recording needed.
+- **Changed the opening?** Run a quick test that starts the show, stops it early and checks cleanup. No need to wait for the ending.
+- **Ready to approve?** Rehearse the edited build through Stop and two full plays. Watch the last recording and check the return to the room. A short test can’t verify the ending or soundtrack sync.
 
 #### 🎥 Same guests, different framing
 
