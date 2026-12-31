@@ -1,8 +1,13 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Cinema Tools quick guide](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.4)
+
+- Replaced the screenshot gallery with three practical examples for creating a show, comparing camera shots and checking music.
+- The setup and rehearsal prompts now expand on demand. Existing installations need no changes.
+
 ## 2026-12-31 - [Special events gallery and rehearsal examples](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.3)
 
-- Browse [all 16 shows](README.md#special-events-gallery) with full-size rehearsal screenshots, descriptions and links to the event code.
+- Browse [all 16 shows](https://github.com/dggTrivia/dinkdonk-cinema/blob/c3e3b4ba69809214f0305d9b3713ff18cad2c116/README.md#special-events-gallery) with full-size rehearsal screenshots, descriptions and links to the event code.
 - Compare a short Stop check with a recorded replay in [Cinema Tools](README.md#cinema-tools). The guide explains how to repeat a crowd setup and find the review files.
 - No setup changes. These stills come from earlier local rehearsals. This documentation update did not rerun the shows.
 
