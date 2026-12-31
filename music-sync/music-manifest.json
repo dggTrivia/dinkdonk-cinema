@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "events": {
+    "agent": {
+      "tracks": [
+        "special-events/agent/men-in-black.webm"
+      ],
+      "cueRule": "agent"
+    },
+    "dig": {
+      "tracks": [
+        "shared/dig-music.mp3"
+      ],
+      "cueRule": "dig"
+    },
+    "kernel": {
+      "tracks": [
+        "kernel/le-festin.webm"
+      ],
+      "dependencies": [
+        "kernel/media/GbP9e5UV7qI.mp4",
+        "kernel/media/YqWWjJFFkZE.mp4",
+        "kernel/media/bfSB-T4dCug.mp4",
+        "kernel/media/nO2_XFbG7-Y.mp4",
+        "kernel/media/nel1PuR0y4g.mp4",
+        "kernel/media/rvZdVqdrkN4.mp4"
+      ],
+      "cueRule": "kernel"
+    },
+    "kiss": {
+      "tracks": [
+        "shared/kiss-slow.webm"
+      ],
+      "cueRule": "kiss"
+    },
+    "dune-training": {
+      "tracks": [
+        "tools/dune-training/kiss-the-ring.webm"
+      ],
+      "cueRule": "dune-training"
+    },
+    "tunnel": {
+      "tracks": [
+        "special-events/tunnel/time.webm",
+        "special-events/tunnel/destabilization.webm"
+      ],
+      "dependencies": [
+        ".private/originals/special-events/tunnel/plate.mp4"
+      ],
+      "cueRule": "tunnel"
+    },
+    "nope": {
+      "tracks": [
+        "special-events/nope/arena-attack.webm"
+      ],
+      "cueRule": "nope"
+    },
+    "oz": {
+      "tracks": [
+        "oz/rainbow.webm"
+      ],
+      "cueRule": "oz"
+    },
+    "cctv": {
+      "tracks": [
+        "special-events/cctv/paranormal-theme.mp4"
+      ],
+      "cueRule": "cctv"
+    },
+    "horizon": {
+      "tracks": [
+        "shared/sky-continuous.webm"
+      ],
+      "dependencies": [
+        ".private/originals/shared/horizon-tv.webm"
+      ],
+      "cueRule": "horizon"
+    },
+    "western": {
+      "tracks": [
+        "shared/western-cue.mp4"
+      ],
+      "cueRule": "western"
+    },
+    "sorting": {
+      "tracks": [
+        "special-events/sorting/audio/hedwigs-theme.webm"
+      ],
+      "cueRule": "sorting"
+    },
+    "whiplash": {
+      "tracks": [
+        "special-events/whiplash/audio/performance.webm"
+      ],
+      "cueRule": "whiplash"
+    },
+    "lotr": {
+      "tracks": [],
+      "dependencies": [
+        "special-events/lotr/audio/departure.mp4",
+        "special-events/lotr/audio/return.mp4",
+        "special-events/lotr/media/bridge.mp4",
+        "special-events/lotr/media/hallway.mp4"
+      ],
+      "cueRule": "lotr"
+    },
+    "heist": {
+      "tracks": [],
+      "cueRule": "heist"
+    },
+    "ufo": {
+      "tracks": [],
+      "cueRule": "ufo"
+    }
+  },
+  "recordings": {
+    "mib-opening": {
+      "path": "special-events/agent/men-in-black.webm",
+      "required": true
+    },
+    "minecraft": {
+      "path": "shared/dig-music.mp3",
+      "required": true
+    },
+    "le-festin": {
+      "path": "kernel/le-festin.webm",
+      "required": true
+    },
+    "kiss-slow": {
+      "path": "shared/kiss-slow.webm",
+      "required": true
+    },
+    "dune-training": {
+      "path": "tools/dune-training/kiss-the-ring.webm",
+      "required": true
+    },
+    "tunnel-time": {
+      "path": "special-events/tunnel/time.webm",
+      "required": true,
+      "variant": "time"
+    },
+    "tunnel-destabilization": {
+      "path": "special-events/tunnel/destabilization.webm",
+      "required": true,
+      "variant": "destabilization"
+    },
+    "nope-arena": {
+      "path": "special-events/nope/arena-attack.webm",
+      "required": true
+    },
+    "oz-rainbow": {
+      "path": "oz/rainbow.webm",
+      "required": true
+    },
+    "cctv-theme": {
+      "path": "special-events/cctv/paranormal-theme.mp4",
+      "required": true
+    },
+    "sky-continuous": {
+      "path": "shared/sky-continuous.webm",
+      "required": true
+    },
+    "western": {
+      "path": "shared/western-cue.mp4",
+      "required": true
+    },
+    "sorting-theme": {
+      "path": "special-events/sorting/audio/hedwigs-theme.webm",
+      "required": true
+    },
+    "whiplash": {
+      "path": "special-events/whiplash/audio/performance.webm",
+      "required": true
+    },
+    "horizon-alternate": {
+      "path": "shared/horizon-score.webm",
+      "required": false
+    },
+    "kiss-alternate": {
+      "path": "shared/kiss-music.webm",
+      "required": false
+    },
+    "lab-theme": {
+      "path": "shared/lab-theme.webm",
+      "required": false
+    }
+  },
+  "clips": [
+    "kernel/media/GbP9e5UV7qI.mp4",
+    "kernel/media/YqWWjJFFkZE.mp4",
+    "kernel/media/bfSB-T4dCug.mp4",
+    "kernel/media/nO2_XFbG7-Y.mp4",
+    "kernel/media/nel1PuR0y4g.mp4",
+    "kernel/media/rvZdVqdrkN4.mp4",
+    "special-events/lotr/audio/departure.mp4",
+    "special-events/lotr/audio/return.mp4",
+    "special-events/lotr/media/bridge.mp4",
+    "special-events/lotr/media/hallway.mp4"
+  ],
+  "originals": [
+    "shared/horizon-tv.webm",
+    "special-events/tunnel/plate.mp4"
+  ]
+}

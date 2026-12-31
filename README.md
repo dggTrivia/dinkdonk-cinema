@@ -31,6 +31,9 @@ Then, if you press the button, the street splits open.
 
 </div>
 
+**nuddel setup** - Open [Music Sync](music-sync/README.md) to restore your own event music on another PC. The dashboard also has separate Lobby and Auditorium links that open in new tabs.
+
+
 ---
 
 ## 👋 What is this?

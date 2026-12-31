@@ -447,6 +447,9 @@
 #agent-run {flex:1}
 }
 </style><link rel="stylesheet" href="shared/special-desk.css"><!-- music-check --><style>
+#room-links:not([hidden]) {margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#room-links a {padding:6px 10px;border:1px solid var(--line);border-radius:7px;color:var(--acc);font-size:13px;font-weight:650;text-decoration:none}
+#room-links a:hover,#room-links a:focus-visible {background:#243044;border-color:currentColor}
 #music-health {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px;color:#c1c7da;font-size:13px}
 #music-check {border:1px solid #60537e;background:#302841;color:#e8dfff;border-radius:8px;padding:7px 12px;font-weight:650}
 #music-check:hover {background:#403557}
@@ -490,7 +493,12 @@
     <button id="cutwarm" disabled aria-pressed="false" title="Switch the viewer to the auditorium instantly">Show Auditorium</button>
     <button id="fly" hidden disabled>Fly to auditorium</button>
     <button id="flyback" hidden disabled>Fly back to lobby</button>
-    <span id="worldstate" role="status">Waiting for viewer…</span>
+    <span id="worldstate" role="status">Waiting for viewer…</span><!-- music-check -->
+    <nav id="room-links" aria-label="Open viewer in a new tab" hidden>
+      <a href="cinema-3d.html?everyone=1" target="_blank" rel="noopener noreferrer" title="Open Lobby in a new tab">Lobby ↗</a>
+      <a href="cinema-3d.html?everyone=1&amp;room=aud" target="_blank" rel="noopener noreferrer" title="Open Auditorium in a new tab">Auditorium ↗</a>
+    </nav>
+    <!-- /music-check -->
   </div>
   <div id="sp-live" hidden><strong id="sp-live-name"></strong><span id="sp-live-note"></span><button id="sp-live-stop">■ Stop event</button></div>
 </header>
@@ -703,7 +711,7 @@
             <summary>Show details</summary>
             <div id="music-rows"></div>
             <p>Starts use Lab playback. Cue rules check selected offsets and fades. Full mixes need listening.</p>
-            <p>Open MovieStream → Music Sync.bat to restore missing tracks or test timing in the Lab.</p>
+            <p>Run Music Sync.bat in your Cinema folder to restore tracks. Use the Lab for playback checks.</p>
           </details>
         </div>
         <!-- /music-check --><div id="sp-load" hidden><span id="sp-load-state" role="status"></span><button id="sp-prep" type="button">Preload</button></div>
@@ -3279,6 +3287,10 @@
 <!-- music-check --><script>
 (() => {
   const byId = id => document.getElementById(id);
+  if (!window.DD_WEB && ['localhost','127.0.0.1'].includes(location.hostname)) {
+    const links = byId('room-links');
+    links.hidden = false;
+  }
   const button = byId('music-check'), summary = byId('music-summary');
   const details = byId('music-details'), rows = byId('music-rows');
   const labels = {verified:'Verified',partial:'Partial',failed:'Failed',stale:'Recheck',untested:'Untested','effects-only':'Effects only',opening:'Start checked'};
@@ -3332,7 +3344,7 @@
       details.open = !!data.otherIssues.length || !!issues || events.some(e => e.timing==='failed' || e.timing==='stale');
       details.hidden = false;
     } catch (err) {
-      summary.textContent = ['404','405'].includes(err.message) ? 'Relaunch the Cinema server to load Music Sync.' : 'Check unavailable. Run Music Sync.bat in MovieStream, then retry.';
+      summary.textContent = ['404','405'].includes(err.message) ? 'Relaunch the Cinema server to load Music Sync.' : 'Check unavailable. Run Music Sync.bat in your Cinema folder, then retry.';
     } finally { button.disabled = false; }
   };
 })();
