@@ -426,9 +426,27 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 | 🎥 [Rehearsal runner and recorder](cinema-tools/README.md#rehearse-and-review) | Runs a show with test guests. Recording adds an MP4, storyboard and timing report. | Test an interruption, check a camera cut or catch a problem that only appears on replay. |
 | 🎵 [Music Sync](music-sync/README.md) | Finds matching recordings in your indexed folder and checks cue rules offline. | After an update, identify missing tracks before rehearsing the affected scenes. |
 
+#### 🛠️ What does the Event SDK give you?
+
+**SDK means software development kit.** In Cinema, it’s the starter files, shared playback controls and tests you use to build a special event. You can ask Codex to use the kit or work with it yourself.
+
+Imagine a paper plane flying over the audience and landing in a popcorn tub.
+
+- **The SDK sets up the show.** Its generator creates a folder for *Paper Planes*, gives it a dashboard entry and adds a starter scene and tests. The shared player handles Preload, Run and Stop.
+- **You or Codex build the scene.** Decide how the plane banks around a guest, where the camera follows it and what disappears if you press Stop mid-flight.
+- **The Lab is where you try it.** Rehearse the scene with test guests, watch the recording and ask for changes before copying the approved work back.
+
+[Try the Paper Planes prompt →](#make-and-test-an-event-with-codex)
+
+#### 🔍 What if you only changed the room?
+
+<img src="docs/images/cinema-sandbox.svg" alt="Illustrated comparison of the same auditorium before and after brighter wall lamps and aisle lights." width="100%">
+
+Can you see the steps without washing out the screen? Save a room tour, edit the lighting, then [repeat the same tour and compare the views](cinema-tools/README.md#check-a-room-change). You can check the room without playing a whole event.
+
 #### 🛡️ How the Lab keeps tests separate
 
-The **Lab** is a private working copy on your PC. Codex can seat up to 135 test guests without waiting for live chat. Keep tests away from OBS and live screenings. Review the result before bringing approved edits back to your branch.
+The Lab runs a private copy on your PC with up to 135 test guests. It works without live chat or OBS. Keep tests away from live screenings and preserve your edits before refreshing the copy.
 
 **Working on several shows?** Agents can write code and run unit tests in parallel in separate workspaces. Have one coordinator run browser rehearsals one at a time on each PC. Another agent can review a saved recording while the next show plays. [Multi-agent instructions →](cinema-tools/README.md#working-with-multiple-agents)
 

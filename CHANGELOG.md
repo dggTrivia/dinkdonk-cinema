@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Event SDK and illustrated workflows](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.9)
+
+- [Cinema Tools](README.md#cinema-tools) explains what the SDK creates and what the author builds. A lighting comparison shows when to use the room sandbox.
+- The [developer guide](cinema-tools/README.md#working-with-multiple-agents) illustrates how to share a rehearsal PC. [Music Sync](music-sync/README.md) separates offline checks from playback verification.
+- Documentation only. No installation or runtime changes.
+
 ## 2026-12-31 - [Room checks and event rehearsals](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.8)
 
 - The [Cinema Tools guide](README.md#cinema-tools) now separates checking a room from playing a show. The [manual](cinema-tools/README.md#check-a-room-change) explains how to repeat a sandbox run and compare saved views.

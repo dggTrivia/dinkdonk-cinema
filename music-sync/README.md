@@ -1,5 +1,9 @@
 # nuddel Cinema Music Sync
 
+<img src="../docs/images/cinema-music.svg" alt="Music Sync reads your private index, matches recordings by content and checks cue rules offline. The dashboard shows the results." width="100%">
+
+**Is the right file installed?** Music Sync checks that locally, even after you rename a track. **Did the music start on cue?** That needs a separate [Lab playback check](../cinema-tools/README.md#record-with-music). You can check your whole folder first and rehearse the shows that need attention.
+
 On another Windows PC, use the nuddel/integrated Git checkout with Git, Python 3.11 or newer and Node.js 24 or newer. No pip or npm install is needed.
 
 1. Copy your **Cinema Event Music** folder privately, including **index.json**. Keep it outside the checkout. The index maps each recording to its exact SHA-256 digest. Filenames and subfolders can change.

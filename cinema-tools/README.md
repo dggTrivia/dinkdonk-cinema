@@ -77,6 +77,10 @@ A playable MP4 can still fail automated checks. Open `result.json` and inspect `
 
 ## Try a new show
 
+The **Event SDK (software development kit)** gives each show the same starting structure. The generator works in the Lab’s `next-sdk` copy. It registers the event with the player and adds it to the control panel there. You can run the silent starter right away, then replace its placeholder action with your own scene.
+
+For example, the commands below create `special-events/parcel/` in that copy. Use a fresh ID for a new show. To change an existing one, edit its files directly.
+
 ```powershell
 python cinema.py stage --target next-sdk
 python cinema.py create-event parcel
@@ -84,9 +88,23 @@ python cinema.py create-event parcel --write
 python cinema.py rehearse parcel --target next-sdk --quality quick --no-fx --record --repeat 2
 ```
 
-The first generator command previews the files. The second writes a silent starter and neutral cover in the isolated SDK snapshot. Review changes there. Transfer the approved event folder, tests, registry and control panel changes back to your development branch. See the [event guide](../special-events/README.md).
+The first generator command previews changes. The second writes them. Open the generated folder to see what you can change.
+
+| File | What to do with it |
+| --- | --- |
+| `event.js` | Build the action here. Clean up any props, camera changes and audio when the show ends or someone presses Stop. |
+| `metadata.json` | Review the starter details describing the show. |
+| `cover.webp` | Replace the placeholder with a cover for your show. |
+| `event.test.mjs` | Add checks for the behavior you implement. |
+| `README.md` | Follow the generated notes to test the event and its playback lifecycle. |
+
+The second half of the job is the scene itself. For *Paper Planes*, for example, you still need to build the plane, animate its flight and restore the camera if it stops halfway through. Rehearse the edited version before approval. Transfer the approved event folder, registry and control panel changes back to your development branch. See the [event guide](../special-events/README.md).
 
 ## Working with multiple agents
+
+<img src="../docs/images/cinema-parallel.svg" alt="Example schedule for three shows. Code and tests run in parallel. Rehearsals take turns while reviewers watch earlier recordings." width="100%">
+
+This is a schedule you or a coordinating agent can follow. While Show B runs, a reviewer can watch Show A’s saved MP4. The dotted lines show a finished draft waiting for the shared PC.
 
 Use one development checkout per event. Each checkout needs a distinct path and its own Lab directory. The default sibling directory works when the checkouts have different names. If you set `CINEMA_TOOLS_HOME`, use a different directory for each checkout. Keep these directories outside Git.
 

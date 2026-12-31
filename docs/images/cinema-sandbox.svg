@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="310" viewBox="0 0 1000 310" role="img" aria-labelledby="title desc">
+  <title id="title">Room sandbox · compare the same view</title>
+  <desc id="desc">Illustration of two matching auditorium views. Warmer wall lights and illuminated steps make the center aisle easier to see in the second version.</desc>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#281d36"/><stop offset="1" stop-color="#100e1a"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+      <path d="M0 0 6 3 0 6Z" fill="#ffcb86"/>
+    </marker>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#ffcd82" stop-opacity=".86"/><stop offset="1" stop-color="#ff9e65" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="screen" x2="1" y2="1">
+      <stop stop-color="#91bcd0"/><stop offset="1" stop-color="#474074"/>
+    </linearGradient>
+    <path id="seat" d="M0 21V6Q0 0 7 0H23Q30 0 30 6V21" fill="#952649" stroke="#e45c72" stroke-width="1.5"/>
+    <g id="bank">
+      <use xlink:href="#seat"/><use xlink:href="#seat" x="34"/><use xlink:href="#seat" x="68"/><use xlink:href="#seat" x="102"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#bank" x="-154"/><use xlink:href="#bank" x="22"/>
+    </g>
+    <g id="light">
+      <path fill="url(#beam)" d="M-6 0H6L36 70H-36Z"/>
+      <path fill="#ffd693" d="M-9-11H9L6 0H-6Z"/>
+    </g>
+    <clipPath id="frame"><rect x="-207" width="414" height="194" rx="12"/></clipPath>
+    <g id="room" clip-path="url(#frame)">
+      <rect x="-207" width="414" height="194" fill="#351937"/>
+      <path fill="#25132b" d="M-207 0-129 27V112L-207 180ZM207 0 129 27V112L207 180Z"/>
+      <path fill="#130e1d" d="M-207 0H207L129 27H-129Z"/>
+      <path fill="#49203d" d="M-207 180-129 112H129L207 180V194H-207Z"/>
+      <rect x="-116" y="24" width="232" height="91" rx="3" fill="#160f20"/>
+      <rect x="-93" y="30" width="186" height="76" fill="url(#screen)"/>
+      <path d="M-93 96-48 55-14 82 21 64 45 81 67 76 93 92V106H-93Z" fill="#393663"/>
+      <circle cx="54" cy="52" r="12" fill="#ffd898"/>
+      <path fill="#751f40" d="M-123 21h37l-19 59 11 31h-29ZM123 21H86l19 59-11 31h29Z"/>
+      <path fill="#b23955" d="M-117 21h15l-9 59ZM117 21h-15l9 59Z"/>
+      <path fill="#1a1023" d="M-11 114H11L38 194H-38Z"/>
+      <use xlink:href="#row" transform="translate(0 115) scale(.72)"/>
+      <use xlink:href="#row" transform="translate(0 131) scale(.88)"/>
+      <use xlink:href="#row" transform="translate(0 150) scale(1.04)"/>
+      <use xlink:href="#row" transform="translate(0 173) scale(1.24)"/>
+    </g>
+    <g id="lamps">
+      <use xlink:href="#light" transform="translate(-181 56)"/><use xlink:href="#light" transform="translate(181 56)"/>
+      <use xlink:href="#light" transform="translate(-144 67) scale(.65)"/><use xlink:href="#light" transform="translate(144 67) scale(.65)"/>
+    </g>
+  </defs>
+  <rect width="1000" height="310" fill="url(#night)" rx="20"/>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" fill="#fff0dd" font-size="22" font-weight="600">
+    <g transform="translate(245 23)">
+      <use xlink:href="#room"/><use xlink:href="#lamps" opacity=".12"/>
+      <text y="229" fill="#ffcb86">Before · Original lighting</text>
+      <text y="260" font-size="18" font-weight="400">Save the room tour</text>
+    </g>
+    <path d="M476 119H522" stroke="#ffcb86" stroke-width="4" marker-end="url(#arrow)"/>
+    <g transform="translate(755 23)">
+      <use xlink:href="#room"/><use xlink:href="#lamps"/>
+      <path d="M-9 124H9M-13 141H13M-18 161H18M-24 185H24" stroke="#ffcd84" stroke-width="4" stroke-linecap="round"/>
+      <text y="229" fill="#8ee3cb">After · Brighter aisle</text>
+      <text y="260" font-size="18" font-weight="400">Repeat the tour and compare</text>
+    </g>
+  </g>
+</svg>
