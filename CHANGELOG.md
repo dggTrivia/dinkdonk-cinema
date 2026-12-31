@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2026-12-31 - [Cinema Tools overview](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.7)
+
+- Focused the [overview](README.md#cinema-tools) on the Event SDK, rehearsal recorder and Music Sync. The guide now describes the Lab as the workspace and test guests as a rehearsal option.
+- Removed the multi-agent graphic and clarified who coordinates rehearsals. No runtime or setup changes.
+
 ## 2026-12-31 - [AI-assisted event development](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.6)
 
 - The [Cinema Tools overview](README.md#cinema-tools) explains seven tools and workflows, including how to divide independent work across agents.

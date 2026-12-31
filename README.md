@@ -419,23 +419,17 @@ This fork builds on [RBH’s DinkDonk Cinema](https://github.com/reothrowaway/di
 
 | Tool | What it does | Why it matters |
 | --- | --- | --- |
-| 🛠️ [Event SDK](cinema-tools/README.md#try-a-new-show) | Generates a starter scene, dashboard entry and tests. | Each new show starts with the same controls and test structure. |
-| 🧪 [Cinema Lab](cinema-tools/README.md#first-run) | Stages a separate copy of your Cinema. | Try changes without touching the room you use in OBS. |
-| 👥 Audience simulator | Seats up to 135 test guests using a repeatable seed. | Compare a camera fix with the same crowd, even when chat is empty. |
-| 🎥 [Rehearsal recorder](cinema-tools/README.md#rehearse-and-review) | Saves the last full play as an MP4 with a storyboard and chapters. | Jump straight to a shot and show someone what needs fixing. |
-| 📊 [Diagnostics](#-find-the-moment-worth-replaying) | Reports failed checks, long frames and audio gaps. | Give an agent the exact moment to investigate. |
-| 🎵 [Music Sync](music-sync/README.md) | Matches local recordings and checks cue rules offline. | Find missing tracks after an update before spending time on playback. |
-| 🤖 [Codex workflow](#set-up-the-lab-with-codex) | Gives agents shared instructions, commands and reports. | One agent can build a scene while another reviews the evidence from a previous run. |
+| 🛠️ [Event SDK](cinema-tools/README.md#try-a-new-show) | Generates a starter scene, dashboard entry and tests. | Spend your time on the action and camera work instead of wiring up controls for every new show. |
+| 🎥 [Rehearsal recorder](cinema-tools/README.md#rehearse-and-review) | Records the last full play and saves an MP4, storyboard, chapters and timing checks. | Jump to a camera cut, inspect a frame gap or give an agent a precise moment to fix. |
+| 🎵 [Music Sync](music-sync/README.md) | Matches local recordings and checks event cue rules offline. | Catch missing or mismatched songs after an update. Use a rehearsal to verify the actual start. |
 
-#### 🤖 Work on several events at once
+#### 🤖 Working on several events with AI
 
-<img src="docs/images/cinema-agents.svg" alt="Two agents draft and test different shows in parallel. Take turns rehearsing them, then review each recording." width="100%">
-
-Give each agent a separate checkout and Lab workspace. One can work on *Paper Planes* while another writes tests for *Falling Stars*. **Code and unit tests can run in parallel.** On the same PC, take turns staging, generating shows and running browser rehearsals. [How to split the work →](cinema-tools/README.md#working-with-multiple-agents)
+Give each agent a separate checkout and a different show. They can write code and run unit tests in parallel. Have one coordinator run rehearsals **one at a time** on the same PC. A reviewer can inspect the first recording while the next show plays. [How to split the work →](cinema-tools/README.md#working-with-multiple-agents)
 
 #### 🛡️ Safe development without a full replay every time
 
-Use a development checkout away from live screenings. The Lab runs with test guests on local ports. Leave OBS and the live room alone, and bring back only the changes you approve.
+The **Lab** is the isolated workspace where you test a copy of Cinema. Rehearsals can seat up to 135 test guests without live chat. Keep tests away from OBS and live screenings, then bring back only the edits you approve.
 
 - **Changed a rule?** Run the affected unit tests. No browser or recording needed.
 - **Changed the opening?** Run a quick test that starts the show, stops it early and checks cleanup. No need to wait for the ending.
