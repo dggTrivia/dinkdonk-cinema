@@ -10,7 +10,7 @@ export function createEvent({T,root,world,win,travel,overlay,marks,puzzled,signa
  const group=new T.Group();
  const castRoot=new T.Group();
  group.add(castRoot);
- let low,react,mix,clip,cat,sky,orb,caption;
+ let low,react,mix,clip,cat,sky,orb,caption,captionPosition;
  let flash,theme,themeReady,disposed=false;
  const rig=new Map();
  const at=name=>rig.get(name),V=T.Vector3,pi=Math.PI;
@@ -473,15 +473,19 @@ export function createEvent({T,root,world,win,travel,overlay,marks,puzzled,signa
   travel(s,focus,eye,fov,amount,zoom);
  }
 
+ const captionPositions={
+  lowerCenter:{top:'',bottom:'9%',insetInline:'14%',textAlign:'center'},
+  upperLeft:{top:'9%',bottom:'',insetInline:'9% 14%',textAlign:'left'}
+ };
  const script=[
   [14,16.4,'Ace','You called me in for a cat?'],
   [16.65,19.5,'Rook','He’s carrying a missing galaxy.'],
   [23.15,25.72,'Ace','You let him wear it?'],
   [26.45,29.35,'Rook','We tried a leash.'],
   [36.4,39.35,'Ace','This wasn’t on the floor plan.'],
-  [47.7,50.65,'Rook','Neither was the sky.'],
-  [54.45,57.83,'Ace','Is that your ride?'],
-  [63.3,66.45,'Rook','I think it’s his.'],
+  [47.7,50.65,'Rook','Neither was the sky.','upperLeft'],
+  [54.45,57.83,'Ace','Is that your ride?','upperLeft'],
+  [63.3,66.45,'Rook','I think it’s his.','upperLeft'],
   [73.6,76.55,'Ace','Interstellar technology.'],
   [77.05,79.22,'Rook','Still a red dot.'],
   [82.2,85.23,'Ace','What do we tell the room?'],
@@ -493,6 +497,11 @@ export function createEvent({T,root,world,win,travel,overlay,marks,puzzled,signa
   const line=script.find(([start,end])=>t>=start&&t<end);
   const content=line?(line[2]==='Ace'?'J':'K')+': '+line[3]:'';
   if(caption.textContent!==content)caption.textContent=content;
+  const position=line?.[4]??'lowerCenter';
+  if(captionPosition!==position){
+   Object.assign(caption.style,captionPositions[position]);
+   captionPosition=position;
+  }
   caption.style.opacity=line?String(pulse(line[0],line[0]+.14,line[1]-.12,line[1],t)):'0';
  }
 
@@ -579,7 +588,9 @@ export function createEvent({T,root,world,win,travel,overlay,marks,puzzled,signa
    clip?.reset();
    overlay.style.display='block';
    caption=win.document.createElement('div');
-   caption.style.cssText='position:absolute;bottom:9%;inset-inline:14%;text-align:center;white-space:normal;color:#f7f7f9;font:600 31px/1.35 Arial,sans-serif;text-shadow:0 2px 5px #000,0 1px 16px #000;pointer-events:none;opacity:0';
+   caption.style.cssText='position:absolute;white-space:normal;color:#f7f7f9;font:600 31px/1.35 Arial,sans-serif;text-shadow:0 2px 5px #000,0 1px 16px #000;pointer-events:none;opacity:0';
+   captionPosition='lowerCenter';
+   Object.assign(caption.style,captionPositions[captionPosition]);
    marks.append(caption);
    if(o.sound||o.music)score(effect,o.music?theme:null);
   },close(){

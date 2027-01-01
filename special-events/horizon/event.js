@@ -322,7 +322,7 @@ function buildEvent({T,root,win,marks,travel,world,signal},{scene,lot,paint,moni
   // Keep the billboard's far edge in front of the curved wall during the knock insert.
   head.renderOrder=4;
   head.material.depthTest=t<30||t>43;
-  hero.position.set(x-.15*bow+.046*knock,y+bounce,z);
+  hero.position.set(x+.06*bow+.046*knock,y+bounce,z);
   hero.visible=t<104.75;
   head.material.opacity=1-r(103.6,104.75);
   head.scale.set((1.08+.08*land-.04*hop)*retreat,h,1);

@@ -249,7 +249,7 @@ export async function shoot(T,win,cast,width=1280){
     // Tuck the line behind the avatar so it never crosses the eyes.
     behind.set(0,0,-.045).applyQuaternion(cam.quaternion);
     if(line.visible){
-      attachment.set(sweatShot?-.072:0,sweatShot?.24:.095,-.084).applyQuaternion(face.quaternion).add(head);
+      attachment.set(sweatShot?-.072:0,.095,-.084).applyQuaternion(face.quaternion).add(head);
       layCable(line,(point,u)=>{
         point.copy(attachment).lerp(hook,u);
         const belly=Math.sin(pi*u);

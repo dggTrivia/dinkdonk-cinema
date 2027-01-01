@@ -112,7 +112,9 @@ export function createEvent({T,root,world,win,signal,travel,marks,ref}){
   weather.frame(t,mouth,seat,dark,wind,lift);
   props.frame(t,seat,mouth);
   hero.copy(seat).lerp(mouth,lift);
-  hero.x+=swirl*.76*Math.sin(t*2.74);hero.z+=swirl*.57*Math.cos(t*2.74);
+  // Keep the lift inside the crown trim when the outermost seats swing toward a wall.
+  const wallBias=1.05*(1-sm(x,.8,1.6)-sm(x,16.1,16.9));
+  hero.x+=swirl*(.76*Math.sin(t*2.74)+wallBias);hero.z+=swirl*.57*Math.cos(t*2.74);
   hero.y-=.32*lift;
   const blackout=Math.max(pulse(.22,.91,1.32,1.93),pulse(51.88,51.98,52.14,52.46),
    pulse(64.51,64.8,65.15,65.51),pulse(95.42,96.32,97.44,99.75));

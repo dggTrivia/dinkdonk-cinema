@@ -5,9 +5,18 @@ import {prepareBudget} from './prepare-budget.js';
 export async function frontRowMask(T,root,signal){
  const changes=[],yieldIfBusy=prepareBudget(signal);
  const apply=hidden=>{
-  for(const {mesh,original,masked} of changes){
-   if(hidden&&mesh.geometry===original)mesh.geometry=masked;
-   if(!hidden&&mesh.geometry===masked)mesh.geometry=original;
+  for(const change of changes){
+   const {mesh,original,masked}=change;
+   const current=mesh.geometry;
+   if(hidden){
+    if(current===masked)continue;
+    if(current!==original&&current!==mesh.userData.fullGeometry)continue;
+    change.previous=current;
+    mesh.geometry=masked;
+   }else{
+    if(current===masked)mesh.geometry=change.previous;
+    change.previous=null;
+   }
   }
  };
  apply.dispose=()=>{
@@ -16,13 +25,16 @@ export async function frontRowMask(T,root,signal){
    for(const name of Object.keys(masked.attributes))masked.deleteAttribute(name);
    masked.dispose();
   }
+  changes.length=0;
  };
  try{
   for(const name of ['Static','Seats']){
    const meshes=[];
    root.getObjectByName(name)?.traverse(mesh=>{if(mesh.isMesh)meshes.push(mesh)});
    for(const mesh of meshes){
-    const original=mesh.geometry,p=original.attributes.position,idx=original.index?.array;
+    // Idle preload can see the room's cut geometry, which is removed when Run starts.
+    const original=mesh.geometry,full=mesh.userData.fullGeometry??original;
+    const p=full.attributes.position,idx=full.index?.array;
     const seats=name==='Seats',blocked=new Uint8Array(p.count);
     for(let start=0;start<p.count;start+=4096){
      const pause=yieldIfBusy();if(pause)await pause;
@@ -46,9 +58,9 @@ export async function frontRowMask(T,root,signal){
     }
     if(written===count)continue;
     const masked=new T.BufferGeometry();
-    for(const [key,attr] of Object.entries(original.attributes))masked.setAttribute(key,attr);
+    for(const [key,attr] of Object.entries(full.attributes))masked.setAttribute(key,attr);
     masked.setIndex(new T.BufferAttribute(keep.slice(0,written),1));
-    changes.push({mesh,original,masked});
+    changes.push({mesh,original,masked,previous:null});
    }
   }
  }catch(error){
