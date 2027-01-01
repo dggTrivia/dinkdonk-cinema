@@ -175,7 +175,8 @@ export function roomPass(renderer,agx=null,lights=null){
    depthFunc:T.AlwaysDepth,depthWrite:true,
    uniforms:{house:{value:false},agx:{value:agx},lobby:{value:false},core:{value:core.texture},halo:{value:pong.texture},src:{value:hdr.texture},bg:{value:new T.Color()},strength:{value:.26},
     depthMap:{value:hdr.depthTexture},inv:{value:new T.Matrix4()},occlusion:{value:1},haze:{value:1},toHall:{value:0},dusk,ember,...torchPicture,
-    wallMotion:{value:0},viewToHall:{value:new T.Matrix4()}},
+    wallMotion:{value:0},viewToHall:{value:new T.Matrix4()},night:{value:new T.Vector4()},
+    eventViewToHall:{value:new T.Matrix4()},keyPoint:{value:new T.Vector4()},fillPoint:{value:new T.Vector4()}},
    vertexShader:`varying vec2 coord;
    void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;${torchScreen}
@@ -184,7 +185,12 @@ export function roomPass(renderer,agx=null,lights=null){
    uniform vec3 bg;
    uniform float strength;
    uniform float occlusion,haze,wallMotion,toHall,dusk,ember;
-   uniform mat4 viewToHall;
+   uniform mat4 viewToHall,eventViewToHall;
+   uniform vec4 night,keyPoint,fillPoint;
+   float falloffAt(vec3 p,vec4 light,float radius){
+    vec3 delta=p-light.xyz;
+    return light.w*exp2(-dot(delta,delta)/radius);
+   }
    uniform sampler2D depthMap;
    uniform mat4 inv;
    vec3 pointAt(vec2 xy){
@@ -371,6 +377,32 @@ export function roomPass(renderer,agx=null,lights=null){
      gl_FragColor.rgb=max(vec3(0.),mix(vec3(l),c,1.+ember*mix(.08,.46,warm)));
     }
     gl_FragColor.rgb+=bg*(lobby?max(1.-pixel.a,smoothstep(64.,95.,-p.z)*haze):max(0.,1.-pixel.a));
+    if(house && night.x>0.){
+      vec3 local=(eventViewToHall*vec4(p,1.)).xyz;
+      vec3 base=gl_FragColor.rgb;
+      float lum=dot(base,vec3(.25,.65,.10));
+      float blue=smoothstep(-.005,.10,base.b-base.r);
+      float warmth=smoothstep(.002,.11,base.r-base.b);
+      float hot=smoothstep(.35,.92,lum);
+      float coldLight=falloffAt(local,keyPoint,2.2);
+      float rim=falloffAt(local,fillPoint,1.65);
+      float clearSky=smoothstep(6.55,7.5,local.y);
+      float win=clamp(blue*.87+clearSky*.67+hot*(1.-warmth)*.55,0.,1.);
+      vec3 nightColor=mix(base*.25+lum*.75,base,.37)*vec3(.19,.37,.63);
+      nightColor*=1.-.66*warmth;
+      nightColor=mix(nightColor,base*vec3(.77,.92,1.08),win);
+      // Camera-distance extinction. Black stays black at the lens, the far
+      // wall picks up a little of the blue skylight between flying silhouettes.
+      float mist=smoothstep(2.,17.,length(p))*(1.-clearSky);
+      nightColor+=vec3(.003,.009,.018)*mist*night.y;
+      float bounce=(1.-win*.72)*(.018+.39*sqrt(max(0.,lum)));
+      nightColor+=bounce*(coldLight*vec3(.34,.75,1.)+rim*vec3(.14,.32,.66));
+      // Let nearby practical light retain warm face and prop markings.
+      nightColor=mix(nightColor,base*vec3(.79,.81,.89),night.z*warmth*clamp(rim,0.,1.));
+      vec2 edge=(coord-.5)*vec2(1.25,1.);
+      nightColor*=1.-.57*smoothstep(.14,.65,dot(edge,edge));
+      gl_FragColor.rgb=mix(base,nightColor,night.x);
+    }
     #include <colorspace_fragment>
    }`
   });
@@ -440,6 +472,13 @@ export function roomPass(renderer,agx=null,lights=null){
     const house=aud;
     grade.uniforms.haze.value=1-T.MathUtils.smoothstep(camera.position.y,28,40);
     grade.uniforms.house.value=house;
+    const sceneLight=house&&scene.userData.eventLight,uniforms=grade.uniforms;
+    if(sceneLight){
+      uniforms.night.value.copy(sceneLight.night);
+      uniforms.eventViewToHall.value.copy(sceneLight.toLocal).multiply(camera.matrixWorld);
+      uniforms.keyPoint.value.copy(sceneLight.keyPoint);
+      uniforms.fillPoint.value.copy(sceneLight.fillPoint);
+    }else uniforms.night.value.setScalar(0);
     grade.uniforms.lobby.value=lobby;
     grade.uniforms.toHall.value=toHall;
     aimTorches(aud?hallQuake.quake.value?hallQuake:null:lights?.uniforms?.quake?.value?lights.uniforms:null,camera,aud?hall??=scene.getObjectByName('audRoot'):null);

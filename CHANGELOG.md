@@ -1,6 +1,37 @@
 # nuddel Cinema change notes
 
-## 2027-01-01 · Two Knocks V11.1
+## 2027-01-01 · [18 shows and five remaster fixes](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2027.01.01.3)
+
+Nuddel Cinema now has 18 shows. This release adds Marauder’s Map and Dementors, expands Minecraft Mining and improves five existing shows.
+
+### New shows
+
+- **Marauder’s Map** lets the host choose a finder, a discovery seat, a patrol route and a reveal featuring 4THOT or Bing.
+- **Dementors** pairs a selected guest with an on-duty moderator janitor for a 112-second rescue. Both new shows have separate controls for effects and optional music.
+
+### Updated shows
+
+- **Minecraft Mining** restores the cave, lava, Herobrine, sign, audience reactions and impact mix. Music keeps its 46-second source offset.
+- **Western Showdown** keeps the holsters visible during the draw.
+- **The Truman Show** refines the farewell bow.
+- **Golden Heist** fixes the cable attachment.
+- **NOPE** clears the roofline during the lift.
+- **Men in Black** moves three captions clear of the characters.
+- The dashboard now calls the existing V11.1 show **LOTR Balrog**.
+
+### Tools and setup
+
+Cinema Tools supports rehearsing the two new shows. Music Sync now checks 21 score files including three alternates. Cinema Event Director adds guidance for combining prerendered scenery with live guests.
+
+Keep existing launcher and OBS source settings. Back up local edits, private media and settings before updating. Run Music Sync to check the expanded inventory. Private scores and film originals remain outside GitHub. Leave music off for the new shows if you only have the bundled effects.
+
+### Verification and limits
+
+The isolated build passed 105 Node tests and four Music Sync tests. All five remasters passed Stop and two complete replays. Men in Black needed a fresh session after a timeout. Some Lab recordings showed uneven frame timing or gaps in the audio samples.
+
+All ten Dementors replays restored the room. Two of four x264 runs showed stalls during playback. The four NVENC runs and two runs without recording showed no viewer gaps over 100 ms during playback. The encoder change applies only to the private test recorder. These checks do not establish a universal fix or verify live OBS performance.
+
+## 2027-01-01 · LOTR Balrog V11.1
 
 - A seated guest leads four companions through the Great Hall. The updated bridge sequence adds a whip catch and a brighter White Wizard return.
 - Separate music and effects controls let the private score follow the selected guest from the first knock to the original seat. Keep both score cuts outside Git. The four bundled files replace the previous scenes and effects at their existing paths.

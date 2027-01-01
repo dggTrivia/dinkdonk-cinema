@@ -45,10 +45,11 @@ NAMES = dict(
     western="Western",
     sorting="Sorting Hat",
     whiplash="Whiplash",
-    lotr="Two Knocks",
+    lotr="LOTR Balrog",
     heist="Golden Heist",
     ufo="UFO",
-    **{"dune-training": "Dune"},
+    dementors="Dementors",
+    **{"dune-training": "Dune", "marauders-map": "Marauder’s Map"},
 )
 EFFECTS = {"heist", "ufo"}
 

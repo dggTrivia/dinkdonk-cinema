@@ -13,8 +13,9 @@ class RehearsalError(RuntimeError):
     pass
 
 
-VIEWER_PROBE = """() => {
-    const hall = window.__threeRoom?.hall;
+VIEWER_PROBE = """event => {
+    const room = window.__threeRoom;
+    const hall = room?.hall;
     const hallState = hall?.status();
     const agents = hall?.win?.worldHall?.agents;
     const state = agents?.status();
@@ -23,11 +24,23 @@ VIEWER_PROBE = """() => {
     const cast = (hall?.win?.DD_AUD?.figures() || [])
         .filter(f => f.nick.startsWith('Rehearsal') && f.back && f.seen && !f.asleep)
         .map(({nick, em, seed, pos}) => ({nick, emote: em, seed, position: pos.slice(0, 2)}));
-    const renderer = window.__threeRoom?.renderer;
+    const renderer = room?.renderer;
+    const html = hall?.win?.document.documentElement;
+    let dementors = null;
+    if (event === 'dementors') {
+        const aud = hallState?.room === 'aud' && hallState.layoutReady ? hall.win.DD_AUD : undefined;
+        const roster = aud?.dementorsRoster?.();
+        const moderator = aud?.jan?.().list.find(j => j.nick === 'FixtureMop');
+        dementors = {
+            ready: !!(roster?.canRun && roster.moderators.length && roster.victims.some(v => v.eligible)),
+            moderatorMoving: !!(moderator && !moderator.leaving && !moderator.mopping),
+            lightingActive: !!room?.scene?.userData.eventLight,
+        };
+    }
     return {atMs,
         room: hallState?.room ?? null, destination: hallState?.destination ?? null,
-        direction: hallState?.direction ?? null, state, timing, cast,
-        overlay: hall?.win?.document.documentElement.classList.contains('agents') ?? null,
+        direction: hallState?.direction ?? null, state, timing, cast, dementors,
+        overlay: html ? html.classList.contains('agents') || html.classList.contains('dementors-dolly') : null,
         visible: document.documentElement.classList.contains('hall-on'),
         contextLost: renderer?.getContext()?.isContextLost() ?? null};
 }"""
@@ -50,6 +63,7 @@ PANEL_PROBE = """button => {
         capacity: get('lab-seats')?.textContent};
 }"""
 
+DEMENTORS_CAST_TIMEOUT = 75
 START_COMMANDS = {'labKiss', 'labDig', 'labFeature', 'labAgents'}
 FIXTURE_SCRIPT = Path(__file__).with_name('driver-fixture.js')
 PANEL_FIXTURE = Path(__file__).with_name('panel-fixture.js')
@@ -73,6 +87,7 @@ def fixture_source(source, guests, seed, layout='standard', *, adjustable=False)
           if (seatNow({{ nick, seed, emote, color: '#fff', tokens: [], seat: seatId(seat) }})) {{
             const actor = walkers.get(nick.toLowerCase());
             actor.labExtra = actor.qaGuest = true;
+            actor.testSeat = true;  // Match dashboard Fill seats for moderator casting.
           }}
         }}
         break;
@@ -189,6 +204,9 @@ def status_for(result, viewer, panel, host, owned_tokens, ack):
         reason = 'WRONG_PHASE'
     elif 'repair' in block or 'cataclysm' in block or 'repair' in hint or 'cataclysm' in hint:
         reason = 'ROOM_BLOCKED'
+    elif (result['event'] == 'dementors' and disabled
+          and hint == 'wait for a moderator janitor to start mopping on the front floor.'):
+        reason = 'WAITING_MODERATOR'
     elif disabled and any(text in hint for text in ('seat', 'guest', 'participant', 'eligible', 'choose another chatter')):
         reason = 'NO_ELIGIBLE_CAST'
     elif disabled and ('camera' in hint or world.get('direction')):
@@ -276,7 +294,7 @@ class Driver:
 
     async def sample(self):
         viewer, panel = await asyncio.gather(
-            self.viewer.evaluate(VIEWER_PROBE), self.panel.evaluate(PANEL_PROBE, self.run_button),
+            self.viewer.evaluate(VIEWER_PROBE, self.event), self.panel.evaluate(PANEL_PROBE, self.run_button),
         )
         lobby = next((s for s in self.screens if s.get('page') == 'lobby'), None)
         host = next((s for s in self.screens if s.get('page') == 'auditorium'), {})
@@ -373,9 +391,20 @@ class Driver:
             fixture['method'] = 'fresh empty room'
         self.result['checks']['fixture_count'] = 'passed'
         await self.wait('The Fill command to finish', lambda v, p, h, s: 'Filling empty seats' not in (p.get('fillFeedback') or ''))
+        if self.event == 'dementors':
+            await self.ensure_dementors_moderator()
         self.name = await self.panel.locator('#sp-name').inner_text()
         await self.configure()
         self.publish()
+
+    async def ensure_dementors_moderator(self):
+        if not getattr(self, '_moderator_sent', False):
+            # Feed the isolated viewer one moderator visit. Let normal room logic
+            # move the janitor to the apron and decide when a pairing is valid.
+            await self.viewer.evaluate("""() => window.__threeRoom.hall.win.SB.emit('msg', {
+                nick:'FixtureMop', features:['moderator'], data:'', text:'', emotes:[], tags:[], time:Date.now()
+            })""")
+            self._moderator_sent = True
 
     async def configure(self):
         music_fields = {
@@ -383,6 +412,7 @@ class Driver:
             'kiss': 'kiss-music', 'agent': 'agent-music', 'dig': 'dig-music', 'tunnel': 'tunnel-music',
             'oz': 'oz-music', 'western': 'western-music', 'cctv': 'night-bed', 'horizon': 'sky-music',
             'nope': 'nope-music', 'dune-training': 'dune-music',
+            'marauders-map': 'map-score', 'dementors': 'dementors-music',
         }
         sound_fields = {'kiss': 'kiss-fx', 'agent': 'agent-sound', 'dig': 'dig-sound'}
         sound = self.result.setdefault('options', {}).get('sound', True)
@@ -401,6 +431,10 @@ class Driver:
                 sound, self.event == 'dig', music])
         self.result['options'].update(music=music, sound=sound)
 
+    def run_ready(self, viewer, panel, host, status):
+        return (panel['canRun'] and panel['picker'] == self.event and status['reason'] in ('READY', 'IDLE')
+                and (self.event != 'dementors' or viewer['dementors']['ready']))
+
     async def choose_cast(self):
         if self.event == 'kiss':
             _, _, host, _ = await self.sample()
@@ -412,6 +446,11 @@ class Driver:
                 await self.click('#kiss-right')
                 self.result['options']['cast'] = [pick['nick'], pick['right']]
                 self.result['fixture']['castScope'] = 'Fixture identities and spotlight pair are seeded. The show selects and orders its own teaser pairs.'
+            return
+        if self.event == 'dementors':
+            # Leave Auto selected and let the room rotate janitors naturally.
+            await self.wait('Moderator mopping with an eligible seated guest',
+                            self.run_ready, timeout=DEMENTORS_CAST_TIMEOUT)
             return
         if self.event == 'dig':
             fields = ['dig-guest']
@@ -476,11 +515,23 @@ class Driver:
     async def assert_restored(self, before, *, stopped):
         # Completed shows may release a guest. Dig can lose its miner to lava.
         expected_cast_outcome = not stopped and self.event in ('ufo', 'nope', 'horizon', 'dig')
-        viewer, _, host, _ = await self.wait(
+
+        def restored(v, p, h, s):
+            if (s['state'] != 'idle' or s['room'] != 'auditorium' or p['stopVisible']
+                    or v['overlay'] or not v['visible'] or not h.get('id')):
+                return False
+            if self.event == 'dementors':
+                check = v['dementors']
+                if check['lightingActive'] or (h.get('agents') or {}).get('active'):
+                    return False
+                # The released janitor may leave the mop mark for another spot immediately.
+                return (p['canRun'] and check['ready']
+                        or s['reason'] == 'WAITING_MODERATOR' and check['moderatorMoving'])
+            return p['canRun'] or (expected_cast_outcome and s['reason'] == 'NO_ELIGIBLE_CAST')
+
+        viewer, _, _, _ = await self.wait(
             'Renderer idle, auditorium visible, host lock released and event overlay removed',
-            lambda v, p, h, s: s['state'] == 'idle' and s['room'] == 'auditorium'
-            and (p['canRun'] or (expected_cast_outcome and s['reason'] == 'NO_ELIGIBLE_CAST'))
-            and not p['stopVisible'] and not v['overlay'] and v['visible'] and h.get('id'),
+            restored,
             timeout=18,
         )
         if viewer['contextLost']:
@@ -490,7 +541,7 @@ class Driver:
             # Only the named thief keeps Golden Glorp after a successful heist.
             thief = self.result['options']['cast'][0]
             expected = [dict(actor, emote='glorp') if actor['nick'] == thief else actor for actor in before]
-        if self.event in ('kiss', 'heist', 'tunnel', 'miniature', 'lotr') and viewer['cast'] != expected:
+        if self.event in ('kiss', 'heist', 'tunnel', 'miniature', 'marauders-map', 'dementors', 'lotr') and viewer['cast'] != expected:
             self.result['castMismatch'] = {'expected': expected, 'actual': viewer['cast']}
             raise RehearsalError('The seated fixture changed after an event expected to restore its guests.')
         metrics = await self.viewer.evaluate("""() => {
@@ -506,13 +557,11 @@ class Driver:
     async def play(self, *, stopped=False, record=None, double_click=False, escape=False, observer=None):
         self.epoch += 1
         await self.choose_cast()
+
+        ready_timeout = DEMENTORS_CAST_TIMEOUT if self.event == 'dementors' else 25
         viewer, panel, host, status = await self.wait(
-            'Run event enabled for the intended selection',
-            lambda v, p, h, s: p['canRun'] and p['picker'] == self.event and s['reason'] in ('READY', 'IDLE'),
-            timeout=25,
+            'Run event enabled for the intended selection', self.run_ready, timeout=ready_timeout,
         )
-        cast_before = viewer['cast']
-        warm = status['state'] == 'ready'
         before = len(self.commands)
         if record is not None:
             await record.start()
@@ -520,6 +569,13 @@ class Driver:
             if capture_start is None:
                 capture_start = await self.viewer.evaluate('() => performance.timeOrigin + performance.now()')
             await self.viewer.wait_for_function('start => performance.timeOrigin + performance.now() >= start + 600', arg=capture_start, timeout=6000)
+            if self.event == 'dementors':
+                # The moderator may have moved while the recorder initialized.
+                viewer, _, _, status = await self.wait(
+                    'Dementors Run still eligible after the recording lead-in', self.run_ready, timeout=ready_timeout,
+                )
+        cast_before = viewer['cast']
+        warm = status['state'] == 'ready'
         if double_click:
             await self.panel.locator('#' + self.run_button).evaluate('button => {button.click(); button.click();}')
         else:
@@ -531,8 +587,8 @@ class Driver:
                 if not issued():
                     await self.wait('Original selection still ready without a Run command',
                                     lambda v,p,h,s: issued() or (s['state'] == status['state']
-                                    and p['canRun'] and p['picker'] == self.event
-                                    and s['reason'] in ('READY','IDLE')), timeout=15)
+                                    and self.run_ready(v,p,h,s)),
+                                    timeout=DEMENTORS_CAST_TIMEOUT if self.event == 'dementors' else 15)
                     if not issued():
                         self.result.setdefault('observations', []).append(
                             'Retried Run with keyboard after click issued no request.')
@@ -558,6 +614,13 @@ class Driver:
         if not stopped:
             self.result['startMs'] = round(start, 2)
             self.result['markers'] = [{'id': 'start', 'label': 'First playable shot', 'seconds': 0}]
+            cues = {
+                'dementors': [('wand', 'Wand launch', 72), ('home', 'Camera return', 109)],
+                'marauders-map': [('ink', 'First footprints', 13.8), ('floor', 'Return to floor', 56.25)],
+                'dig': [('damage', 'First impact', 25.42), ('last', 'Last impact', 27.82)],
+            }
+            for key, label, second in cues.get(self.event, ()):
+                self.result['markers'].append(dict(id=key, label=label, seconds=second))
             if self.event == 'kiss' and timing.get('duration'):
                 lead = timing['duration'] - 12
                 if lead > 0:

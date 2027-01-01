@@ -6,7 +6,7 @@ Keep an action in the auditorium when a familiar seat, screen or neighbor makes 
 
 Choose where the camera can go before building scenery. For a new area, block out the floor, openings, guest and largest object in the actual renderer. Check what a reverse angle exposes and whether the path passes behind seats, through the door or over a change in floor height. Use the labelled in-page blockout and review steps in `docs/workflows/design.md` before styling a substantial layout.
 
-Keep the cast and action real-time when the guest, camera path or interaction must vary. Consider a prerendered plate for a fixed view with costly scenery or motion. Leave room for the live emote and decide what crosses in front of it, where its contact shadow goes and how the entry and exit match. Two Knocks uses a real auditorium walker and reserved seat in `special-events/lotr/event.js`. Its custom passage and bridge are plates with live portrait compositing in `special-events/lotr/plates.js` and `special-events/lotr/bridge.js`.
+Keep the cast and action real-time when the guest, camera path or interaction must vary. Consider a prerendered plate for a fixed view with costly scenery or motion. Leave room for the live emote and decide what crosses in front of it, where its contact shadow goes and how the entry and exit match. LOTR Balrog uses a real auditorium walker and reserved seat in `special-events/lotr/event.js`. Its custom passage and bridge are plates with live portrait compositing in `special-events/lotr/plates.js` and `special-events/lotr/bridge.js`.
 
 ## Build for the intended angle
 

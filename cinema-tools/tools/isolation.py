@@ -193,6 +193,8 @@ class Room:
                         await route.abort()
                 await context.route('**/*',fence)
                 await context.add_init_script("""window.WebSocket=class extends EventTarget{static OPEN=1;readyState=3;send(){}close(){}};
+                    // OS speech can bypass --mute-audio. Keep recorded dialogue on Web Audio.
+                    Object.defineProperty(window, 'speechSynthesis', {value: undefined});
                     for(const key of ['getDisplayMedia','getUserMedia']) if(navigator.mediaDevices)
                         navigator.mediaDevices[key]=()=>Promise.reject(new Error('QA offline'));""")
                 if capture:

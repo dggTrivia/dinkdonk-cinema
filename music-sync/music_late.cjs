@@ -526,6 +526,133 @@ async function lotr() {
     scope:'Departure/return stem cues, walk-loop wrapping, door alignment, private plate restarts and disabling the room stems. Plate audio content is unmeasured.'};
 }
 
+async function maraudersMap() {
+  const js = eventSource('marauders-map');
+  const foley = eventSource('marauders-map','foley.js');
+  const music = eventSource('marauders-map','audio/score.js');
+  const url = 'file:///candidate/special-events/marauders-map/event.js';
+  const source = js.slice(js.indexOf('export function createEvent('))
+    .replace('export function','function').replaceAll('import.meta.url','moduleUrl');
+  const soundSource = foley.replaceAll('export function','function')
+    .replaceAll('import.meta.url','moduleUrl');
+  const scoreSource = music.slice(music.indexOf('export function createScore('))
+    .replace('export function','function').replaceAll('import.meta.url',"new URL('audio/score.js',moduleUrl)");
+  const cases = [];
+  for (const [sound,music,missing,preloadMusic=music] of [
+    [true,true,false], [true,false,false], [false,true,false], [false,false,false],
+    [true,true,true], [true,true,false,false],
+  ]) {
+    const score = media({load(){},removeAttribute(){}});
+    const signal = new AbortController().signal;
+    const online = audioClock();
+    let effects = 0;
+    let registrations = 0;
+    online.state = 'running';
+    online.createBufferSource = () => ({
+      playbackRate:{}, connect(){}, start(){effects += 1;},
+    });
+    online.createStereoPanner = () => ({pan:{},connect(){}});
+    const createGain = online.createGain.bind(online);
+    online.createGain = () => ({...createGain(),disconnect(){}});
+    online.createMediaElementSource = () => ({connect(){},disconnect(){}});
+    online.close = () => Promise.resolve();
+    function AudioContext(){return online}
+    function OfflineAudioContext(){return {decodeAudioData:async () => ({})}}
+    const Win = {AudioContext,OfflineAudioContext,Audio:function Audio(){return score},worldHall:{},
+      requestAnimationFrame:callback => queueMicrotask(callback),
+      document:{
+        createElement:() => ({style:{},dataset:{},getContext:() => ({}),remove(){}}),
+        getElementById:() => ({append(){}}),
+      },
+    };
+    const helpers = {
+      Audio:Win.Audio, AudioContext, OfflineAudioContext, window:Win, URL, moduleUrl:url,
+      console:{warn(){}},
+      fetch:async () => ({ok:true,arrayBuffer:async () => new ArrayBuffer(0)}),
+      waitForMedia:async () => {if(missing)throw new Error('Missing score');},
+      registerScore(owner,track){assert.equal(owner,signal);assert.equal(track,score);registrations += 1;return track;},
+      releaseMedia(track){track?.pause();},
+      createMap:() => ({prepare(){},draw(){}}),mapPortraits:() => [],
+      createPaper:() => ({prepare(){},begin(){},frame(){},close(){}}),
+      portraits:() => ({load(){},portrait:null,at(){}}),
+    };
+    const factory = evaluate([soundSource,scoreSource,source,';createEvent;'].join('\n'),helpers);
+    const event = factory({
+      T:{Group:class {removeFromParent(){}},CanvasTexture:class {}},
+      root:{add(){}},world:{compileEvent(){}},win:Win,signal,
+    });
+    await event.prepare({music:preloadMusic});
+    assert.deepEqual(score.calls.filter(call => call.action === 'play'),[]);
+    assert.equal(Boolean(score.src),preloadMusic);
+    assert.equal(event.duration,66);
+    await event.begin({finder:{emote:'PEPE'},variant:'4THOT',route:'screen',sound,music});
+    if(music)assert.ok(score.src.endsWith('/audio/score.webm'));
+    // Sample the first paper tick on the real event clock.
+    event.frame(1.55,{});
+    assert.equal(effects,sound ? 1 : 0);
+    assert.deepEqual(score.calls.filter(call => call.action === 'play'),
+      music && !missing ? [{action:'play',second:0}] : []);
+    assert.equal(registrations,music && !missing ? 1 : 0);
+    event.close();
+    assert.equal(score.paused,true);
+    cases.push({sound,music,missing,preloadMusic,effects,registrations});
+  }
+  return {duration:66,cases,scope:'Opening score, effects and Music switches, missing score fallback and close. Baked audio is not simulated.'};
+}
+
+async function dementors() {
+  const js = eventSource('dementors');
+  const sound = eventSource('dementors','sound.js');
+  const source = sound.slice(sound.indexOf('export function createSound('))
+    .replace('export function','function').replaceAll('import.meta.url','moduleUrl');
+  assert.match(js,/\bduration:\s*112\b/);
+  const cases = [];
+  for (const [sound,music,missing] of [
+    [true,true,false], [true,false,false], [false,true,false], [false,false,false],
+    [true,true,true],
+  ]) {
+    const tracks = [];
+    const registrations = [];
+    const signal = new AbortController().signal;
+    const win = {document:{createElement(){
+      const track = media({load(){}});
+      tracks.push(track);
+      return track;
+    }}};
+    const createSound = evaluate(source + ';createSound;',{
+      URL,moduleUrl:'file:///candidate/special-events/dementors/sound.js',
+      console:{warn(){}},
+      waitForMedia:async track => {
+        if(missing && track.src.endsWith('/converge.webm'))throw new Error('Missing score');
+      },
+      registerScore(owner,track){assert.equal(owner,signal);registrations.push(track);return track;},
+      releaseMedia(track){track.pause();},
+    });
+    const audio = createSound(win,signal);
+    await audio.prepare();
+    assert.equal(tracks.length,2);
+    const [fx,score] = tracks;
+    assert.ok(fx.src.endsWith('/audio/janitor-boost.webm'));
+    assert.ok(score.src.endsWith('/audio/converge.webm'));
+    const plays = track => track.calls.filter(call => call.action === 'play');
+    assert.equal(plays(fx).length+plays(score).length,0);
+    audio.begin({sound,music,side:1,hook:-1});
+    assert.deepEqual(plays(fx),sound ? [{action:'play',second:0}] : []);
+    assert.deepEqual(plays(score),music && !missing ? [{action:'play',second:0}] : []);
+    assert.ok(registrations.every(track => track === score));
+    if(music && !missing)assert.equal(registrations.length,1);
+    if(missing)assert.equal(registrations.length,0);
+    audio.frame(72);
+    if(sound)near(fx.currentTime,72);
+    if(music && !missing)near(score.currentTime,72);
+    audio.close();
+    assert.ok(fx.paused && score.paused);
+    audio.dispose();
+    cases.push({sound,music,missing});
+  }
+  return {duration:112,cases,scope:'Opening tracks, independent switches, missing score fallback, clock recovery and close. The mastered mix is not simulated.'};
+}
+
 function heist() {
   const js = eventSource('heist');
   const film = eventSource('heist','heist-film.js');
@@ -602,7 +729,7 @@ async function ufo() {
 async function main() {
   const checker = createHash('sha256').update(readFileSync(__filename)).digest('hex');
   const checks = {nope, dig:minecraft, oz, 'dune-training':dune, cctv, horizon, sorting,
-    agent,kiss,western,kernel,whiplash,tunnel,lotr,heist,ufo};
+    agent,kiss,western,kernel,whiplash,tunnel,lotr,'marauders-map':maraudersMap,dementors,heist,ufo};
   const results = {};
   let failures = 0;
   for (const [event, test] of Object.entries(checks)) {

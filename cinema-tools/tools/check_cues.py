@@ -27,8 +27,12 @@ TRACKS = {
     'whiplash': ('special-events/whiplash/audio/performance.webm', 0),
     'lotr': ('special-events/lotr/audio/departure.webm', 0),
     'heist': ('special-events/heist/audio/foley.webm', 0),
+    'marauders-map': ('special-events/marauders-map/audio/score.webm', 0),
+    'dementors': ('special-events/dementors/audio/converge.webm', 0),
     'ufo': (None, None),
 }
+
+EVENT_DURATIONS = {'marauders-map': 66, 'dementors': 112}
 
 SCHEMA = 2
 IMPORT = re.compile(r'''['"]((?:\.{1,2}/)[^"'\s]+\.m?js)(?:\?[^"']*)?['"]''')
@@ -49,6 +53,7 @@ def event_inputs(root, event):
     dependencies = set(entry['tracks']) | set(entry.get('dependencies', []))
     if TRACKS[event][0]:
         dependencies.add(TRACKS[event][0])
+    dependencies.update(entry.get('cueInputs', []))
     paths = {
         'control.html', 'cinema-3d.html', 'dinkdonk.js', 'standby-server.js',
         'shared/local-scores.json', 'shared/local-clips.json',
@@ -189,6 +194,7 @@ MUSIC_TOGGLE = {
     'dune-training': 'dune-music', 'tunnel': 'tunnel-music', 'nope': 'nope-music',
     'oz': 'oz-music', 'cctv': 'night-bed', 'horizon': 'sky-music', 'western': 'western-music',
     'whiplash': 'feature-fx', 'lotr': 'lotr-music', 'heist': 'feature-fx', 'ufo': 'feature-fx',
+    'marauders-map': 'map-score', 'dementors': 'dementors-music',
 }
 CHECKPOINTS = {
     'nope': (2, 52.5, 67, 69, 77, 80, 93),
@@ -225,6 +231,10 @@ def cases(event):
         return ({'track': 'time'}, {'track': 'destabilization'})
     if event == 'sorting':
         return tuple({'castSize': size} for size in (1, 2, 3))
+    if event == 'marauders-map':
+        return tuple({'mapVariant': walker, 'mapRoute': route}
+                     for walker in ('4THOT', 'Bing')
+                     for route in ('screen', 'stairs'))
     if event == 'kiss':
         return tuple({'pairCount': count} for count in (1, 2, 3))
     return ({},)
@@ -245,8 +255,13 @@ async def measure(driver, event, variant):
         if not await row.is_visible():
             await driver.click('#sp-browse')
         await row.click(timeout=8000)
+    if event == 'dementors':
+        await driver.ensure_dementors_moderator()
     if 'track' in variant:
         await panel.locator('#tunnel-track').select_option(variant['track'], timeout=5000)
+    if event == 'marauders-map':
+        await panel.locator('#map-variant').select_option(variant['mapVariant'], timeout=5000)
+        await panel.locator('#map-route').select_option(variant['mapRoute'], timeout=5000)
     if 'castSize' in variant:
         await panel.locator('#sort-count').select_option(str(variant['castSize']), timeout=5000)
     if 'pairCount' in variant:
@@ -260,7 +275,7 @@ async def measure(driver, event, variant):
     preload = await viewer.evaluate(SAMPLE)
     preload_oscillators = await viewer.evaluate('() => cueOscillators')
     defaults = await panel.evaluate("""() => Object.fromEntries(
-        [...document.querySelectorAll('input[id$="-music"],#night-bed,#feature-fx')]
+        [...document.querySelectorAll('input[id$="-music"],#night-bed,#feature-fx,#map-score')]
             .map(e => [e.id,e.checked]))""")
     toggle = MUSIC_TOGGLE.get(event)
     if variant.get('musicOff'):
@@ -332,7 +347,8 @@ def evaluate(event, variant, evidence):
         return dict(evidence, status='failed' if blocked else 'verified',
                     reason='Media stayed silent with sound disabled' if not blocked else 'Media played with sound disabled')
     duration = ({1: 12, 2: 17.15, 3: 22.30}[variant['pairCount']] if event == 'kiss' else
-                {1: 54, 2: 73.5, 3: 93}[variant['castSize']] if event == 'sorting' else None)
+                {1: 54, 2: 73.5, 3: 93}[variant['castSize']] if event == 'sorting' else
+                EVENT_DURATIONS.get(event))
     if duration is not None and (evidence['duration'] is None or abs(evidence['duration'] - duration) > .1):
         return dict(evidence, status='failed', reason='Cast duration differed', expectedDuration=duration)
     if not matches:

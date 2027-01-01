@@ -5,7 +5,9 @@ Each folder is keyed by the ID sent by the host. Edit its event.js and private h
 | Folder | Contents |
 | --- | --- |
 | agent | Agents and flash |
-| dig | Mining shaft |
+| dig | Mining shaft with cave, lava, Herobrine and janitor reactions |
+| marauders-map | Under Your Seat · finder, temporary discovery seat, patrol route and 4THOT or Bing |
+| dementors | Victim and on-duty moderator janitor · 112 seconds, Mix B |
 | kiss | Kiss Cam |
 | western | Showdown, camera, holster and row |
 | ufo | Abduction, ship, room and effects |
@@ -19,7 +21,7 @@ Each folder is keyed by the ID sent by the host. Edit its event.js and private h
 | tunnel | The Long Way Back · rotating corridor, 4× guest, return kernel |
 | heist | Golden Heist · two guests, vent, shaft and vault |
 | whiplash | Whiplash · one seated drummer, stage performance and auditorium return |
-| lotr | Two Knocks · one seated wizard, four companions, Great Hall, bridge and return to the reserved seat |
+| lotr | LOTR Balrog · one seated wizard, four companions, Great Hall, bridge and return to the reserved seat |
 | _template | Starting point for a new event |
 
 ## Three.js ownership

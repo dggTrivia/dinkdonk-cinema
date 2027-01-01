@@ -27,8 +27,17 @@ export function installAgents(world,hall){
   }
  }
  const css=doc.createElement('style');
- css.textContent='html.agents #cam,html.agents #bubbles{visibility:hidden!important}';
+ css.textContent='html.agents:not(.dementors-dolly) #cam,html.agents:not(.dementors-dolly) #bubbles{visibility:hidden!important}'+
+  'html.dementors-dolly #cam,html.dementors-dolly #bubbles{opacity:var(--dementors-house-overlay,1)}';
  doc.head.append(css);
+ const pageStyle=doc.documentElement.style;
+ let houseOpacity;
+ function houseOverlay(value){
+  const opacity=value.toFixed(3);
+  if(opacity===houseOpacity)return;
+  pageStyle.setProperty('--dementors-house-overlay',opacity);
+  houseOpacity=opacity;
+ }
 
  const cam=new T.PerspectiveCamera(44,16/9,.06,150),V=T.Vector3,pi=Math.PI;
  const sm=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
@@ -48,6 +57,7 @@ export function installAgents(world,hall){
   if(o.id!=='tunnel'){
    ref.matrixAutoUpdate=false;doc.documentElement.classList.add('agents');
   }
+  if(o.id==='dementors')doc.documentElement.classList.add('dementors-dolly');
   overlay.style.opacity='0';
   for(const actor of o.castFlags.keys())actor.labCast=true;
   const pending=o.show.begin(special||couple||miner||{soft:gentle||matchMedia('(prefers-reduced-motion: reduce)').matches,react:onReact,sound,music});
@@ -62,6 +72,7 @@ export function installAgents(world,hall){
   try{
    for(const [actor,prior] of o.castFlags)if(prior===undefined)delete actor.labCast;else actor.labCast=prior;
    o.show.close(completed);
+   if(completed&&current?.id==='dementors')current.onComplete?.();
    if(completed&&current?.hire)current.releaseSeat()
   }finally{
    feature=null;kissing=false;
@@ -69,6 +80,11 @@ export function installAgents(world,hall){
    ref.projectionMatrix.copy(home.p);ref.projectionMatrixInverse.copy(home.i);ref.near=home.near;ref.far=home.far;home=null;
    for(const animation of questionAnimations){animation.onfinish=null;animation.cancel()}
    questionAnimations.clear();marks.replaceChildren();overlay.style.display='none';doc.documentElement.classList.remove('agents');
+   if(o.id==='dementors'){
+    doc.documentElement.classList.remove('dementors-dolly');
+    pageStyle.removeProperty('--dementors-house-overlay');
+    houseOpacity=undefined;
+   }
    silence()
   }
  }
@@ -129,8 +145,11 @@ export function installAgents(world,hall){
   return prepare()
  };
  // Approach a perspective shot from the current orthographic framing, preserving target size.
- function travel(s,focus,eye,fov,w,zoom){
-  if(w<=0&&['kernel','heist','whiplash'].includes(feature?.id)){
+ function travel(s,focus,eye,fov,w,zoom,dolly){
+  const dementors=feature?.id==='dementors';
+  const overlayOpacity=dementors?1-sm(.0002,.035,zoom):0;
+  if(dementors)houseOverlay(overlayOpacity);
+  if(w<=0&&(['kernel','heist','whiplash'].includes(feature?.id)||(dementors&&zoom<=0))){
    // Render the original camera and its untouched framing before releasing the event.
    ref.matrix.copy(home.m);ref.matrixWorldNeedsUpdate=true;
    ref.projectionMatrix.copy(home.p);ref.projectionMatrixInverse.copy(home.i);
@@ -139,18 +158,30 @@ export function installAgents(world,hall){
   }
   const origin=new V().setFromMatrixPosition(home.m),q=new T.Quaternion().setFromRotationMatrix(home.m);
   const local=focus.clone().sub(origin).applyQuaternion(q.clone().invert());
-  const pivot=new V(0,0,local.z).applyQuaternion(q).add(origin).lerp(focus,zoom);
-  const dist=T.MathUtils.lerp(-local.z,eye.distanceTo(focus),w);
-  cam.position.copy(eye);cam.lookAt(focus);cam.quaternion.slerp(q,1-w);
-  cam.position.set(0,0,dist).applyQuaternion(cam.quaternion).add(pivot);cam.updateMatrix();
+  const homePivot=new V(0,0,local.z).applyQuaternion(q).add(origin);
+  const shotDistance=eye.distanceTo(focus);
+  const movingDolly=dementors&&dolly;
+  let dist;
+  if(movingDolly){
+   const pivot=homePivot.clone().lerp(focus,zoom);
+   dolly(origin,cam.position,homePivot,pivot);
+   cam.lookAt(pivot);
+   dist=cam.position.distanceTo(pivot);
+  }else{
+   const pivot=homePivot.lerp(focus,zoom);
+   dist=T.MathUtils.lerp(-local.z,shotDistance,w);
+   cam.position.copy(eye);cam.lookAt(focus);cam.quaternion.slerp(q,1-w);
+   cam.position.set(0,0,dist).applyQuaternion(cam.quaternion).add(pivot);
+  }
+  cam.updateMatrix();
   ref.matrix.copy(cam.matrix);ref.matrixWorldNeedsUpdate=true;
-  const h=T.MathUtils.lerp(1/home.p.elements[5]/(1+zoom*.85),eye.distanceTo(focus)*Math.tan(fov*pi/360),w);
+  const h=T.MathUtils.lerp(1/home.p.elements[5]/(1+zoom*.85),shotDistance*Math.tan(fov*pi/360),movingDolly?zoom:w);
   const b=w/dist,a=1-w,n=.045,f=180,c=(2*a+b*(f+n))/(f-n);
   ref.projectionMatrix.set(9/(16*h),0,0,0,0,1/h,0,0,0,0,-c,-a-n*(b+c),0,0,-b,a);
   ref.projectionMatrixInverse.copy(ref.projectionMatrix).invert();
   const k=1-zoom;
   s.cam={x:960+(s.cam.x-960)*k,y:540+(s.cam.y-540)*k,z:1+(s.cam.z-1)*k};
-  if(feature?.id!=='whiplash')s.film=false;
+  if(feature?.id!=='whiplash'&&(!dementors||overlayOpacity===0))s.film=false;
   // Keep the audience present during the pullback. Fade only cards obstructing the lens.
   if(!feature&&!kissing&&w>.74)s.sprites=s.sprites.map(o=>{
    if(!o.anchor||o.digActor)return o;

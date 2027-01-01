@@ -696,7 +696,7 @@
     if (door) { playDoor(); w.wait = DOOR_WAIT; }
   }
   function stepDoor(dt) {
-    // Hold the opening for the Two Knocks return until its guest can clear it.
+    // Hold the opening for the LOTR Balrog return until its guest can clear it.
     if (doorShot && tunnelShot?.holdOpenUntil > performance.now()) {
       const [start, end] = door.open_hold_frames;
       doorShot.t = Math.min((start + end) / (2 * door.fps), doorShot.t + dt);
@@ -2135,10 +2135,194 @@
   const agentReady = feature => !window.worldHall.onAir() && !cataclysmActive() && !held && !show.discussion && !shotsActive && !houseOut &&
     (show.phase==='seating' || (feature==='heist' && show.phase==='dim')) && !shotsOn() &&
     !preshowEvents?.status().event && !(reaction && performance.now()<reaction.end);
+  const recentDementorsVictims = [];
+  const isDementorsVictim = w => availableGuest(w) && w.seat.taken && w.seen && w.em && w.emName &&
+    (!w.labExtra || w.testSeat) && !w.texting && !w.kissCast && !w.tunnelCast && !w.digActor && !w.labCast && !w.departing;
+  // Only real moderator traffic populates seenMods. The MOPPING panel
+  // command and the defaults for screen duty can also create a cpMOP.
+  const isDementorsModerator = j => seenMods.has(j.key) && freeJanny(j) && j.onDuty && !!j.mopUntil &&
+    j.zone === 'front' && j.pos[1] < 2.1 && j.pos[2] === rows[0]?.z && j.emName === 'cpMOP' && !j.escortT && !j.departing;
+  // Row B and the apron share a floor. SIT_Z lifts the avatar above its seat's floor.
+  const isDementorsPair = (victim, moderator) => victim.seat.z >= moderator.pos[2] &&
+    victim.pos[1] - moderator.pos[1] >= 1.1;
+  function dementorsPlayers(){
+    return [...jannies.values()].filter(isDementorsModerator).concat([...walkers.values()].filter(isDementorsVictim));
+  }
+  function dementorsRoster(){
+    const pool = dementorsPlayers();
+    const moderators = pool.filter(w => w.jan);
+    return {
+      canRun: agentReady('dementors'),
+      moderators: moderators.map(w => ({nick: w.nick, emote: w.emName})),
+      victims: pool.filter(w => !w.jan).map(w => ({
+        nick: w.nick, row: w.seat.row.name, emote: w.kernelFace || w.emName, seed: w.visitSeed,
+        eligible: moderators.some(j => isDementorsPair(w,j))
+      }))
+    };
+  }
+  function autoDementorsVictim(choices){
+    const fresh = choices.filter(({victim}) => !recentDementorsVictims.includes(victim.key));
+    if(fresh.length) return fresh[Math.floor(Math.random() * fresh.length)];
+    return choices.reduce((oldest, choice) => recentDementorsVictims.indexOf(choice.victim.key) >
+      recentDementorsVictims.indexOf(oldest.victim.key) ? choice : oldest);
+  }
+  function dementorsModeratorScore(victim, moderator){
+    const dx = Math.abs(victim.pos[0] - moderator.pos[0]), dz = victim.pos[1] - moderator.pos[1];
+    return -Math.abs(dx - 4) * .55 - Math.abs(dz - 7) * .52;
+  }
+  function startDementors(c,api){
+    if(!agentReady('dementors'))throw Error('Return to auditorium seating before starting Dementors.');
+    const pool = dementorsPlayers();
+    const moderators = pool.filter(w => w.jan);
+    if(!moderators.length) throw Error('Wait for a moderator janitor to start mopping on the front floor.');
+    const choices = pool.filter(w => !w.jan).flatMap(victim => {
+      const casters = moderators.filter(j => isDementorsPair(victim,j));
+      return casters.length ? [{victim,casters}] : [];
+    });
+    const named = c.first && choices.find(({victim}) => victim.nick === c.first &&
+      victim.visitSeed === c.victimSeed);
+    if(c.first && !named) throw Error('The selected victim is unavailable. Choose another seated chatter or Auto.');
+    if(!choices.length) throw Error('Needs an eligible seated chatter behind the moderator janitor.');
+    // Draw across distinct eligible guests, then choose a framing for that guest.
+    const {victim,casters} = named || autoDementorsVictim(choices);
+    const caster = casters.reduce((best,j) => dementorsModeratorScore(victim,j) > dementorsModeratorScore(victim,best) ? j : best);
+    const cast = [victim,caster], seat = victim.seat;
+    const {visitSeed,emName,emH,kernelFace} = victim;
+    const valid = () => agentReady('dementors') &&
+      walkers.get(victim.key) === victim && victim.seat === seat && isDementorsVictim(victim) &&
+      victim.visitSeed === visitSeed && victim.emName === emName && victim.emH === emH && victim.kernelFace === kernelFace &&
+      walkers.get(caster.key) === caster && isDementorsModerator(caster) && isDementorsPair(victim,caster);
+    api.run(true,null,valid,false,false,null,null,{
+      id:'dementors',cast,sound:c.sound!==false,music:c.music!==false,
+      heights:cast.map(w=>w.emH*(w.sitting?SIT_SCALE:1)/(K*Math.sqrt(5400))),
+      onComplete(){
+        recentDementorsVictims.unshift(victim.key);
+        recentDementorsVictims.length = Math.min(recentDementorsVictims.length,3);
+      }
+    });
+  }
   const tunnelReady = () => !!L && !!door && !window.worldHall.onAir() && agentReady() && !shotsActive && !show.discussion;
   const eventEmote = w => w.kernelFace || w.emName;
   const tunnelGuest = w => availableGuest(w, true) && w.seat.taken && w.seen !== false &&
     !w.kissCast && !w.tunnelCast && !!eventEmote(w);
+  // Map roles are portraits, never live walker leases. Use a fresh snapshot at Run
+  // so staged seats, the original queue and staff duties stay independent.
+  function mapRoster() {
+    const people = new Map(), occupants = new Map();
+    function add(nick, emote, place, w = null, seat = null) {
+      const key = nick?.trim().toLowerCase();
+      if (!key || key.startsWith('#') || !emote || people.has(key)) return;
+      people.set(key, { nick, key: w?.key || key, emote, place, w, seat });
+    }
+    const labels = new Map();
+    let row, n;
+    // Number from the screen side, matching Kiss Cam and Sky Exit.
+    for (const seat of seats.slice().sort((a,b) => a.v - b.v || b.u - a.u)) {
+      if (seat.row !== row) { row = seat.row; n = 0; }
+      labels.set(seat, row.name + (++n));
+    }
+    for (const w of walkers.values()) {
+      if (w.out || w.leaving || w.usher || w.crew || w.criticBot || w.passStage === 'outside') continue;
+      const seat = w.sitting && w.seat?.taken ? w.seat : null;
+      if (seat) occupants.set(seat, w);
+      add(w.nick, w.kernelFace || w.emName, w.jan ? 'Janitor' : seat ? 'Seat ' + labels.get(seat) : 'Arriving', w, seat);
+    }
+    for (const m of arrivals) add(m.nick, m.emote, 'Queue');
+    for (const m of window.worldHall.mapLobbyRoster?.() || []) add(m.nick, m.emote, m.place);
+    return { people, occupants };
+  }
+  function mapReady() {
+    return !!L && seats.length > 0 && agentReady('marauders-map');
+  }
+  function mapStatus() {
+    if (!L || !window.worldHall.agents) return {};
+    const { people, occupants } = mapRoster();
+    return {
+      canMap: mapReady() && !window.worldHall.agents.active,
+      mapPlayers: [...people.values()].map(p => [p.nick, p.place, p.emote]),
+      mapSeats: seats.map(s => [s.row.name, s.u, s.block, occupants.get(s)?.nick || ''])
+        .sort((a,b) => a[0].localeCompare(b[0]) || a[1] - b[1])
+    };
+  }
+  function startMap(c, api) {
+    if (!mapReady()) throw Error('Switch to auditorium seating before starting the map.');
+    const { people, occupants } = mapRoster();
+    const name = String(c.first || '').trim().toLowerCase();
+    const all = [...people.values()], seated = all.filter(p => p.seat);
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    let chosen = name ? people.get(name) : pick(seated.length ? seated : all);
+    // The admission list contains names only. Recheck just this sign-up when
+    // starting the event. Never preload an avatar or create a live lobby visit.
+    const signup = !chosen && !!name && c.mapSignup === true;
+    if (signup) {
+      const nick = String(c.first).trim();
+      chosen = { nick, key: name, emote: Cinema.defaultEmote(nick) };
+    }
+    if (!chosen) throw Error(name ? 'The selected finder has left. Choose a current chatter.' : 'The map needs a guest.');
+    const { nick, key, emote, w } = chosen;
+    const target = String(c.mapSeat || '').trim();
+    const explicit = target && target !== 'auto';
+    const floor = !target && !!w?.jan && !!w.pos && w.pos[1] >= 0 && w.pos[1] < rows[0].v;
+    let seat = chosen.seat;
+    if (explicit) seat = seats.find(s => s.row.name + ':' + s.u === target);
+    else if (floor) {
+      seat = seats.filter(s => s.row === rows[0]).sort((a,b) => Math.abs(a.u - w.pos[0]) - Math.abs(b.u - w.pos[0]))[0];
+    } else if (!seat || target === 'auto') {
+      const reserved = new Set(arrivals.map(a => a.seat));
+      for (const actor of walkers.values()) {
+        const pending = actor.pendingSeat || actor.fallbackSeat;
+        if (pending && !actor.out) reserved.add(seatId(pending));
+      }
+      const open = seats.filter(s => !s.taken && !reserved.has(seatId(s)));
+      const preferred = open.filter(s => s.block === 'main' && !s.row.flat);
+      seat = pick(preferred.length ? preferred : open) || seat || pick(seats);
+    }
+    if (!seat) throw Error('The selected discovery chair is unavailable. Choose a chair on this plan.');
+    const occupant = occupants.get(seat);
+    const displaced = !floor && occupant && occupant !== w ? occupant.key : null;
+    const chair = s => ({ row: s.row.name, bank: s.block, u: s.u, v: s.v, z: s.z });
+    const finder = { nick, key, emote, floor, u: floor ? w.pos[0] : seat.u, v: floor ? w.pos[1] : seat.v };
+    const guests = seated.filter(p => p !== chosen && p.key !== displaced)
+      .map(p => ({ nick: p.nick, key: p.key, emote: p.emote, ...chair(p.seat) }));
+    async function checkSignup(signal) {
+      const response = await fetch('/ctl/room-state?sleepers=1', {
+        cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(4000)])
+      });
+      if (!response.ok) throw Error('Could not check the signup queue. Retry.');
+      const state = await response.json();
+      signal.throwIfAborted();
+      const current = mapRoster().people.get(name);
+      if (current) {
+        finder.nick = current.nick;
+        finder.emote = current.emote;
+        return;
+      }
+      const entry = state?.auditorium?.audience?.guests?.find(([n, place]) =>
+        place === 'queue' && n.toLowerCase() === name);
+      if (!entry) throw Error('The selected finder has left the signup queue. Choose a current chatter.');
+      finder.nick = entry[0];
+      finder.emote = Cinema.defaultEmote(finder.nick);
+      if (!finder.emote || !SB.emotes.names.has(finder.emote)) throw Error('Map portrait unavailable. Retry when emotes load.');
+    }
+    const valid = () => {
+      if (!mapReady() || !seats.includes(seat)) return false;
+      const now = mapRoster(), guest = now.people.get(nick.toLowerCase());
+      if (now.occupants.get(seat) !== occupant) return false;
+      if (signup) return !guest || guest.emote === finder.emote;
+      return guest?.emote === emote && guest.key === key && (!w || w === guest.w) &&
+        (!chosen.seat || guest.seat === chosen.seat);
+    };
+    api.run(true, null, valid, false, false, null, null, {
+      id: 'marauders-map', finder, seat: chair(seat), displaced, guests,
+      checkSignup: signup ? checkSignup : undefined,
+      professors: all.filter(p => /^(rin_lux|righttobeararmslol)$/i.test(p.nick))
+        .map(p => ({nick:p.nick, emote:p.emote})),
+      rows: L.rows.map(({ row, v, seat_u_by_block }) => ({ row, v,
+        seat_u_by_block: Object.fromEntries(Object.entries(seat_u_by_block).map(([bank, us]) => [bank, [...us]])) })),
+      variant: c.variant === 'Bing' ? 'Bing' : '4THOT',
+      route: c.route === 'stairs' ? 'stairs' : 'screen', sound: c.sound !== false, music:c.music !== false
+    });
+  }
   function tunnelPlayers() {
     return [...walkers.values()].filter(tunnelGuest).map(w => ({ w, emote: eventEmote(w) }));
   }
@@ -2219,7 +2403,7 @@
     if (!tunnelReady()) return;
     const first = String(c.first || '').trim().toLowerCase();
     const wantedEmote = String(c.emote || '').trim();
-    // Two Knocks draws from the highest populated tier at Run. Only a named choice bypasses fit.
+    // LOTR Balrog draws from the highest populated tier at Run. Only a named choice bypasses fit.
     const fitOnly = !first && (lotr || c.cinematicFit !== false);
     const available = tunnelPlayers().filter(({ w, emote }) => {
       if (wantedEmote && wantedEmote !== emote) return false;
@@ -4840,7 +5024,8 @@
       if(c.cmd==='labPrepare'){
         if(!cataclysmActive()&&!events.active){
           const options = ['tunnel','nope'].includes(c.show) ? {music:c.music,track:c.track}
-            : c.show==='lotr' ? {music:c.music,sound:c.sound} : c.show==='whiplash' ? {sound:c.sound} : {};
+            : c.show==='lotr' ? {music:c.music,sound:c.sound} : c.show==='whiplash' ? {sound:c.sound}
+            : c.show==='marauders-map' ? {music:c.music} : {};
           events.request(c.show,c.request,null,options);
         }
         return
@@ -4929,6 +5114,8 @@
         if(!api?.loadedShows().includes(c.show)||!agentReady(c.show))break;
         if (c.show === 'tunnel' || c.show === 'lotr') { startTunnel(c, api); break; }
         if (c.show === 'whiplash') { startWhiplash(c, api); break; }
+        if (c.show === 'marauders-map') { startMap(c, api); break; }
+        if (c.show === 'dementors') { startDementors(c, api); break; }
         const nope = c.show === 'nope';
         const available = nope ? nopePlayers() : availableAudience(c.show==='western').filter(w =>
           w.seat.taken && w.seen !== false && (c.show !== 'ufo' || !/^glorp$/i.test(w.emName)));
@@ -5568,6 +5755,7 @@
           screen: show.screen, noticeText: show.noticeText || '', intermissionRemaining: breakSeconds(), litter: show.litter, litterIn: litterIn(), litterPieces: litterShown },
         house: { capacity: seats.length, occupied: guests(), waiting: arrivals.length, queueLimit: MAX_QUEUE },
         agents: {...agents?.status(),...agents?.timing?.(),shows:agents?.loadedShows?.(),
+          ...mapStatus(),
           canTunnel:corridorAvailable,
           tunnelPlayers:corridorCast.map(({w,emote})=>rankedSeat(w,emote,window.TunnelFit.has(emote))),
           canPlayLotr:corridorAvailable,
@@ -5575,6 +5763,7 @@
           canPlayWhiplash:agentReady() && !agents?.active,
           whiplashPlayers:whiplashPlayers().map(w=>rankedSeat(w,eventEmote(w),window.WhiplashFit.has(eventEmote(w)))),
           nopePlayers:nopePlayers().map(w=>rankedSeat(w,eventEmote(w),!!window.NopeFit.grade(eventEmote(w)))),
+          dementorsRoster:dementorsRoster(),
           canPlayHeist:agentReady('heist'),
           heistPlayers:seatedFeatureGuests().map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName]),
           dunePlayers:dunePlayers().map(w=>[w.nick,w.jan?'Janitor':w.seat.row.name,w.kernelFace||w.emName,!!w.jan]),westernPlayers:availableAudience(true).filter(w=>w.seat.taken&&w.seen!==false&&westernTeam(w.emName)).map(w=>[w.nick,w.seat.row.name,w.emName,westernTeam(w.emName),!!w.dozing]),players:availableAudience().filter(w=>w.seat.taken&&w.seen!==false).map(w=>[w.nick,w.seat.row.name,w.kernelFace||w.emName,westernTeam(w.emName)]),canPlay:agentReady(),kissSeats:kissSeats(),fillCount:[...walkers.values()].filter(w=>w.testSeat).length,criticCount:[...walkers.values()].filter(w=>w.criticBot||w.movieCritic).length,testCount:[...walkers.values()].filter(w=>w.labExtra||w.movieCritic).length,capacity:seats.length,occupied:seats.filter(s=>s.taken).length,miners:availableAudience().map(w=>w.nick),phase:show.phase},
@@ -5601,6 +5790,7 @@
   // ---------- screen shots (Brief 102): what shared/aud-shots.js reads from and asks of this page ----------
   window.DD_AUD = {
     K: () => K,
+    dementorsRoster,
     // test read-out: the jannies and the screen duty (where they are on the page, in stage px, and on screen)
     jan: () => ({ duty: dutyActive(), spots: screenSpots().map(([u, v]) => [u, v, ...P(u, v, rows[0]?.z ?? 24).map(Math.round)]),
       cam: [Math.round(cam.x), Math.round(cam.y), +cam.z.toFixed(3)],
@@ -6460,7 +6650,7 @@
   const PHASE_NAMES = { seating: 'Seating', dim: 'Pre-show', film: 'Film', up: 'After the film' };
   function eventWhy(kind) {
     if (quakeShaking()) return 'the cataclysm is running';
-    if (tunnelShot) return tunnelShot.lotr ? 'Two Knocks is playing' : 'The Long Way Back is playing';
+    if (tunnelShot) return tunnelShot.lotr ? 'LOTR Balrog is playing' : 'The Long Way Back is playing';
     if (window.worldHall?.agents?.active) return 'A special event is running';
     if (window.worldHall.onAir()) return window.worldHall.onAir();
     const now = 'now: ' + (PHASE_NAMES[show.phase] || show.phase);
@@ -6598,8 +6788,18 @@
   window.worldHall.cart = () => cart.u;
   window.worldHall.read = () => {
     const z = +cam.z.toFixed(4), tx = +(960-cam.x*cam.z).toFixed(2), ty = +(540-cam.y*cam.z).toFixed(2);
-    return {cam:{x:(960-tx)/z+quakeHall.shift[0]/z, y:(540-ty)/z+quakeHall.shift[1]/z, z}, lead:quakeHall.lead, fade:dimFade.level, film:filmOnScreen(),
-      door:doorAngle(), hinges:door?.geometry, sprites:glBuildFast(performance.now()),
+    const snapshot={cam:{x:(960-tx)/z+quakeHall.shift[0]/z, y:(540-ty)/z+quakeHall.shift[1]/z, z}, lead:quakeHall.lead, fade:dimFade.level, film:filmOnScreen(),
+      door:doorAngle(), hinges:door?.geometry,
       layout:L, missing:glMiss.size, dust:readDust()};
+    if(!window.worldHall.deferCards)snapshot.sprites=glBuildFast(performance.now());
+    else {
+      // A covering show may end on this very tick. Build on first use so the
+      // return frame has fresh cards without packing hidden frames in advance.
+      let cards;
+      Object.defineProperty(snapshot,'sprites',{enumerable:true,configurable:true,
+        get(){return cards??=glBuildFast(performance.now())},
+        set(value){cards=value}});
+    }
+    return snapshot;
   };
 })();

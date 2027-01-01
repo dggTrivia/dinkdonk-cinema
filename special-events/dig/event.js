@@ -1,5 +1,9 @@
 const assetBase = new URL('../../shared/', import.meta.url);
 import {janitorPortrait} from '../../shared/event-portrait.js';
+import {decorateCave} from './cave.js';
+import {flames} from './fire.js';
+import {preparePitMaterials} from './pit-materials.js';
+import {react} from './reactions.js';
 import * as T from 'three';
 import {duckMusic} from '../../shared/agents-sound.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -40,7 +44,7 @@ function audio(ctx,options,track,hitClip,signal){
   track.play().then(()=>{if(!signal.aborted)duckMusic()}).catch(error=>{if(!signal.aborted)console.warn('Lab track unavailable',error)});
  }
  if(!options.sound)return;
- const master=ctx.createGain();master.gain.value=.62;master.connect(ctx.destination);
+ const master=ctx.createGain();master.gain.value=.29;master.connect(ctx.destination);
  const noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),samples=noise.getChannelData(0);
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
  function hit(t,hz,to,d,v,wave='triangle'){
@@ -60,15 +64,14 @@ function audio(ctx,options,track,hitClip,signal){
   }
   hit(17.54+j*1.85,2900,87,.51,.7,'dust')
  }
- hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.58,'dust');
+ hit(26.82,110,1800,3.9,.48,'dust');hit(30.42,5000,120,1,.82,'dust');
  // Skip encoder padding so the impact lands on each heart drop.
  const waveform=hitClip.getChannelData(0);
  const onset=Math.max(0,waveform.findIndex(v=>Math.abs(v)>.025)/hitClip.sampleRate-.003);
  for(const cue of damage){
   const at=zero+cue+5,clip=ctx.createBufferSource(),gain=ctx.createGain();
   clip.buffer=hitClip;clip.connect(gain).connect(master);
-  gain.gain.value=.45;
-  gain.gain.setValueAtTime(.45,at+.26);
+  gain.gain.setValueAtTime(.95,at+.26);
   gain.gain.linearRampToValueAtTime(0,at+.34);
   clip.start(at,onset,.34)
  }
@@ -100,6 +103,9 @@ export function createDig(deps){
    const img=images[kind]=new win.Image();img.src='shared/dig-'+file+'.png';
    try{await img.decode()}catch{signal.throwIfAborted();throw Error('Failed to load dig-'+file+'.png')}
   });
+  const skin=images.skin=new win.Image();
+  skin.src=new URL('./herobrine.png',import.meta.url).href;
+  imageReady.push(skin.decode());
   const [hitClip]=await Promise.all([hitReady,musicReady,loadTool(),...imageReady]);
   signal.throwIfAborted();
   if(disposed)return;
@@ -194,6 +200,7 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
   wall.scale.set(12.02,6,1);wall.rotation.y=a+PI;
   wall.position.set(6*Math.sin(a),-8.95,6*Math.cos(a));cave.add(wall)
  }
+ const updateCave=decorateCave({T,cave,lavaLine,tile,skin:images.skin});
  const cracks=document.createElement('canvas');cracks.width=cracks.height=64;
  const ink=cracks.getContext('2d'),fracture=new T.CanvasTexture(cracks);fracture.magFilter=T.NearestFilter;
  const fault=new T.Mesh(plane,new T.MeshBasicMaterial({map:fracture,transparent:true,depthWrite:false}));
@@ -227,45 +234,14 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
  jan.center.set(.5,0);scene.add(jan);
  const hud=win.document.createElement('canvas');hud.width=1280;hud.height=720;hud.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
  const g=hud.getContext('2d'),glow={value:0},hole={value:0},paint={value:0};
- // Borrow the baked uniforms so house lighting stays live throughout the cut.
- const floorVariants=new Map(),floorBindings=[];
- function pitMaterial(original,mesh,warmScene){
-  if(!original?.isShaderMaterial||!original.fragmentShader.includes('gl_FragColor=vec4(rgb,alpha);'))return original;
-  if(floorVariants.has(original))return floorVariants.get(original);
-  const variant=new T.ShaderMaterial({
-   name:'Mining '+original.name,defines:{...original.defines},
-   uniforms:{...original.uniforms,pitOpen:hole,pitGlow:glow,patchTime:paint,repairMap:{value:rug.map}},
-   vertexShader:original.vertexShader,side:original.side,transparent:original.transparent,
-   depthWrite:original.depthWrite,depthTest:original.depthTest,toneMapped:original.toneMapped,
-   fragmentShader:'uniform float pitOpen,pitGlow,patchTime;uniform sampler2D repairMap;\n'+original.fragmentShader.replace('gl_FragColor=vec4(rgb,alpha);',`
-     vec3 delta=local-vec3(9.3,0.,1.55);
-     if(pitOpen>.5 && max(abs(delta.x),abs(delta.z))<.502 && delta.y<.65)discard;
-     if(patchTime>0. && max(abs(delta.x),abs(delta.z))<.5 && delta.y<.65){
-       vec2 uv=delta.xz+.5;
-       vec2 cell=floor(uv*16.);
-       float edge=(15.-cell.x+mod(cell.y,4.)*.6+fract(sin(dot(cell,vec2(8.,3.)))*127.))*0.05;
-       rgb=mix(rgb,texture2D(repairMap,uv).rgb*.74,smoothstep(edge,edge+.09,patchTime));
-     }
-     rgb+=pitGlow*vec3(1.,.18,.015)*max(0.,1.-length(delta)*.26);
-     gl_FragColor=vec4(rgb,alpha);`)
-  });
-  floorVariants.set(original,variant);
-  const example=mesh.isInstancedMesh?new T.InstancedMesh(mesh.geometry,variant,1):new T.Mesh(mesh.geometry,variant);
-  warmScene.add(example);
-  return variant;
- }
+ let pit;
  async function warm(){
-  const warmScene=new T.Group();
-  for(const name of ['Static','Seats'])root.getObjectByName(name)?.traverse(mesh=>{
-   if(!mesh.isMesh)return;
-   const original=mesh.material;
-   const variant=Array.isArray(original)?original.map(m=>pitMaterial(m,mesh,warmScene)):pitMaterial(original,mesh,warmScene);
-   if(variant!==original)floorBindings.push([mesh,original,variant]);
-  });
+  // Borrow the baked uniforms so house lighting stays live throughout the cut.
+  pit=preparePitMaterials(T,root,{hole,glow,paint,repairMap:rug.map});
   const textures=new Set();scene.traverse(o=>{if(o.material?.map?.image)textures.add(o.material.map)});
   for(const texture of textures)world.renderer.initTexture(texture);
-  try{await Promise.all([world.compileEvent(scene),world.compileEvent(warmScene)])}
-  finally{warmScene.clear()}
+  try{await Promise.all([world.compileEvent(scene),world.compileEvent(pit.warmScene)])}
+  finally{pit.warmScene.clear()}
  }
  // Pixel HUD adapted from the supplied game screenshot, drawn at 3x logical resolution.
  const heart=['.##...##.','#rr#.#rr#','#rwr#rrr#','#rrrrrrr#','#rrrrrrr#','.#rrrrs#.','..#rrs#..','...#s#...','....#....'];
@@ -344,6 +320,7 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
    g.save();g.globalCompositeOperation='difference';g.fillStyle='white';
    g.fillRect(625,359,30,2);g.fillRect(639,345,2,14);g.fillRect(639,361,2,14);g.restore();
    survival(t,i)
+   flames(g,t)
   }
   for(const at of damage)if(t>=at&&t<at+.19){g.fillStyle='rgba(255,42,12,'+(.34*(1-sm(at,at+.19,t)))+')';g.fillRect(0,0,1280,720)}
   if(t>death){
@@ -411,13 +388,15 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
   const arc=Math.sin(phase*2*PI)*moving;
   const focus=p.clone().add(new V(0,.58,0)),eye=p.clone().add(new V(1.1,2.5,4.2));
   const down=new V(X+.05*Math.sin(t*1.3)*(1-look),1.46+floor-depth-.041*swing,Z+.095);
-  const pitch=.12+1.39*look;
+  const pitch=.12+1.39*look-.104*sm(24,25.52,t)*(1-rise);
   const repair=sm(30,33.4,t)*(1-sm(39.55,42.3,t));
   focus.lerp(new V(X+.52,.4,Z),repair);
   eye.lerp(new V(X+.5,3.25,Z+3.1),repair);
   eye.lerp(down,pov);focus.lerp(down.clone().add(new V(0,-Math.sin(pitch),-Math.cos(pitch))),pov);
   const zoom=sm(0,2.6,t)*(1-sm(39.55,43.8,t)),w=sm(6.4,9.85,t)*(1-sm(39.55,43.35,t));
-  travel(s,focus,eye,44+29*pov,w,zoom);
+  const audience=s.sprites;
+  const rush=sm(23.82,24.88,t)*(1-sm(24.88,25.65,t));
+  travel(s,focus,eye,44+29*pov+6*rush,w,zoom);
   if(t>38.7)s.cam={x:960,y:540,z:1};
   hole.value=+(t>=14.54&&t<37.22);
   glow.value=.48*sm(23.1,24.1,t)*(1-sm(37.17,37.5,t))*(.59+.09*Math.sin(19*t));
@@ -426,11 +405,21 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
   blocks[0].visible=false;
   paint.value=t>9&&i===0?1:t>=37.22?1-sm(37.78,39.4,t):0;
   fault.position.y=i===0?-.03:.024-i;fault.scale.setScalar(i===0?.94:1);fault.visible=stage>0;
-  for(const [j,v] of walls.entries()){v.visible=!!hole.value;v.material.color.setScalar(.39+.43*Math.max(0,1-Math.abs(j/4-depth)/3));if(t>30)v.material.color.multiplyScalar(1-sm(30,31.5,t)*(.78+.215*sm(0,8,j)));if(j>=16)v.material.color.g+=.07*glow.value}
+  const dim=1-.54*sm(.4,5,drop),heat=sm(3.55,5.7,drop)*(.94+.06*Math.sin(t*12));
+  function shadeStone(mat,value,light){
+   mat.color.setRGB(value*dim+.69*light,value*dim+.085*light,value*dim*(1-.52*light))
+  }
+  for(const [j,v] of walls.entries()){
+   v.visible=!!hole.value;
+   shadeStone(v.material,.39+.43*Math.max(0,1-Math.abs(j/4-depth)/3),heat*sm(2.6,5,Math.floor(j/4)));
+   if(t>30)v.material.color.multiplyScalar(1-sm(30,31.5,t)*(.78+.215*sm(0,8,j)))
+  }
+  for(const [j,b] of blocks.entries())shadeStone(b.material,1,heat*sm(3,5,j));
   shadow.visible=t>30.5&&t<37.22;cave.visible=pool.visible=t>17&&t<31.15;lava.map.offset.set(Math.floor(t*7)/32,Math.floor(t*4)/32);
   const flicker=1+.038*Math.sin(t*6)+.016*Math.sin(t*13);
   lava.color.setRGB(.88,.49,.21).multiplyScalar(flicker);
   cliff.color.setScalar(flicker);
+  if(cave.visible)updateCave(t,flicker);
   for(const [j,o] of chips.entries()){
    o.visible=i>0&&elapsed<.47;
    if(!o.visible)continue;
@@ -464,27 +453,29 @@ function buildDig({root,win,world,travel,ref,marks,signal},tool,images,track,hit
    tool.position.lerp(grip,v);tool.scale.setScalar(.5+.18*v);
    tool.quaternion.slerp(q.multiply(new T.Quaternion().setFromEuler(new T.Euler(-.12-.68*swing+.18*arc,-.2+.48*swing+fall*2.6,.26+.77*swing-.22*arc))),v)
   }
+  react({T,jan,s,t,X,Z,win,cast,audience,ref});
   draw(t,i)
  }
  function close(){
+  pit?.restore();
   scene.removeFromParent();hud.remove();paint.value=hole.value=glow.value=0;
   for(const [el,animation] of tributeMarks){animation.cancel();el.remove()}
   tributeMarks.length=0;
-  for(const [mesh,original,variant] of floorBindings)if(mesh.material===variant)mesh.material=original;
   track.pause();context?.close().catch(()=>{});context=null;
   const actor=cast;cast=null;actor?.restore();
  }
  return {warm,close,dispose(){
-   close();
-   for(const shader of floorVariants.values())shader.dispose();
-   disposeOwned(scene);
-   hud.width=hud.height=0;
+   try{close()}finally{
+    pit?.dispose();
+    disposeOwned(scene);
+    hud.width=hud.height=0;
+   }
   },
   status:seconds=>{const t=shot(seconds);return cast.nick+' · '+(t<9?'Walking to the front':t<13?'Pickaxe ready':t<24?'Mining':t<death?'Falling':t<31?'Lost in lava':t<39.55?'Janitor on duty':seconds>=49.9?'Audience tributes':'Returning to wide')},
   begin(options){
    cast=options;reacted=false;prev=-1;
    route=new T.CatmullRomCurve3(options.path.map(([x,z,y])=>new V(x,y/73.485,z)));
-   for(const [mesh,original,variant] of floorBindings)if(mesh.material===original)mesh.material=variant;
+   pit.activate();
    excuse=Math.floor(Math.random()*excuses.length);root.add(scene);marks.before(hud);
    if(options.sound||options.localTrack){context=new win.AudioContext();audio(context,options,track,hitClip,signal)}
   },frame

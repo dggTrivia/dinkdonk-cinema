@@ -525,7 +525,7 @@ test('Whiplash keeps 63 V2 marks, the handoff, and the full-rate return handle',
 });
 
 
-test('Two Knocks shares a complete, exact-case 1–100 tier list with the host',async()=>{
+test('LOTR Balrog shares a complete, exact-case 1–100 tier list with the host',async()=>{
  const {runInNewContext}=await import('node:vm');
  const window={};
  runInNewContext(await readFile(new URL('shared/lotr-fit.js',import.meta.url),'utf8'),{window});
@@ -547,7 +547,7 @@ test('Two Knocks shares a complete, exact-case 1–100 tier list with the host',
  }
 });
 
-test('Two Knocks uses S+ then S then A, and checks manual picks at Run',async()=>{
+test('LOTR Balrog uses S+ then S then A, and checks manual picks at Run',async()=>{
  const {runInNewContext}=await import('node:vm');
  const load=file=>readFile(new URL('shared/'+file,import.meta.url),'utf8');
  const window={};

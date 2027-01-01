@@ -16,7 +16,9 @@ Help the user decide what the audience should experience and what to try first. 
 
 ## Find the first useful preview
 
-Start with the action a viewer should notice. Explain why this room or guest matters. Recommend the scale, setting and cast together with one experiment and what would make it convincing. Keep angles, paths, duration and even the ending adjustable. For a larger sequence, identify one to three defining shots as they emerge. If none is clear, test the biggest uncertainty.
+Start with the action a viewer should notice and why this room or guest matters. Keep staging flexible. For a larger sequence, pick one to three defining shots. Suggest one experiment that tests the biggest uncertainty and say what would convince you.
+
+Plan for low OBS cost from the first shot. Consider hybrid prerendering. Bake static lighting or prerender fixed scenery and effects while keeping selectable guests and variable interactions live. Match shadows and foreground overlap. Prioritize framing, light and believable motion. Use detailed PBR materials where viewers can see the difference at stream size.
 
 **Example.** One guest stops waving. Their shadow keeps going. Hold both in one auditorium shot with the hand clearly at rest. Try it silently at stream size. Can a viewer discover the mismatch before the guest turns? If the shadow disappears among seat backs, change the light or viewpoint before adding scenery.
 

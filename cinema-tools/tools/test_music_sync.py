@@ -83,6 +83,7 @@ def rehearse_restore():
         root = Path(tmp).resolve()
         subprocess.run(["git", "init", "-q", str(root)], check=True)
         scores = {entry["path"] for entry in manifest["recordings"].values()}
+        total_media = len(scores) + len(manifest["clips"]) + len(manifest["originals"])
         paths = {
             ".gitignore",
             ".private/media.json",
@@ -103,7 +104,7 @@ def rehearse_restore():
             assert sync.main(["--checkout", str(root), "--restore"]) == 0
             report = sync.read(out)
             assert report["inspection"]["restored"] == len(scores)
-            assert list(report["receipt"]["media"].values()).count("matched") == len(scores) + len(manifest["clips"]) + len(manifest["originals"])
+            assert list(report["receipt"]["media"].values()).count("matched") == total_media
             assert sync.main(["--checkout", str(root), "--restore"]) == 0
             assert sync.read(out)["inspection"]["restored"] == 0
             for event in manifest["events"]:
@@ -117,7 +118,8 @@ def rehearse_restore():
             assert before != sync.event_fingerprint(root, "agent")
             assert other == sync.event_fingerprint(root, "nope")
             print(
-                f"PASS: {len(scores)} scores restored, all media matched, repeat wrote zero, isolated invalidation passed."
+                f"PASS: {len(scores)} previewed and restored, all {total_media} matched, "
+                "repeat wrote zero, isolated invalidation passed."
             )
 
 

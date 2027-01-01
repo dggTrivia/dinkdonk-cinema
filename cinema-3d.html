@@ -885,7 +885,17 @@
         // the filters that redraw the finished picture (panel: Cinema filters); the city shows through them too
         const {makeLooks} = await import('./shared/three-looks.js');
         looks = threeWorld.looks = makeLooks(threeWorld);
-        if(!window.DD_WEB)import('./shared/double-exposure.js').then(m=>m.installAgents(threeWorld,hall)).catch(console.error);
+        if (!window.DD_WEB) {
+          // Read the existing lobby and ticket line without a second subscription.
+          hall.api.mapLobbyRoster = () => {
+            const line = new Set(queue);
+            return [...walkers.values(), ...jannies.values()]
+              .filter(w => w.nick && !w.npc && !w.staff && !w.gone && !w.removing && !w.quitting && !w.leaving)
+              .map(w => ({nick:w.nick, emote:w.pairedRole?.avatar || w.emName,
+                place:w.jan ? 'Lobby janitor' : line.has(w) ? 'Lobby queue' : 'Lobby'}));
+          };
+          import('./shared/double-exposure.js').then(m=>m.installAgents(threeWorld,hall)).catch(console.error);
+        }
         if (pendingCut) { hall.cut(pendingCut); pendingCut = null; }
       }
       window.__threeRoom = threeWorld;

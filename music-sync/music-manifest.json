@@ -111,6 +111,24 @@
       "tracks": [],
       "cueRule": "heist"
     },
+    "marauders-map": {
+      "tracks": [
+        "special-events/marauders-map/audio/score.webm"
+      ],
+      "cueInputs": [
+        "special-events/marauders-map/audio/paper-and-stone.webm"
+      ],
+      "cueRule": "marauders-map"
+    },
+    "dementors": {
+      "tracks": [
+        "special-events/dementors/audio/converge.webm"
+      ],
+      "cueInputs": [
+        "special-events/dementors/audio/janitor-boost.webm"
+      ],
+      "cueRule": "dementors"
+    },
     "ufo": {
       "tracks": [],
       "cueRule": "ufo"
@@ -173,6 +191,14 @@
     },
     "whiplash": {
       "path": "special-events/whiplash/audio/performance.webm",
+      "required": true
+    },
+    "marauders-map-score": {
+      "path": "special-events/marauders-map/audio/score.webm",
+      "required": true
+    },
+    "dementors-converge": {
+      "path": "special-events/dementors/audio/converge.webm",
       "required": true
     },
     "horizon-alternate": {

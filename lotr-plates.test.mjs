@@ -36,7 +36,7 @@ function fixture(t, getBlob) {
   doc.createElement=tag=>tag==='canvas'?{getContext:()=>({})}:create();
   return {plate,controller,video:videos[0]};
 }
-test('Two Knocks waits for film bytes and releases the object URL on unload',async t=>{
+test('LOTR Balrog waits for film bytes and releases the object URL on unload',async t=>{
   const transfer=Promise.withResolvers();
   const {plate,video}=fixture(t,()=>transfer.promise);
   const ready=plate.prepare();

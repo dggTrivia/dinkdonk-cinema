@@ -33,10 +33,11 @@ NAMES = dict(
     western="Western",
     sorting="Sorting Hat",
     whiplash="Whiplash",
-    lotr="Two Knocks",
+    lotr="LOTR Balrog",
     heist="Golden Heist",
     ufo="UFO",
-    **{"dune-training": "Dune"},
+    dementors="Dementors",
+    **{"dune-training": "Dune", "marauders-map": "Marauder’s Map"},
 )
 
 
@@ -97,6 +98,7 @@ def report(result):
         files = spec["tracks"] + spec.get("dependencies", [])
         inputs = (
             set(files)
+            | set(spec.get("cueInputs", []))
             | set(rules[key]["inputs"])
             | {
                 "shared/local-scores.json",

@@ -24,7 +24,7 @@ const MEDIA_END_GRACE_SECONDS = 24;
 export function createEvent({T, root, win, world, signal, travel}) {
   const doc = win.document;
   const stage = new T.Group();
-  stage.name = 'Two Knocks · auditorium stage';
+  stage.name = 'LOTR Balrog · auditorium stage';
   const pane = doc.createElement('canvas');
   pane.setAttribute('aria-hidden', 'true');
   pane.dataset.lotrPlate='';

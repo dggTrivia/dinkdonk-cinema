@@ -32,6 +32,7 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
   const FS_SPRITE = `#version 300 es
     precision highp float; out vec4 o;
     uniform sampler2D uAtlas;
+    uniform float cool;
     in vec3 vNear; uniform vec3 uLit;     // the cataclysm: what the people are lit by (1 = as always)
     uniform bool uCover;   // the filters' mask of the people (three-looks.js): their cover in red, no shadows or glows
     in vec2 vUv; in vec2 vLocal; flat in vec4 vMisc; flat in vec4 vClip; flat in vec2 vExtra;
@@ -81,11 +82,18 @@ import {torchShader,torchArrays,torchPass} from './three-torches.js';
           uv+=shift*vMisc.x/vec2(textureSize(uAtlas,0));
         }
         c = textureGrad(uAtlas,uv,dx,dy);
-        // Negative face kinds carry a transient sepia amount for Oz.
-        if(vMisc.w<0.)c.rgb=mix(c.rgb,dot(c.rgb,vec3(.26,.64,.10))*vec3(1.13,.94,.73),-vMisc.w);
+        // Negative face kinds carry the Dementors soul tint or the Oz sepia amount.
+        if(vMisc.w < -1.5){
+          float lum=dot(c.rgb,vec3(.26,.64,.10));
+          c.rgb=vec3(.46,.79,1.)*(.22*c.a+.89*lum)+.06*c.rgb;
+        }else if(vMisc.w<0.)c.rgb=mix(c.rgb,dot(c.rgb,vec3(.26,.64,.10))*vec3(1.13,.94,.73),-vMisc.w);
         c.rgb *= vMisc.z;
       }
       if (c.a * vMisc.y < .002) discard;
+      if(cool>0. && vMisc.w>=0.){
+        float y=dot(c.rgb,vec3(.26,.65,.09));
+        c.rgb=mix(c.rgb,mix(c.rgb,vec3(y),.61)*vec3(.58,.8,1.08),cool);
+      }
       o = c * vMisc.y;
       if (vMisc.w < .5 || vMisc.w > 1.5 && vMisc.w < 2.5) o.rgb = min(o.rgb * (uLit + vNear), vec3(o.a));
       if (uCover) {
@@ -210,7 +218,8 @@ export function auditoriumCards(renderer,atlas,root) {
       gl.uniform1i(spriteProg.loc.uCover, 0);
       gl.bindVertexArray(null);
     }
-    function draw({sprites,layout},camera,light,{sort=false}={}){
+    function draw({sprites,layout,cool=0,sortByCamera=false},camera,light,{sort=false}={}){
+      sort ||= sortByCamera;
       if(sort&&sprites.length>1)sprites=paintOrder(sprites,layout,camera);
       drawn=sprites;
       stats.draws=0;
@@ -249,7 +258,7 @@ export function auditoriumCards(renderer,atlas,root) {
           data[o++] = v+side.z*dx-side.x*spread+front.z*reach;
           }
           data[o++] = U[k][0]; data[o++] = U[k][1]; data[o++] = loc[k][0]; data[o++] = loc[k][1];
-          data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.face && s.ozSepia ? -s.ozSepia : (s.kind || 0);
+          data[o++] = s.face ? s.face.boxH/s.face.h : 0; data[o++] = s.alpha ?? 1; data[o++] = (s.bright ?? 1)*light; data[o++] = s.soulTint ? -2 : s.face && s.ozSepia ? -s.ozSepia : (s.kind || 0);
           data[o++] = clip[0]; data[o++] = clip[1]; data[o++] = clip[2]; data[o++] = clip[3] || 0;
           data[o++] = s.pixelX ?? (s.dv || 0); data[o++] = s.pixelY ?? (s.house || 0);
         }
@@ -263,6 +272,7 @@ export function auditoriumCards(renderer,atlas,root) {
         gl.useProgram(spriteProg);
         gl.uniformMatrix4fv(spriteProg.loc.vp,false,vp.elements);
         gl.uniform1i(spriteProg.loc.uAtlas, 0);
+        gl.uniform1f(spriteProg.loc.cool,cool);
         {const k=hallQuake.quake.value?1-hallQuake.quakePower.value.y:0,r=hallQuake.quakeRed.value,d=1-.42*hallQuake.quakeNight.value;gl.uniform3f(spriteProg.loc.uLit,dusk.value*(1-k+k*d*(.33+.08*r)),dusk.value*(1-k+k*d*(.315+.02*r)),dusk.value*(1-k+k*d*(.33+.005*r)));
           const lights=torchArrays(hallQuake);gl.uniform4f(spriteProg.loc.uNear,k*dusk.value,hallQuake.quakeFire.value,hallQuake.quakeTime.value,hallQuake.quakeHallway.value);gl.uniform4fv(spriteProg.loc['torchA[0]'],lights[0]);gl.uniform4fv(spriteProg.loc['torchB[0]'],lights[1]);}
         gl.bindVertexArray(spriteVao);

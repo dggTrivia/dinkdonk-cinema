@@ -415,6 +415,16 @@
 #feature[data-show=kernel] .sp-feature{background:linear-gradient(90deg,#171420 24%,#171420df 52%,transparent),url('kernel/poster.webp') right center/auto 100% no-repeat #171420}
 #feature[data-show=kernel] #feature-blurb{max-width:60%}
 #feature[data-show=nope] .sp-feature{background:linear-gradient(115deg,#1a1516,#563425)}
+#map-settings {padding:0 0 8px}
+#map-settings input[type=search]{color:inherit;background:#111a23;border:1px solid #475564;border-radius:6px;padding:7px;max-width:100%}
+#map-settings .map-grid{display:grid;grid-template-columns:1.3fr repeat(3,1fr) .55fr repeat(13,1fr) .55fr 1fr 1fr;gap:3px;margin:8px 0;align-items:center}
+#map-grid button{padding:0;min-height:16px;height:19px;min-width:0;border:1px solid #536474;border-radius:3px 3px 6px 6px;background:#17232e;color:#c5d5dd;font:10px/1 system-ui}
+#map-grid button[data-taken=true]{background:#45596a;color:white}
+#map-grid button[aria-pressed=true]{background:#f5cd8f;color:#23190c;border-color:#ffe6bf}
+#map-grid button:hover{border-color:#91f0d7}
+#map-grid span{color:#d2ae79;text-align:center;font-size:11px}
+#map-grid span:first-child{grid-column:5/19;border-top:2px solid #bca483;letter-spacing:.28em;padding:3px}
+#map-settings summary{cursor:pointer;color:#ebcd99}
 #feature[data-show=ufo] .sp-feature{background:linear-gradient(115deg,#161923,#10463e)}
 #feature[data-show=cctv] .sp-feature{background:linear-gradient(115deg,#161923,#384535)}
 #feature select{flex:1;min-width:130px;max-width:100%}
@@ -776,7 +786,7 @@
            <button id="dig-retry" hidden>Retry assets</button><button id="dig-run" disabled>▶ Run event</button><button id="dig-stop" disabled>■ &nbsp;Stop</button></div>
         </div>
         <div id="feature" hidden>
-         <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option><option value="whiplash">Whiplash</option><option value="lotr">Two Knocks</option></select></div>
+         <div hidden><select id="feature-show" aria-label="Special event"><option value="western">Western Showdown · PEPE vs YEE</option><option value="kernel">Ratatouille · The First Kernel</option><option value="ufo">Alien Abduction · Glorp</option><option value="nope">NOPE · The Last Showing</option><option value="cctv">Paranormal Activity · Night Vision</option><option value="horizon">The Truman Show · Sky Exit</option><option value="marauders-map">Marauder’s Map · Under Your Seat</option><option value="sorting">Harry Potter · The Sorting Hat</option><option value="dementors">Harry Potter · Dementors</option><option value="oz">The Wizard of Oz · Now Showing</option><option value="heist">The Golden Heist</option><option value="dune-training">Dune · The Slow Blade</option><option value="tunnel">Inception · The Long Way Back</option><option value="whiplash">Whiplash</option><option value="lotr">LOTR Balrog</option></select></div>
          <div class="sp-feature"><div class="sp-meta" id="feature-meta"></div><h3 id="feature-title"></h3><div id="feature-blurb"></div></div>
          <a hidden id="kernel-preview" style="display:inline-block;margin-top:12px;color:#ffd398" href="kernel/preview.html" target="kernel-preview">Rehearse without an audience ↗</a>
          <select id="kernel-clip" aria-label="Flashback clip" hidden style="width:100%;margin-top:12px">
@@ -799,6 +809,7 @@
           <select id="feature-a" aria-label="First guest"></select><select id="feature-b" aria-label="Second guest"></select>
           <small id="tunnel-search-status" class="sp-hint" role="status" hidden></small>
          </div>
+         <div id="dementors-casting" hidden></div>
          <div id="tunnel-cast" hidden>
           <div id="tunnel-preview" hidden>
            <span id="tunnel-preview-art" aria-hidden="true" hidden></span>
@@ -863,8 +874,21 @@
            </div>
           </details>
          </div>
+         <div id="map-settings" hidden>
+           <div class="sp-options">
+            <input type="search" id="map-search" placeholder="Find a chatter…" aria-label="Filter finder list">
+            <select id="map-variant" aria-label="Hidden walker"><option>4THOT</option><option>Bing</option></select>
+            <select id="map-route" aria-label="Professor route"><option value="screen">Screen and stairs</option><option value="stairs">Stairs only</option></select>
+            <label><input type="checkbox" id="map-score" checked> Music</label>
+           </div>
+           <details><summary id="map-summary">Discovery seat · Finder’s seat</summary>
+            <div class="sp-options"><button type="button" id="map-current">Finder’s seat</button><button type="button" id="map-auto">Auto place</button></div>
+            <div id="map-grid" class="map-grid" role="group" aria-label="Choose a discovery seat"></div>
+            <div class="sp-hint">Light seats are occupied. Placement is temporary and leaves real seats unchanged.</div>
+           </details>
+         </div>
          <div id="feature-options" class="sp-options"><select id="feature-winner" aria-label="Winner"><option value="-1">Random winner</option><option value="0">Pepe wins</option><option value="1">Yee wins</option></select>
-          <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="lotr-music" checked> Khazad-dûm</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
+          <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="lotr-music" checked> Khazad-dûm</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="dementors-music" checked> Music</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
          <div id="tunnel-options" class="sp-options" hidden>
           <label><input type="checkbox" id="tunnel-music" checked> Music</label>
           <select id="tunnel-track" aria-label="Soundtrack">
@@ -1329,7 +1353,9 @@
   }
   eyeSettings.addEventListener('toggle', () => { if (eyeSettings.open) updateEyeLinks(); });
   const featureCopy={
+    'marauders-map':['MARAUDER’S MAP   /   1 MIN 06 SEC','A guest unfolds a map under their seat. Two professors stop walking, but a third pair of footsteps keeps going.'],
     heist:['VAULT HEIST   /   108 SEC','Two seated guests sneak through the left door and lower an operative into the vault.'],
+    dementors:['DARK MAGIC   /   1 MIN 52 SEC','Three shadows descend into a freezing auditorium. A moderator janitor summons PepoTurtle to save a seated chatter.'],
     sorting:['THE SORTING HAT   /   54–93 SEC','The Sorting Hat assigns up to three guests to Hogwarts houses.'],
     kernel:['FLASHBACK   /   57–84 SEC','One bite of popcorn sends MovieCritic back to a classic DGG clip.'],
     oz:['THE WIZARD OF OZ   /   1 MIN 30 SEC','A guest brings back a poster that transforms the cinema into Oz.'],
@@ -1355,7 +1381,7 @@
     catalog.set(option.value,[option.text,option.value==='cctv'?'37 sec':meta.split('/').pop().trim().toLowerCase(),summary]);
   }
   const groups={
-    'Movies':['dune-training','tunnel','heist','whiplash','lotr','sorting','agent','nope','cctv','kernel','horizon','oz','western'],
+    'Movies':['dune-training','tunnel','heist','whiplash','lotr','marauders-map','dementors','sorting','agent','nope','cctv','kernel','horizon','oz','western'],
     'Games':['dig'],
     'Cinema originals':['kiss','ufo']
   };
@@ -1370,7 +1396,7 @@
   const eventRows=new Map();
   const eventOrder=Array.from(pickerEvent.options,o=>o.value);
   const browse=$('sp-browse'),library=$('sp-library'),search=$('sp-search'),list=$('sp-list');
-  const aliases={agent:'mib men in black',dig:'minecraft',ufo:'alien glorp',nope:'alien abduction sky air dancers horror',western:'pepe yee',kernel:'moviecritic dgg flashbacks popcorn',sorting:'harry potter',heist:'mission impossible vault golden glorp',cctv:'security camera',tunnel:'inception rotating tunnel hotel lift',whiplash:'jazz drums drummer rehearsal',lotr:'lord of the rings bridge'};
+  const aliases={'marauders-map':'harry potter parchment 4thot bing rin_lux righttobeararmslol',agent:'mib men in black',dig:'minecraft',ufo:'alien glorp',nope:'alien abduction sky air dancers horror',western:'pepe yee',kernel:'moviecritic dgg flashbacks popcorn',sorting:'harry potter',dementors:'harry potter patronus soul silver janitor mop',heist:'mission impossible vault golden glorp',cctv:'security camera',tunnel:'inception rotating tunnel hotel lift',whiplash:'jazz drums drummer rehearsal',lotr:'lord of the rings bridge two knocks'};
   function showLibrary(open){
     browse.setAttribute('aria-expanded',String(open));
     browse.textContent=open?'Close list':'Browse events';
@@ -1458,7 +1484,7 @@
       $('feature-show').value=id;
     }
     $('sp-length').textContent=catalog.get(id)[1];
-    $('sp-cast').textContent=({sorting:'1–3 guests',agent:'No guests required',dig:'1 miner',kiss:'2 guests, up to 6 on camera',western:'2 guests',ufo:'1 guest',nope:'1 guest · leaves seat',tunnel:'1 seated guest',whiplash:'1 seated drummer',lotr:'1 seated guest',cctv:'1 guest',horizon:'1 guest',oz:'1 guest','dune-training':'2 roles',heist:'2 seated guests',kernel:'0 or 1 guest'})[id]||'Auto cast';
+    $('sp-cast').textContent=({'marauders-map':'1 finder',sorting:'1–3 guests',dementors:'1 seated chatter + moderator janitor',agent:'No guests required',dig:'1 miner',kiss:'2 guests, up to 6 on camera',western:'2 guests',ufo:'1 guest',nope:'1 guest · leaves seat',tunnel:'1 seated guest',whiplash:'1 seated drummer',lotr:'1 seated guest',cctv:'1 guest',horizon:'1 guest',oz:'1 guest','dune-training':'2 roles',heist:'2 seated guests',kernel:'0 or 1 guest'})[id]||'Auto cast';
     drawEventArt($('sp-artwork'),id);
     $('sp-desc').textContent=catalog.get(id)[2];
   }
@@ -1485,7 +1511,7 @@
     const ticket=prepTicket=crypto.randomUUID();
     const preloadRequest=cancel?worldHall.agents?.preload?.request:undefined;
     const audio=cancel?{}:show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
-      show==='nope'?{music:$('nope-music').checked}:show==='lotr'?{music:$('lotr-music').checked,sound:$('feature-fx').checked}:show==='whiplash'?{sound:$('feature-fx').checked}:{};
+      show==='nope'?{music:$('nope-music').checked}:show==='marauders-map'?{music:$('map-score').checked}:show==='lotr'?{music:$('lotr-music').checked,sound:$('feature-fx').checked}:show==='whiplash'?{sound:$('feature-fx').checked}:{};
     const result=await send({cmd:cancel?'labUnload':'labPrepare',show,page:'auditorium',id,request:ticket,preloadRequest,...audio});
     if(ticket===prepTicket&&id===worldHall?.id&&!result?.screens)$('sp-feedback').textContent=result?.error||'Waiting for the auditorium';
   }
@@ -1885,13 +1911,88 @@
     picker.focus();
   };
 
+  function mapFinders(a){
+    const players=[...(a?.mapPlayers||[])];
+    const known=new Set(players.map(g=>g[0].toLowerCase()));
+    for(const [nick,zone] of flow?.guests||[]){
+      if(zone!=='queue'||known.has(nick.toLowerCase()))continue;
+      players.push([nick,'Signup queue','Default']);
+      known.add(nick.toLowerCase());
+    }
+    return players;
+  }
+  let discoverySeat='', mapSignature='';
+  function placeFinder(seat){
+    discoverySeat=seat; mapSignature=''; updateOnStream();
+  }
+  $('map-auto').onclick=()=>placeFinder('auto');
+  $('map-current').onclick=()=>placeFinder('');
+  $('map-search').oninput=filterMapFinders;
+  function filterMapFinders(){
+    const q=$('map-search').value.toLowerCase().trim();
+    for(const option of $('feature-a').options)option.hidden=!!option.value&&!option.text.toLowerCase().includes(q);
+  }
+  function mapChairs(seats,busy){
+    const sig=JSON.stringify([seats,discoverySeat,busy]);
+    if(sig===mapSignature)return;
+    mapSignature=sig;
+    const grid=$('map-grid'),screen=document.createElement('span');
+    screen.textContent='SCREEN';grid.replaceChildren(screen);
+    let label=discoverySeat==='auto'?'Auto place':'Finder’s seat';
+    const rows=[...new Set(seats.map(p=>p[0]))].sort();
+    rows.forEach((row,i)=>{
+      const letter=document.createElement('span');
+      letter.textContent=row;letter.style.gridArea=(i+2)+' / 1';grid.append(letter);
+      const group=seats.filter(p=>p[0]===row).sort((a,b)=>a[1]-b[1]);
+      const cols={left:2,main:6,right:20};
+      group.forEach(([,u,bank,nick],index)=>{
+        const id=row+':'+u,button=document.createElement('button'),number=group.length-index;
+        button.type='button';button.textContent=number;
+        button.dataset.taken=String(!!nick);
+        button.style.gridArea=(i+2)+' / '+cols[bank]++;
+        button.title=row+number+(nick?' · '+nick+' (staged)':' · Free');
+        button.setAttribute('aria-label',button.title);
+        button.setAttribute('aria-pressed',String(id===discoverySeat));
+        if(id===discoverySeat)label=button.title;
+        button.disabled=busy;button.onclick=()=>placeFinder(id);grid.append(button);
+      });
+    });
+    $('map-summary').textContent='Discovery seat · '+label;
+    $('map-current').disabled=$('map-auto').disabled=busy;
+  }
+  let dementorsPicker, dementorsCastingIssue, loadingDementorsPicker;
+  function updateDementors(a,msg,busy){
+    if(!loadingDementorsPicker){
+      loadingDementorsPicker=import('./special-events/dementors/cast-picker.js').then(module=>{
+        dementorsPicker=module.createDementorsPicker($('dementors-casting'),updateOnStream);
+        dementorsCastingIssue=module.dementorsCastingIssue;
+        updateOnStream();
+      }).catch(()=>{
+        dementorsCastingIssue=()=> 'Victim picker unavailable. Refresh the host to retry.';
+        updateOnStream();
+      });
+    }
+    const roster=a?.dementorsRoster;
+    dementorsPicker?.update(roster,busy);
+    const issue=quakeBlock()||(busy||!a?.ready||!a.canPlay||world?.room!=='aud'?msg:
+      !a.shows?.includes('dementors')?'Waiting for event module':
+      !roster?'Waiting for the Dementors roster':
+      !roster.canRun?'Return to auditorium seating before starting Dementors.':
+      dementorsCastingIssue?dementorsCastingIssue(roster,dementorsPicker?.selection):'Loading victim picker…');
+    $('feature-info').textContent=issue||'Ready · '+roster.victims.filter(guest=>guest.eligible).length+' eligible';
+    $('feature-run').disabled=!!issue||busy;
+    $('feature-stop').disabled=!a?.feature;
+  }
   function updateFeature(a,msg){
     const menu=$('feature-show'),id=menu.value,tunnel=id==='tunnel',western=id==='western',dune=id==='dune-training',heist=id==='heist',dual=western||dune||heist;
-    const rule=fitRules[id],lotr=id==='lotr',whiplash=id==='whiplash';
+    const rule=fitRules[id],lotr=id==='lotr',whiplash=id==='whiplash',dementors=id==='dementors';
     configureFit(rule?id:'');
-    const players=rule?eligibleCast(id,a):heist?(a?.heistPlayers||[]):
+    const map=id==='marauders-map';
+    const players=map?mapFinders(a):rule?eligibleCast(id,a):heist?(a?.heistPlayers||[]):
       ((dune?a?.dunePlayers:western?a?.westernPlayers:null)||a?.players||[]).filter(p=>!['ufo','nope'].includes(id)||!/^glorp$/i.test(p[2]));
     const busy=!!a?.active||labPending;
+    $('map-settings').hidden=!map;
+    if(map)mapChairs(a?.mapSeats||[],busy);
     $('feature').dataset.show=id;
     $('feature-meta').textContent=featureCopy[id][0];
     $('feature-title').textContent=menu.selectedOptions[0].text;
@@ -1902,7 +2003,8 @@
     $('sorting-options').hidden=!sorting;
     $('feature-options').hidden=tunnel;
     $('tunnel-options').hidden=!tunnel;
-    first.parentElement.style.display=sorting?'none':'';
+    first.parentElement.style.display=sorting||dementors?'none':'';
+    $('dementors-casting').hidden=!dementors;
     let sortingIssue='';
     if(sorting){
       const named=new Set(),count=Number($('sort-count').value);
@@ -1927,6 +2029,7 @@
     $('feature-winner').hidden=!western;
     $('oz-music').parentElement.hidden=id!=='oz';
     $('dune-music').parentElement.hidden=!dune;
+    $('dementors-music').parentElement.hidden=!dementors;
     $('sky-music').parentElement.hidden=id!=='horizon';
     $('lotr-music').parentElement.hidden=!lotr;
     $('nope-music').parentElement.hidden=id!=='nope';
@@ -1935,6 +2038,7 @@
     $('feature-fx').parentElement.lastChild.textContent=lotr?' Effects and dialogue':whiplash?' Sound':' Sound effects';
     $('night-bed').parentElement.hidden=id!=='cctv';$('feature-scare').parentElement.hidden=id!=='cctv';
     for(const el of $('feature').querySelectorAll('select,input'))el.disabled=busy;
+    if(dementors){updateDementors(a,msg,busy||labOffline||locked());return;}
     const teams=dune?['Trainee','Instructor']:heist?['Operative','Accomplice']:['Pepe','Yee'];
     const pools=teams.map(team=>western?players.filter(p=>p[3]===team):players);
     if(dune||heist)players.sort((a,b)=>Number(b[3])-Number(a[3])||a[0].localeCompare(b[0],undefined,{numeric:true}));
@@ -1943,7 +2047,7 @@
     for(const el of [first,second]){
       const i=el===first?0:1,pool=pools[i];
       el.disabled=busy||(!pool.length&&!el.value);
-      el.setAttribute('aria-label',dual?teams[i]:tunnel?'Tunnel guest':lotr?'Bridge defender':whiplash?'Drummer':id==='nope'?'Target':'Guest');
+      el.setAttribute('aria-label',dual?teams[i]:map?'Map finder':tunnel?'Tunnel guest':lotr?'Bridge defender':whiplash?'Drummer':id==='nope'?'Target':'Guest');
       if(!busy&&el.dataset.names!==key){
         el.savedGuests??=new Map();
         if(el.dataset.event)el.savedGuests.set(el.dataset.event,el.value);
@@ -1967,6 +2071,8 @@
               group.append(new Option(name+' · '+(jan?row:'Row '+row)+' ('+em+')',name));
             if(group.children.length)el.append(group);
           }
+        }else if(map){
+          el.replaceChildren(new Option('Random finder',''),...pool.map(([n,where,em])=>new Option(n+' · '+where+' · '+em,n)));
         }else if(rule && !i){
           fillGuestPicker(el,pool,last,rule);
         }else el.replaceChildren(new Option(id==='kernel'?'Auto · MovieCritic / random if full':dual?teams[i]+' ('+pool.length+') · '+(pool.length?'Random':'None seated'):'Random guest',''),...pool.map(([n,row,em])=>new Option(row+' · '+n+'  ('+em+')',n)));
@@ -1975,6 +2081,7 @@
         el.disabled=!pool.length&&!last;
       }
     }
+    if(map)filterMapFinders();
     const bad=[first,...dual?[second]:[]].some((el,i)=>el.value&&!pools[i].some(([n])=>n===el.value));
     const randomSlots=[first,second].filter(el=>!el.value).length;
     const remaining=players.filter(([n,,,jan])=>!jan&&n!==first.value&&n!==second.value).length;
@@ -2000,7 +2107,7 @@
       if(id==='nope')updateNopeGuide(players,busy);
       if(!busy&&!$('feature').hidden)updateCastPreview(players.find(p=>p[0]===first.value),first.value,rule);
     }
-    const ready=heist?a?.canPlayHeist:whiplash?a?.canPlayWhiplash:lotr?a?.canPlayLotr:a?.canPlay;
+    const ready=map?a?.canMap:heist?a?.canPlayHeist:whiplash?a?.canPlayWhiplash:lotr?a?.canPlayLotr:a?.canPlay;
     let unavailable=msg;
     if(a?.ready&&world?.room==='aud'&&!busy){
       if(heist)unavailable=['seating','dim'].includes(a.phase)?
@@ -2009,7 +2116,8 @@
     }
     const heistIssue=bad?'Choose an available seated guest':players.length<2?'Needs two seated guests':
       first.value&&first.value===second.value?'Choose two different guests':'';
-    const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':tunnel?tunnelIssue||castIssue:castIssue?castIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
+    const mapIssue=bad?'Choose an available finder':!players.length?'Needs a chatter':'';
+    const issue=quakeBlock()||(busy||!ready||world?.room!=='aud'?unavailable:!a.shows?.includes(id)?'Waiting for event module':map?mapIssue:tunnel?tunnelIssue||castIssue:castIssue?castIssue:heist?heistIssue:sorting?sortingIssue:western&&pools.some(p=>!p.length)?'Missing '+teams.filter((_,i)=>!pools[i].length).join(' and ')+' · no matching seated guest':full&&!players.length?'Full house. Needs an awake guest':dune&&bad?'Choose an available participant':dune&&remaining<randomSlots?'Choose a janitor or seat more guests':!dune&&id!=='kernel'&&players.length<(dual?2:1)?'Needs more awake seated guests':bad?'Choose a seated guest':dual&&first.value&&first.value===second.value?'Choose two different guests':'');
     $('feature-info').textContent=issue||castStatus||(dune||heist?teams.map((role,i)=>role+' · '+([first,second][i].value||'Random')).join('   /   '):id==='kernel'?(first.value?'Cast '+first.value+' as MovieCritic':full?'Full house · reuses MovieCritic or casts a random guest':'MovieCritic · uses a free seat first'):western?'Pepe '+pools[0].length+'  vs  Yee '+pools[1].length:'Ready · '+players.length+' eligible');
     $('feature-run').disabled=!!issue||busy;
     $('feature-stop').disabled=!a?.feature;
@@ -2020,7 +2128,21 @@
   };
   $('feature-run').onclick=()=>{
     const show=$('feature-show').value;
+    if(show==='dementors'){
+      const selected=dementorsPicker?.selection;
+      return labCommand('labFeature',{show,first:selected?.nick||'',victimSeed:selected?.seed,
+        sound:$('feature-fx').checked,music:$('dementors-music').checked});
+    }
     const first=$('feature-a').value;
+    if(show==='marauders-map'){
+      const available=worldHall?.agents,pool=mapFinders(available);
+      const name=first||(!available?.mapPlayers?.length?pool[Math.floor(Math.random()*pool.length)]?.[0]:'')||'';
+      return labCommand('labFeature',{
+        show,first:name,mapSignup:!!name&&!available?.mapPlayers?.some(g=>g[0]===name),
+        mapSeat:discoverySeat,variant:$('map-variant').value,route:$('map-route').value,
+        sound:$('feature-fx').checked,music:$('map-score').checked
+      });
+    }
     const ranked=fitRules[show]&&!first&&show!=='lotr';
     const draw=ranked?{cinematicFit:preferTiers.checked,fitTiers:selectedTiers()}:{};
     if(fitRules[show]){
@@ -3327,7 +3449,8 @@
       rows.append(head);
       for (const item of events) {
         const row = document.createElement('div');
-        cell(row,item.name);
+        // Older Music Sync reports store the previous title.
+        cell(row,item.name === 'Two Knocks' ? document.querySelector('#feature-show option[value="lotr"]').textContent : item.name);
         cell(row,item.issues.length ? 'Check files' : item.effects ? 'Built in' : 'Matched',item.issues.length ? 'warn' : 'ok');
         const checked = item.timing==='opening' || item.timing==='verified';
         cell(row,checked && item.rules ? 'Start + rules' : labels[item.timing] || 'Untested',
