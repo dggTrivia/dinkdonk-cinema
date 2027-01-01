@@ -1,3 +1,16 @@
+// Match the auditorium atlas in shared/gl-emotes.js. The white costume
+// uses a separate image. Never recolor the borrowed animation in place.
+const tints = new Map([
+  ['gold','sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(1.12) contrast(1.05)'],
+  ['purple','sepia(1) saturate(3) hue-rotate(228deg) brightness(1.02) contrast(1.05)']
+]);
+export function withGuestTint(job,tint) {
+  const hue=tints.get(tint);
+  if(!hue)return job;
+  const apply=frame=>({...frame,hue});
+  return {...job,frames:job.frames.map(apply),seek:job.seek?ms=>apply(job.seek(ms)):null};
+}
+
 export function makePortrait(T,win) {
   const surface=win.document.createElement('canvas');
   surface.width=256;

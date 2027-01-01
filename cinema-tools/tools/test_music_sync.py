@@ -99,11 +99,11 @@ def rehearse_restore():
             assert sync.main(["--checkout", str(root)]) == 1
             out = root / "checks/candidate-reports/report.json"
             preview = sync.read(out)["inspection"]
-            assert sum(bool(r.get("restorable")) for r in preview["files"]) == 17
+            assert sum(bool(r.get("restorable")) for r in preview["files"]) == len(scores)
             assert sync.main(["--checkout", str(root), "--restore"]) == 0
             report = sync.read(out)
-            assert report["inspection"]["restored"] == 17
-            assert list(report["receipt"]["media"].values()).count("matched") == 29
+            assert report["inspection"]["restored"] == len(scores)
+            assert list(report["receipt"]["media"].values()).count("matched") == len(scores) + len(manifest["clips"]) + len(manifest["originals"])
             assert sync.main(["--checkout", str(root), "--restore"]) == 0
             assert sync.read(out)["inspection"]["restored"] == 0
             for event in manifest["events"]:
@@ -117,7 +117,7 @@ def rehearse_restore():
             assert before != sync.event_fingerprint(root, "agent")
             assert other == sync.event_fingerprint(root, "nope")
             print(
-                "PASS: 17 previewed and restored, all 29 matched, repeat wrote zero, isolated invalidation passed."
+                f"PASS: {len(scores)} scores restored, all media matched, repeat wrote zero, isolated invalidation passed."
             )
 
 

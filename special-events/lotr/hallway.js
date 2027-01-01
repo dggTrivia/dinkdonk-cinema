@@ -3,19 +3,25 @@ import {makeCast} from './bridge.js';
 const aspect = 2.1;
 
 function paintForeground(ctx, video, row, width, height) {
-  for (const hull of row.foreground || []) {
+  if (!row.foreground?.length) return;
+  // Paint the union once. Separate alpha-clipped strips leave seams at shared edges.
+  ctx.save();
+  ctx.beginPath();
+  let touched=false;
+  for (const hull of row.foreground) {
     if (hull.length < 3) continue;
-    ctx.save();
-    ctx.beginPath();
+    touched=true;
     hull.forEach(([x,y], index) => {
       if (index === 0) ctx.moveTo(x*width,y*height);
       else ctx.lineTo(x*width,y*height);
     });
     ctx.closePath();
+  }
+  if (touched) {
     ctx.clip();
     ctx.drawImage(video,0,0,width,height);
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 export function hallwayCompositor(win, track, job) {

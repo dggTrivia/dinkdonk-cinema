@@ -1,7 +1,8 @@
 import {disposeOwned} from '../../shared/event-dispose.js';
 import {prepareWhite} from './costume.js';
-import {makePlates} from './plates.js';
-import {makePortrait} from './portrait.js';
+import {makePlates,coverRoom} from './plates.js';
+import {makePortrait,withGuestTint} from './portrait.js';
+import {createScore} from './score.js';
 import {roomSound} from './sound.js';
 
 const labels = {
@@ -48,6 +49,8 @@ export function createEvent({T, root, win, world, signal, travel}) {
   wedge.scale.set(2.3,4.4,1);
   const portrait=makePortrait(T,win);
   const audio=roomSound(doc,signal);
+  const score=createScore(doc,signal);
+  let returnAt=null;
   const plates=makePlates(win,signal);
   stage.add(fill,wedge,portrait.pivot);
 
@@ -55,7 +58,7 @@ export function createEvent({T, root, win, world, signal, travel}) {
   let done=false, closed=false, disposed=false, seatApproach=false, doorClosed=false, seated=false;
   let mediaProgressAt=0, mediaPosition=0, mediaFailure;
   let doorAt, alreadyHeld=false, seatView, lastTime=0;
-  let previous=null, driftFocus, driftEye, currentShot=null, lastX=-1, openDoor=false, departDoorOpened=false;
+  let previous=null, driftFocus, driftEye, currentShot=null, lastX=-1, departDoorOpened=false;
   const v = (x,y,z) => new T.Vector3(x,y,z);
   const vec = ([x,z,y]) => v(x,y/HEIGHT,z);
   const actorFloor = info => vec(info.pos);
@@ -95,21 +98,30 @@ export function createEvent({T, root, win, world, signal, travel}) {
     const delta=previous ? floor.clone().sub(previous) : pan;
     previous=floor.clone();
     if(delta.lengthSq()>.000001 && Math.abs(delta.x)>.008)lastX=delta.x<0?-1:1;
-    const tunnel=floor.x<2.65&&floor.z>8.65;
+    // The left seating bank shares the passage's footprint. Use the room's
+    // native height threshold so the camera follows the correct level.
+    const tunnel=floor.x<2.65&&floor.z>8.65&&info.pos[2]<10;
     const directed=tunnel?v(0,0,returning?-1:1):
       (delta.lengthSq()>.00001 ? v(delta.x,0,delta.z).normalize() : v(lastX,0,0));
     // The real passage bends beneath a seat bank. The practical tunnel angle
     // arrives behind the same walker once the post occludes the walk.
     if (tunnel) {
-      if (floor.z>11.95 && !returning) {
+      if (!returning && floor.z>=info.doorPlane) {
         doorCamera(s,info,time);
       } else {
-        const z=clamp(floor.z + (returning?-1.82:-1.85),8.3,13.0);
+        // Keep a full portrait of clearance even at the mouth of the passage.
+        // Ease into the locked door shot while the walker is still approaching.
+        const lock=returning?0:smooth(info.doorPlane-2.55,info.doorPlane,floor.z);
+        const z=Math.min(floor.z-(returning?1.82:1.85),13.0);
         const x=1.45+clamp((floor.x-1.45)*.42, -.14,.39);
         const eye=v(x,1.13,z);
         const f=floor.clone().add(v(0,.61,returning?.12:.42));
-        if(Math.abs(f.z-eye.z)<.75)eye.z=f.z-.8;
-        aim(s,eye,f,time,'passage',47);
+        if(lock>0){
+          const center=(info.knobs?.hinge_x?.[0]+info.knobs?.hinge_x?.[1])/2 || 1.45;
+          eye.lerp(v(center+.025,1.04,info.doorPlane-2.92),lock);
+          f.lerp(v(center,.92,info.doorPlane),lock);
+        }
+        aim(s,eye,f,time,'passage',47-5.5*lock);
       }
       return;
     }
@@ -144,7 +156,7 @@ export function createEvent({T, root, win, world, signal, travel}) {
     wedge.material.uniforms.power.value=0;
     bloom.style.opacity='0';
   }
-  async function prepare() {
+  async function prepare(options={}) {
     signal.throwIfAborted();
     await Promise.all([
       prepareWhite(win,signal).then(white=>{
@@ -155,6 +167,7 @@ export function createEvent({T, root, win, world, signal, travel}) {
         portrait.setCostume(white);
       }),
       audio.prepare(),
+      score.prepare(options.music!==false),
       ...plates.map(plate=>plate.prepare()),
       world.compileEvent(stage),
     ]);
@@ -194,9 +207,12 @@ export function createEvent({T, root, win, world, signal, travel}) {
       job={...job,w:32,origin:[16,16],frames:[0,1,2,3].map(i=>
         ({...strip,sx:i*sw,sw,ms:75}))};
     }
+    job=withGuestTint(job,guest.tint);
     portrait.setCast(job);
-    const playerJob=plateJob(job);
+    const playerJob={...plateJob(job),emote:guest.emote};
     const sound=guest.sound!==false;
+    await score.select(guest.music!==false);
+    if(!guest.valid())throw Error('The selected guest or original seat changed.');
     audio.setEnabled(sound);
     for(const plate of plates)plate.setCast(playerJob,sound);
     const room=doc.getElementById('stage');
@@ -205,10 +221,12 @@ export function createEvent({T, root, win, world, signal, travel}) {
     room.append(bloom,pane);
     stopLight();
   }
+  let uncover;
   function startPlate(time){
     audio.halt();
     const active=plates[which];
     pane.style.display='block';
+    uncover ??= coverRoom(world);
     raster.fillStyle='#080606';
     raster.fillRect(0,0,pane.width,pane.height);
     if(active.video.currentTime!==0)active.video.currentTime=0;
@@ -225,18 +243,17 @@ export function createEvent({T, root, win, world, signal, travel}) {
     if(firstFrame){
       firstFrame=false;
       audio.start('Departure',time);
+      score.opening();
     }
     const walkingLoop=phase==='departure'&&!departDoorOpened?[17.22,19.75]:
       phase==='return-walk'&&!seated?[29.07,31.70]:null;
     audio.follow(time,walkingLoop);
+    if(returnAt!==null)score.follow(169+time-returnAt,time,phase==='white-seat'?time-at:null);
     let info=guest.info();
-    const nowOpen=info.doorAngle>.009;
-    if(nowOpen!==openDoor){
-      if(nowOpen&&phase==='departure'&&!departDoorOpened){
-        departDoorOpened=true;
-        audio.align(time,21.10);
-      }
-      openDoor=nowOpen;
+    // Other guests can use the same door. Only our walker owns this cue.
+    if(phase==='departure' && !departDoorOpened && info.atThreshold && info.doorAngle>.009){
+      departDoorOpened=true;
+      audio.align(time,21.10);
     }
     if(phase==='opening'){
       seatCamera(s,time,.72+.28*smooth(0,1.05,time));
@@ -258,15 +275,20 @@ export function createEvent({T, root, win, world, signal, travel}) {
       const active=plates[which];
       doorCamera(s,info,time);
       const currentTime=active.video.currentTime;
+      score.follow((which===0?0:50)+currentTime,time);
       if(currentTime>mediaPosition+.012){
         mediaPosition=currentTime;
         mediaProgressAt=time;
       }
       active.draw(raster,currentTime,pane.width,pane.height);
       if(active.video.ended){
+        active.dispose();
         if(++which < plates.length)startPlate(time);
         else {
+          uncover?.();
+          uncover=null;
           pane.style.display='none';
+          returnAt=time;
           setPhase('return-seam',time);
         }
       } else if(time-mediaProgressAt>MEDIA_STALL_SECONDS||time-at>active.video.duration+MEDIA_END_GRACE_SECONDS){
@@ -345,6 +367,9 @@ export function createEvent({T, root, win, world, signal, travel}) {
     if(closed)return;
     closed=true;
     try{
+      uncover?.();
+      uncover=null;
+      score.stop();
       pane.remove();
       bloom.remove();
       stage.removeFromParent();
@@ -362,6 +387,7 @@ export function createEvent({T, root, win, world, signal, travel}) {
     disposed=true;
     try{close(false)}finally{
       for(const plate of plates)plate.dispose();
+      score.dispose();
       audio.close();
       portrait.close();
       disposeOwned(stage);

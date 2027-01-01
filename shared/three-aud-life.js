@@ -692,6 +692,7 @@
       return;
     }
     w.doorAt = null;
+    if (tunnelShot?.lotr && tunnelShot.w === w && tunnelShot.departure) tunnelShot.atThreshold = true;
     if (door) { playDoor(); w.wait = DOOR_WAIT; }
   }
   function stepDoor(dt) {
@@ -2256,12 +2257,13 @@
     api.run(true, null, valid, false, false, null, null, {
       id: c.show, cast: [w], emote, walkSeconds,
       ...(lotr && {
+        music: c.music !== false,
         sound: c.sound !== false,
         reducedFlash: matchMedia('(prefers-reduced-motion: reduce)').matches,
         valid: present,
         info: () => ({
           key: w.key, sitting: w.sitting, hidden: !!w.tunnelHidden, pos: [...w.pos],
-          doorAngle: doorAngle(), doorPlane: DOOR_V, knobs: door.geometry,
+          atThreshold: !!shot.atThreshold, doorAngle: doorAngle(), doorPlane: DOOR_V, knobs: door.geometry,
           lift: w.lift, tilt: w.tilt, squash: w.sq, emH: w.emH, flip: w.em.dataset.flip === 'true'
         }),
         holdWalker(seconds) {
@@ -4838,7 +4840,7 @@
       if(c.cmd==='labPrepare'){
         if(!cataclysmActive()&&!events.active){
           const options = ['tunnel','nope'].includes(c.show) ? {music:c.music,track:c.track}
-            : ['whiplash','lotr'].includes(c.show) ? {sound:c.sound} : {};
+            : c.show==='lotr' ? {music:c.music,sound:c.sound} : c.show==='whiplash' ? {sound:c.sound} : {};
           events.request(c.show,c.request,null,options);
         }
         return

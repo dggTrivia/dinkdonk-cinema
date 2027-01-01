@@ -95,7 +95,10 @@
       "cueRule": "whiplash"
     },
     "lotr": {
-      "tracks": [],
+      "tracks": [
+        "special-events/lotr/audio/departure.webm",
+        "special-events/lotr/audio/fellowship.webm"
+      ],
       "dependencies": [
         "special-events/lotr/audio/departure.mp4",
         "special-events/lotr/audio/return.mp4",
@@ -183,13 +186,21 @@
     "lab-theme": {
       "path": "shared/lab-theme.webm",
       "required": false
+    },
+    "lotr-departure": {
+      "path": "special-events/lotr/audio/departure.webm",
+      "required": true
+    },
+    "lotr-fellowship": {
+      "path": "special-events/lotr/audio/fellowship.webm",
+      "required": true
     }
   },
   "bundledClips": {
-    "special-events/lotr/audio/departure.mp4": "1f079f265dcf5e0ca953f81aceb7aedcf6dfdb667f5d9505961c06fde84d9c9a",
-    "special-events/lotr/audio/return.mp4": "feb725e925242861ae18e9de702da15260abc06fb981600771a706518beb58ce",
-    "special-events/lotr/media/bridge.mp4": "c1bc48a521bda9618685d49e8f816456c31b6c5bf311624376105dabe13259cf",
-    "special-events/lotr/media/hallway.mp4": "68b59f35e563f5360580cadf0c23e98f989982cfd9837ff89534680e51fb80bb"
+    "special-events/lotr/audio/departure.mp4": "b4e6227f0ada64d5f8801ede35d47036819697abd6e2cdce9a05adb3ee776707",
+    "special-events/lotr/audio/return.mp4": "c9524aa15afaa2d287199483a841b410490672da1198fee1a4263750b63559d5",
+    "special-events/lotr/media/bridge.mp4": "96a62b2bc46a54ced8b1a078ede11b671df9d51c84907d7cb0b265dc5db2be89",
+    "special-events/lotr/media/hallway.mp4": "06d93577518f599968d05d7e42c6eb1b56fed3dd6545f6ddd4831b28276b87ec"
   },
   "clips": [
     "kernel/media/GbP9e5UV7qI.mp4",

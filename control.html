@@ -864,7 +864,7 @@
           </details>
          </div>
          <div id="feature-options" class="sp-options"><select id="feature-winner" aria-label="Winner"><option value="-1">Random winner</option><option value="0">Pepe wins</option><option value="1">Yee wins</option></select>
-          <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
+          <label hidden><input type="checkbox" id="night-bed" checked> Dark ambience</label><label><input type="checkbox" id="feature-scare"> Jump scare</label><label><input type="checkbox" id="feature-fx" checked> Sound effects</label><label hidden><input type="checkbox" id="sky-music" checked> Music</label><label hidden><input type="checkbox" id="lotr-music" checked> Khazad-dûm</label><label hidden><input type="checkbox" id="nope-music" checked> Music</label><label hidden><input type="checkbox" id="western-music" checked> The Ecstasy of Gold</label><label hidden><input type="checkbox" id="kernel-music" checked> Le Festin</label><label hidden><input type="checkbox" id="oz-music" checked> Somewhere Over the Rainbow</label><label hidden><input type="checkbox" id="dune-music" checked> Kiss the Ring</label><label hidden><input type="checkbox" id="feature-voice" checked> Dialogue</label></div>
          <div id="tunnel-options" class="sp-options" hidden>
           <label><input type="checkbox" id="tunnel-music" checked> Music</label>
           <select id="tunnel-track" aria-label="Soundtrack">
@@ -1335,7 +1335,7 @@
     oz:['THE WIZARD OF OZ   /   1 MIN 30 SEC','A guest brings back a poster that transforms the cinema into Oz.'],
     'dune-training':['DUNE   /   1 MIN 34 SEC','A trainee learns how a slow blade slips through a shield.'],
     whiplash:['WHIPLASH   /   3 MIN','A seated guest follows a cue through the left door and takes the drum stool.'],
-    lotr:['LOTR   /   3 MIN 13 SEC','A seated guest finds a bridge beneath the cinema and faces what answers two knocks.'],
+    lotr:['LOTR   /   3 MIN 50 SEC','One guest leads four companions through the Great Hall and makes a stand on the bridge.'],
     tunnel:['ROTATING CORRIDOR   /   ABOUT 70 SEC','The cinema doors reopen onto a rotating hotel corridor. One guest has to find the way back.'],
     horizon:['SKY EXIT   /   2 MIN 32 SEC','A guest spots a hidden camera and escapes through the sky.'],
     western:['WESTERN   /   75 SEC','PEPE and YEE face off in a quick-draw duel.'],
@@ -1485,7 +1485,7 @@
     const ticket=prepTicket=crypto.randomUUID();
     const preloadRequest=cancel?worldHall.agents?.preload?.request:undefined;
     const audio=cancel?{}:show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
-      show==='nope'?{music:$('nope-music').checked}:['whiplash','lotr'].includes(show)?{sound:$('feature-fx').checked}:{};
+      show==='nope'?{music:$('nope-music').checked}:show==='lotr'?{music:$('lotr-music').checked,sound:$('feature-fx').checked}:show==='whiplash'?{sound:$('feature-fx').checked}:{};
     const result=await send({cmd:cancel?'labUnload':'labPrepare',show,page:'auditorium',id,request:ticket,preloadRequest,...audio});
     if(ticket===prepTicket&&id===worldHall?.id&&!result?.screens)$('sp-feedback').textContent=result?.error||'Waiting for the auditorium';
   }
@@ -1928,10 +1928,11 @@
     $('oz-music').parentElement.hidden=id!=='oz';
     $('dune-music').parentElement.hidden=!dune;
     $('sky-music').parentElement.hidden=id!=='horizon';
+    $('lotr-music').parentElement.hidden=!lotr;
     $('nope-music').parentElement.hidden=id!=='nope';
     $('feature-voice').parentElement.hidden=!sorting&&!dune&&id!=='kernel'&&id!=='horizon';
     $('feature-voice').parentElement.lastChild.textContent=id==='kernel'?' Voice':' Dialogue';
-    $('feature-fx').parentElement.lastChild.textContent=lotr||whiplash?' Sound':' Sound effects';
+    $('feature-fx').parentElement.lastChild.textContent=lotr?' Effects and dialogue':whiplash?' Sound':' Sound effects';
     $('night-bed').parentElement.hidden=id!=='cctv';$('feature-scare').parentElement.hidden=id!=='cctv';
     for(const el of $('feature').querySelectorAll('select,input'))el.disabled=busy;
     const teams=dune?['Trainee','Instructor']:heist?['Operative','Accomplice']:['Pepe','Yee'];
@@ -2027,7 +2028,7 @@
       if(first&&!guest){updateOnStream();return}
       const sound=$('feature-fx').checked;
       const audio=show==='tunnel'?{music:$('tunnel-music').checked,track:$('tunnel-track').value}:
-        show==='nope'?{music:$('nope-music').checked,sound}:{sound};
+        show==='nope'?{music:$('nope-music').checked,sound}:show==='lotr'?{music:$('lotr-music').checked,sound}:{sound};
       return labCommand('labFeature',{show,first,emote:guest?.[2]||'',seed:guest?.[5],...draw,...audio});
     }
     const music={oz:'oz-music',western:'western-music',cctv:'night-bed',horizon:'sky-music','dune-training':'dune-music'};

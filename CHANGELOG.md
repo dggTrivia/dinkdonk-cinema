@@ -1,5 +1,10 @@
 # nuddel Cinema change notes
 
+## 2027-01-01 · Two Knocks V11.1
+
+- A seated guest leads four companions through the Great Hall. The updated bridge sequence adds a whip catch and a brighter White Wizard return.
+- Separate music and effects controls let the private score follow the selected guest from the first knock to the original seat. Keep both score cuts outside Git. The four bundled files replace the previous scenes and effects at their existing paths.
+
 ## 2027-01-01 - [Offline shot review](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2027.01.01.1)
 
 - [Cinema Tools](cinema-tools/README.md#review-saved-shots) now builds a reusable sheet of wide shots and detail crops from a saved rehearsal. Recorder and viewer gaps appear separately.

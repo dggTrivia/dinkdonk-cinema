@@ -3,8 +3,8 @@ import {bridgeCompositor} from './bridge.js';
 import {hallwayCompositor} from './hallway.js';
 
 const setups = [
-  {id: 'hallway', duration: 28, width: 1008, height: 480, compositor: hallwayCompositor},
-  {id: 'bridge', duration: 103, width: 768, height: 364, compositor: bridgeCompositor},
+  {id: 'hallway', duration: 50, width: 1008, height: 480, compositor: hallwayCompositor},
+  {id: 'bridge', duration: 119, width: 768, height: 364, compositor: bridgeCompositor},
 ];
 
 export function makePlates(win, signal) {
@@ -13,6 +13,13 @@ export function makePlates(win, signal) {
     video.preload = 'auto';
     video.playsInline = true;
     let track, paint, objectURL, disposed = false;
+    let lastFrame = -1, presented = null, pending = null;
+
+    function presentedFrame(_, meta) {
+      if (disposed) return;
+      presented = meta.mediaTime;
+      pending = video.requestVideoFrameCallback(presentedFrame);
+    }
 
     async function loadPlate(picture) {
       // A paused range request can hold the loopback connection needed by Run.
@@ -51,16 +58,29 @@ export function makePlates(win, signal) {
     function setCast(job, sound) {
       video.muted = !sound;
       paint = compositor(win, track, job);
+      lastFrame = -1;
+      if (pending == null && video.requestVideoFrameCallback) {
+        pending = video.requestVideoFrameCallback(presentedFrame);
+      }
     }
 
     function draw(ctx, time, canvasWidth, canvasHeight) {
       if (video.error) throw Error('The ' + id + ' picture stopped decoding.');
-      if (!disposed && video.readyState >= 2) paint(ctx, video, time, canvasWidth, canvasHeight);
+      if (disposed || video.readyState < 2) return;
+      // The auditorium can run much faster than this 24 fps film. Reuse the canvas
+      // until the decoder presents a new frame, and match the mask to that frame.
+      const pts = presented != null && Math.abs(presented - time) < .08 ? presented : time;
+      const index = Math.min(track.frames.length - 1, Math.floor(pts * track.fps + .00001));
+      if (index === lastFrame) return;
+      paint(ctx, video, index / track.fps, canvasWidth, canvasHeight);
+      lastFrame = index;
     }
 
     function dispose() {
       if (disposed) return;
       disposed = true;
+      if (pending != null) video.cancelVideoFrameCallback?.(pending);
+      pending = null;
       track = null;
       paint = null;
       try { releaseMedia(video); }
@@ -72,4 +92,17 @@ export function makePlates(win, signal) {
 
     return {video, prepare, setCast, draw, dispose};
   });
+}
+
+// The existing room driver keeps the seat simulation alive under a full-frame
+// overlay. Never release a hold that another overlay has since taken over.
+export function coverRoom(world) {
+  const previous = world.holdDraw;
+  const owner = {};
+  world.holdDraw = owner;
+  return () => {
+    if (world.holdDraw !== owner) return;
+    if (previous === undefined) delete world.holdDraw;
+    else world.holdDraw = previous;
+  };
 }

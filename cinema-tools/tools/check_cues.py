@@ -25,7 +25,7 @@ TRACKS = {
     'western': ('shared/western-cue.mp4', 0),
     'sorting': ('special-events/sorting/audio/hedwigs-theme.webm', 0),
     'whiplash': ('special-events/whiplash/audio/performance.webm', 0),
-    'lotr': ('special-events/lotr/audio/departure.mp4', 0),
+    'lotr': ('special-events/lotr/audio/departure.webm', 0),
     'heist': ('special-events/heist/audio/foley.webm', 0),
     'ufo': (None, None),
 }
@@ -188,7 +188,7 @@ MUSIC_TOGGLE = {
     'agent': 'agent-music', 'dig': 'dig-music', 'kernel': 'kernel-music', 'kiss': 'kiss-music',
     'dune-training': 'dune-music', 'tunnel': 'tunnel-music', 'nope': 'nope-music',
     'oz': 'oz-music', 'cctv': 'night-bed', 'horizon': 'sky-music', 'western': 'western-music',
-    'whiplash': 'feature-fx', 'lotr': 'feature-fx', 'heist': 'feature-fx', 'ufo': 'feature-fx',
+    'whiplash': 'feature-fx', 'lotr': 'lotr-music', 'heist': 'feature-fx', 'ufo': 'feature-fx',
 }
 CHECKPOINTS = {
     'nope': (2, 52.5, 67, 69, 77, 80, 93),
@@ -216,7 +216,7 @@ LATE_CUES = {
     'western': '75s cut',
     'sorting': 'Fade at cast-specific end',
     'whiplash': 'Recording-driven animation alignment',
-    'lotr': 'Return stem, both plates and walking loop transitions',
+    'lotr': 'Opening music, door alignment, plate starts and return loop',
 }
 
 

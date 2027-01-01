@@ -415,7 +415,7 @@ The seating plan reads layout 14 and the world and servers read layout 16. Keep 
 - 🎬 **Event development** — Plan with [Cinema Event Director](#from-an-idea-to-a-finished-event), rehearse in the isolated Lab and review the MP4.
 - 🎵 **Music Sync** — Match local tracks to events and check cue timings after updates.
 
-**Private media.** Two Knocks includes its scenes and sound effects. Some other shows need songs or film clips excluded from GitHub. You can build and rehearse new events without those files.
+**Private media.** Two Knocks includes the Great Hall, bridge, dialogue and effects. The optional opening and main scores stay in your private music folder. Some other shows need songs or film clips excluded from GitHub. You can build and rehearse new events without those files.
 
 ### Cinema Tools
 

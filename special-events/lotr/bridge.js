@@ -82,10 +82,12 @@ export function bridgeCompositor(win,track,job){
    const W=Math.min(w,h*768/364),H=W*364/768;
    ctx.translate((w-W)*.5,(h-H)*.5);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
    ctx.drawImage(src,0,0,W,H);
-   const impact=t-68;
+   // v11 adds 6s in the crane and 4.5s before the returning lash.
+   if(row.witness){ctx.restore();return}
+   const impact=t-74;
    const hot=ease(-.04,.23,impact)*(1-ease(.24,1.62,impact));
-   const hanging=i>=2098 && i<2362;
-   const arc=t-36.5;
+   const hanging=i>=2350 && i<2614;
+   const arc=t-42.5;
    const clash=ease(-.085,.072,arc)*(1-ease(.125,1.18,arc));
    function bloom(x,y,r,power,rgb){
      if(power<.002)return;
@@ -101,7 +103,7 @@ export function bridgeCompositor(win,track,job){
      const dx=(q[0][0]+q[1][0])/2-X,dy=(q[0][1]+q[1][1])/2-Y;
      const height=Math.hypot(dx,dy);
      if(height>1 && height<h*2 && X>=-height && X<=W+height && Y>=-height && Y<=H+height){
-       if(t<86.12){
+       if(t<96.62 && !row.shadowBaked){
          ctx.save();ctx.translate(X,Y);ctx.scale(height*.64,height*.105);
          const g=ctx.createRadialGradient(0,0,0,0,0,1);
          g.addColorStop(0,'rgba(5,4,8,.67)');g.addColorStop(1,'rgba(4,4,4,0)');
@@ -118,7 +120,14 @@ export function bridgeCompositor(win,track,job){
          X=(l+r)*.5-Math.sin(angle)*unit*.37;
          Y-=.36*(height-unit);
        }
-       guest(ctx,t,X,Y,angle,unit,ease(83.65,85,t),hot+.5*clash,ease(83.1,84.92,t));
+       // The tall hat puts RATTED’s eyes at the usual belt line. Let the tug
+       // lift that portrait within the same coil, then settle on the way down.
+       if(job.emote==='RATTED') {
+         const lift=.145*unit*ease(2290,2304,i)*(1-ease(2588,2614,i));
+         X+=Math.sin(angle)*lift;
+         Y-=Math.cos(angle)*lift;
+       }
+       guest(ctx,t,X,Y,angle,unit,ease(94.15,95.5,t),hot+.5*clash,ease(93.6,95.42,t));
        // Clip back in the foreground segments of the original lit 3D geometry.
        for(const path of [row.shaft,row.whip]){
          if(!path || (hanging && path===row.shaft))continue;
@@ -152,7 +161,7 @@ export function bridgeCompositor(win,track,job){
      bloom(x,y,W*(.064+.083*clamp(arc*1.3,0,1)),clash,'239,252,255');
    }
    if(hanging && row.tip){
-      for(const onset of [93.5,95.292]){
+      for(const onset of [2496/24,2539/24]){
          const u=t-onset;
          if(u>=0 && u<.64)bloom(row.tip[0]*W,row.tip[1]*H,W*.12,.65*Math.exp(-5.5*u),'178,220,255');
       }

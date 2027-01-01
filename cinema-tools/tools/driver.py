@@ -379,6 +379,7 @@ class Driver:
 
     async def configure(self):
         music_fields = {
+            'lotr': 'lotr-music',
             'kiss': 'kiss-music', 'agent': 'agent-music', 'dig': 'dig-music', 'tunnel': 'tunnel-music',
             'oz': 'oz-music', 'western': 'western-music', 'cctv': 'night-bed', 'horizon': 'sky-music',
             'nope': 'nope-music', 'dune-training': 'dune-music',
@@ -489,7 +490,7 @@ class Driver:
             # Only the named thief keeps Golden Glorp after a successful heist.
             thief = self.result['options']['cast'][0]
             expected = [dict(actor, emote='glorp') if actor['nick'] == thief else actor for actor in before]
-        if self.event in ('kiss', 'heist', 'tunnel', 'miniature') and viewer['cast'] != expected:
+        if self.event in ('kiss', 'heist', 'tunnel', 'miniature', 'lotr') and viewer['cast'] != expected:
             self.result['castMismatch'] = {'expected': expected, 'actual': viewer['cast']}
             raise RehearsalError('The seated fixture changed after an event expected to restore its guests.')
         metrics = await self.viewer.evaluate("""() => {
@@ -547,11 +548,11 @@ class Driver:
         music = self.result['options']['music']
         expected_music = 'local' if self.event == 'dig' and music else music
         if self.event in ('whiplash', 'lotr'):
-            # These films use a single Sound switch for the embedded soundtrack.
+            # Validate the sound setting even when music has a separate control.
             if not any(c.get('request') == request and c.get('sound') is self.result['options']['sound']
                        for c in self.commands[before:]):
                 raise RehearsalError('The original Run command did not carry the requested Sound setting.')
-        elif not any(c.get('request') == request and c.get('music') == expected_music for c in self.commands[before:]):
+        if self.event != 'whiplash' and not any(c.get('request') == request and c.get('music') == expected_music for c in self.commands[before:]):
             raise RehearsalError('The original Run command did not carry the requested music setting.')
         self.result['checks']['warm_play' if warm else 'cold_play'] = 'passed'
         if not stopped:

@@ -486,6 +486,7 @@ async function lotr() {
   const plate = extract(js,'  function startPlate(time){','  function frame(time,s){');
   const videos = [media({currentTime:4}),media({currentTime:7})];
   const env = {
+    returnAt:null,score:{opening(){this.started=true}},world:{},uncover:null,coverRoom:()=>()=>{},
     audio,guest:{valid:()=>true,info:()=>({doorAngle:0})},firstFrame:true,phase:'opening',at:0,
     departDoorOpened:false,seated:false,openDoor:false,which:0,signal,closed:false,
     pane:{style:{}},raster:{fillRect(){}},plates:videos.map(video=>({video,draw(){}})),
@@ -498,7 +499,11 @@ async function lotr() {
   act.frame(20);
   const departureLoopSong = stems[0].currentTime;
   near(departureLoopSong,17.47);
-  env.guest.info=()=>({doorAngle:1});
+  assert.equal(env.score.started,true);
+  env.guest.info=()=>({doorAngle:1,atThreshold:false});
+  act.frame(21);
+  assert.equal(env.departDoorOpened,false);
+  env.guest.info=()=>({doorAngle:1,atThreshold:true});
   act.frame(22);
   near(stems[0].currentTime,21.10);
   act.startPlate(23);

@@ -19,7 +19,7 @@ Each folder is keyed by the ID sent by the host. Edit its event.js and private h
 | tunnel | The Long Way Back · rotating corridor, 4× guest, return kernel |
 | heist | Golden Heist · two guests, vent, shaft and vault |
 | whiplash | Whiplash · one seated drummer, stage performance and auditorium return |
-| lotr | Two Knocks · one seated guest, rear door, bridge and return to the reserved seat |
+| lotr | Two Knocks · one seated wizard, four companions, Great Hall, bridge and return to the reserved seat |
 | _template | Starting point for a new event |
 
 ## Three.js ownership
