@@ -45,6 +45,18 @@ Open the printed `index.html` to review the paired frames. The comparison takes 
 
 ## Rehearse and review
 
+### Review saved shots
+
+From `cinema-tools`, replace the example run ID and times with your own. Use seconds from the recording, including preroll. This reads existing evidence without launching Cinema.
+
+```powershell
+python tools/triage.py r20270101-120000-abcde --shot entrance=5.2 --shot reaction=12.4 --focus .55 .65 .35
+```
+
+Choose up to four moments. The example centers a detail crop at 55% across and 65% down, covering 35% of each dimension. Open `pairs.jpg` beside the printed `findings.json` in the Lab evidence folder. Compare the wide view and detail 100 ms either side of each moment. When available, the sheet also covers the largest recorder and viewer gaps and the return marker. Matching inputs and image hash allow reuse.
+
+A bottom-edge warning can come from scenery. A dark or sustained crop can escape detection. Inspect the image before changing a shot. Exit 1 flags an incomplete run, a harness error or a saved check that did not pass. Exit 0 cannot establish visual quality or cue timing. Missing channels stay unknown. Keep reports local because they can contain paths and cast data.
+
 ### Choose a check
 
 For event logic, run the generated event's own tests and `node --test event-lifecycle.test.mjs` from the matching snapshot root. For a startup or Stop change, try this from `cinema-tools` after staging `next`.

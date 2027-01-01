@@ -1,5 +1,11 @@
 # Review a rehearsal
 
+## Check a shot during iteration
+
+For a matching saved run, use [offline shot review](../../../../cinema-tools/README.md#review-saved-shots) before requesting another capture. Start with the entrance, a cut or contact, and the reaction. Read the wide view first, then check the crop for face clearance, identity and tint. Compare the guest against the seat, door frame and floor on both sides of a cut. If the camera appears to cross a floor, inspect the intervening motion before changing its height or target.
+
+Report the timestamp and the smallest useful correction. Keep recorder holds, viewer gaps and harness errors separate. A warning needs inspection and a clean sheet can miss action between samples. For final verification keep the full viewing pass, Stop and two complete replays.
+
 ## Watch as a viewer
 
 Watch `playback.mp4` through the return at intended stream size, with its captured sound. Read the brief and acceptance checks first. Set aside the implementation and check results until the viewing pass is done. Can you recognize the participant before the action starts, follow where they go, and tell what has changed? Notice where your eye goes during the defining shot, where attention drops, and whether the ending feels intentional before the room comes back. Consider how the interruption would feel during a screening.

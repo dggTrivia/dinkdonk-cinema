@@ -1,5 +1,11 @@
 # nuddel Cinema change notes
 
+## 2027-01-01 - [Offline shot review](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2027.01.01.1)
+
+- [Cinema Tools](cinema-tools/README.md#review-saved-shots) now builds a reusable sheet of wide shots and detail crops from a saved rehearsal. Recorder and viewer gaps appear separately.
+- Cinema Event Director explains how to check framing and floor continuity before requesting another take. Final playback checks still apply.
+- Uses the existing Cinema Tools dependencies. No player or show changes.
+
 ## 2026-12-31 - [Two Knocks media](https://github.com/dggTrivia/dinkdonk-cinema/releases/tag/nuddel-2026.12.31.15)
 
 - Two Knocks includes both auditorium effects tracks and the hallway and bridge sequences with sound. No separate music folder is needed for this event.
